@@ -700,7 +700,7 @@ const CARD_STATUS_FILTERS = {
   notfound:   c => !c.owned,
   maxed:      c => c.isMaxed,
   upgradable: c => c.isUpgradable,
-  locked:     c => !c.isMaxed && !c.isUpgradable,
+  needed:     c => c.owned && !c.isMaxed && !c.isUpgradable,
   canmax:     c => c.canMax
 };
 
@@ -778,6 +778,9 @@ function prepareCardList(rawCards, state) {
   // The Upgradable filter always orders by normalized potential whatever the sort
   // says — it answers "what should I upgrade next", not "let me browse".
   if (state.status === 'upgradable') cards.sort((a,b) => a.normalizedPotential - b.normalizedPotential);
+  // Cards Needed: closest to their next upgrade first (share of its cards collected)
+  const nextShare = c => c.nextStep ? (c.count || 0) / c.nextStep.cards : 0;
+  if (state.status === 'needed') cards.sort((a,b) => nextShare(b) - nextShare(a) || a.name.localeCompare(b.name));
   return cards;
 }
 
@@ -2054,7 +2057,7 @@ function friendCardsShell(data) {
       ${cardSortOptionsHTML(_fCardSort)}
     </select>
     <div class="filter-bar" id="f-card-status">
-      ${[['all', 'All'], ['upgradable', 'Upgradable'], ['canmax', 'Can Max'], ['maxed', 'Maxed'],
+      ${[['all', 'All'], ['upgradable', 'Upgradable'], ['needed', 'Cards Needed'], ['canmax', 'Can Max'], ['maxed', 'Maxed'],
          ...(total > (data.cards||[]).length ? [['notfound', 'Not Found']] : [])]
         .map(([v, l]) => `<button class="filter-btn${_fCardStatus === v ? ' active' : ''}" onclick="friendSetCard('${v}','status')">${l}</button>`).join('')}
     </div>
@@ -5527,6 +5530,7 @@ function renderCardsPane(data) {
     <div class="filter-bar" id="card-status-filter">
       <button class="filter-btn active" onclick="setCardFilter('all','status')">All</button>
       <button class="filter-btn" onclick="setCardFilter('upgradable','status')">Upgradable</button>
+      <button class="filter-btn" onclick="setCardFilter('needed','status')">Cards Needed</button>
       <button class="filter-btn" onclick="setCardFilter('canmax','status')">Can Max</button>
       <button class="filter-btn" onclick="setCardFilter('maxed','status')">Maxed</button>
       ${totalCards > _cardData.length ? `<button class="filter-btn" onclick="setCardFilter('notfound','status')">Not Found</button>` : ''}

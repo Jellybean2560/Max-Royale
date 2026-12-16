@@ -68,7 +68,7 @@ There is no `screen-home`; the app opens on the Player screen.
 | Tab          | ID                 | Data source |
 |--------------|--------------------|-------------|
 | Overview     | `tab-overview`     | `/players/{tag}` — card insights, collection level, suggested upgrades, upgrade planner, Gold Budget (`goldBudgetHTML()` / `goldBudgetPlan()`: the gold you have — remembered in `cr_budget_gold` — spent one level at a time on cards with enough copies; focus current deck / a saved deck (lowest card first) or most collection levels (cheapest first)). Card Insights numbers (›) open the list they count via `ovGo()`: Cards filtered by status (rarity/search cleared, so the count matches), Tower Troops, Evolutions/Heroes on Unlocked |
-| Cards        | `tab-cards`        | `/players/{tag}` + `/cards` — full collection with filters (status, rarity, level, sort); cards not yet unlocked are synthesised from the catalog and shown greyed out at the bottom |
+| Cards        | `tab-cards`        | `/players/{tag}` + `/cards` — full collection with filters (status — All / Upgradable / Cards Needed (unlocked, not maxed, not enough cards for the next level; closest to its next upgrade first) / Can Max / Maxed / Not Found — rarity, level, sort); cards not yet unlocked are synthesised from the catalog and shown greyed out at the bottom |
 | Evolutions   | `tab-evolutions`   | `/cards` catalog filtered by `hasEvoForm()`, matched against player cards with `ownsEvo()` (see *Evolution / hero slots*) |
 | Heroes       | `tab-heroes`       | `/cards` catalog filtered by `hasHeroForm()`, owned via `ownsHero()` |
 | Tower Troops | `tab-towerTroops`  | `data.supportCards` from `/players/{tag}` |
@@ -439,3 +439,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 71. Meta fix: with the collector down, a failed fetch redrew the screen and the redraw fetched again (341 requests in 8 s), closing menus and the keyboard; a failed collector fetch now waits 5 min (`metaWaitRetry()`), and a past season stays shown when its refresh fails
 72. Meta says when the stats service isn't responding (instead of blaming the connection) and keeps the last 3 seasons opened on the device; boat attacks per war week in Battle Stats; collector day log (`/days`: per day reads, writes, jobs, errors and gaps)
 73. Collector keeps a copy of everything it serves in Workers KV and serves that when its database refuses (D1 limits), clear 503s instead of crashes
+74. Cards tab: Cards Needed filter (cards still short of their next level, closest first), in the profile modal too
