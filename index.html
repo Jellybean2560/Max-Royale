@@ -156,8 +156,8 @@
   /* Profile header + tab bar stay pinned while the tab content scrolls (#content scrolls) */
   .ph-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); margin-top: -16px; padding-top: 16px; }
   .ph-sticky .ph-head { margin-bottom: 10px; }
-  /* A profile's tabs: only the open one shows, filling the row, with the grid button
-     (all tabs at once) next to it. The other buttons stay in the page: the grid and
+  /* A profile's tabs: only the open one shows, filling the row; tapping it opens
+     the grid with all tabs. The other buttons stay in the page: the grid and
      swiping read their names and order. */
   .tab-row { display: flex; align-items: center; gap: 8px; }
   .tab-row .tab-bar { flex: 1; min-width: 0; margin-bottom: 0; padding-bottom: 0; }
@@ -166,8 +166,6 @@
   .tab-row .tab-btn.active { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 12px; font-size: 15px; }
   .tab-row .tab-btn::before { content: attr(data-icon); font-size: 17px; }
   .tab-row .tab-btn::after { content: '▾'; font-size: 13px; }
-  .tab-grid-btn { flex-shrink: 0; width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
-  .tab-grid-btn svg { width: 18px; height: 18px; }
   .tab-menu-back { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,0.5); touch-action: none; }
   .tab-menu { position: fixed; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px; overflow-y: auto; touch-action: pan-y; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
   .tab-menu button { min-width: 0; min-height: 68px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; }
@@ -877,14 +875,11 @@ function updateTabFade(bar) {
 document.addEventListener('scroll', e => { if (e.target.classList?.contains('tab-bar')) updateTabFade(e.target); }, true);
 window.addEventListener('resize', () => document.querySelectorAll('.tab-bar').forEach(updateTabFade));
 
-// ── Tab grid: the open tab's button and the ▦ beside it show every tab at once.
+// ── Tab grid: tapping the open tab's button shows every tab at once.
 // Built from the bar's own buttons, so it always lists the same tabs (the modal's
 // Compare and Clan only show for some players). scope: 'p' profile, 'f' modal.
 const TAB_ICONS = { overview: '📊', compare: '⚖️', cards: '🎴', evolutions: '⚡', heroes: '🦸', towerTroops: '🗼',
                     decks: '🃏', battles: '⚔️', badges: '🏅', account: '👤', clan: '🛡️' };
-const tabGridBtnHTML = scope => `<button class="tab-grid-btn" onclick="openTabMenu(this,'${scope}')" title="All tabs" aria-label="All tabs" aria-haspopup="menu">
-        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
-      </button>`;
 let _tabMenu = null;
 window.openTabMenu = function(btn, scope) {
   removeTabMenu();
@@ -1872,7 +1867,6 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
         <button class="tab-btn" data-ftab="account" data-icon="${TAB_ICONS.account}">Account</button>
         ${showClanTab(_friendData) ? `<button class="tab-btn" data-ftab="clan" data-icon="${TAB_ICONS.clan}">Clan</button>` : ''}
       </div>
-      ${tabGridBtnHTML('f')}
       </div>
       <div id="friend-pane"></div>`;
     // Pin the tab bar just under the modal's own sticky title bar
@@ -2837,7 +2831,6 @@ function renderProfile(data, battles) {
       <button class="tab-btn" data-tab="badges" data-icon="${TAB_ICONS.badges}">Badges</button>
       <button class="tab-btn" data-tab="account" data-icon="${TAB_ICONS.account}">Account</button>
     </div>
-    ${tabGridBtnHTML('p')}
     </div>
     </div>
     <div style="height:12px"></div>
