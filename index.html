@@ -156,7 +156,17 @@
   /* Profile header + tab bar stay pinned while the tab content scrolls (#content scrolls) */
   .ph-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); margin-top: -16px; padding-top: 16px; }
   .ph-sticky .ph-head { margin-bottom: 10px; }
-  .ph-sticky .tab-bar { margin-bottom: 0; padding-bottom: 10px; }
+  /* A profile's tab bar with the grid button (all tabs at once) fixed at its right end */
+  .tab-row { display: flex; align-items: center; gap: 8px; }
+  .tab-row .tab-bar { flex: 1; min-width: 0; margin-bottom: 0; padding-bottom: 0; }
+  .ph-sticky .tab-row { padding-bottom: 10px; }
+  .tab-grid-btn { flex-shrink: 0; width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  .tab-grid-btn svg { width: 18px; height: 18px; }
+  .tab-menu-back { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,0.5); touch-action: none; }
+  .tab-menu { position: fixed; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px; overflow-y: auto; touch-action: pan-y; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+  .tab-menu button { min-width: 0; min-height: 68px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .tab-menu button.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  .tab-menu .tm-icon { font-size: 22px; line-height: 1.1; }
   .ftab-sticky { position: sticky; z-index: 1; background: var(--bg); margin-left: -16px; margin-right: -16px; padding: 10px 16px; }
   .tab-btn { flex-shrink: 0; padding: 10px 16px; border-radius: 22px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: all .2s; white-space: nowrap; }
   .tab-btn.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
@@ -861,6 +871,48 @@ function updateTabFade(bar) {
 document.addEventListener('scroll', e => { if (e.target.classList?.contains('tab-bar')) updateTabFade(e.target); }, true);
 window.addEventListener('resize', () => document.querySelectorAll('.tab-bar').forEach(updateTabFade));
 
+// ── Tab grid: the ▦ button beside a profile's tab bar shows every tab at once.
+// Built from the bar's own buttons, so it always lists the same tabs (the modal's
+// Compare and Clan only show for some players). scope: 'p' profile, 'f' modal.
+const TAB_ICONS = { overview: '📊', compare: '⚖️', cards: '🎴', evolutions: '⚡', heroes: '🦸', towerTroops: '🗼',
+                    decks: '🃏', battles: '⚔️', badges: '🏅', account: '👤', clan: '🛡️' };
+const tabGridBtnHTML = scope => `<button class="tab-grid-btn" onclick="openTabMenu(this,'${scope}')" title="All tabs" aria-label="All tabs" aria-haspopup="menu">
+        <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+      </button>`;
+let _tabMenu = null;
+window.openTabMenu = function(btn, scope) {
+  removeTabMenu();
+  const row = btn.closest('.tab-row'), r = row.getBoundingClientRect(), top = btn.getBoundingClientRect().bottom + 8;
+  const pad = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+  const back = document.createElement('div');
+  back.className = 'tab-menu-back';
+  back.innerHTML = `<div class="tab-menu" role="menu" style="top:${top}px;left:${r.left + pad}px;width:${r.width - 2 * pad}px;max-height:${innerHeight - top - 12}px">
+    ${[...row.querySelectorAll('.tab-btn')].map(b => {
+      const name = b.dataset.tab || b.dataset.ftab, on = b.classList.contains('active');
+      return `<button role="menuitem" class="${on ? 'active' : ''}"${on ? ' aria-current="true"' : ''} onclick="pickTab('${scope}','${name}')"><span class="tm-icon">${TAB_ICONS[name] || '▫️'}</span>${b.textContent}</button>`;
+    }).join('')}
+  </div>`;
+  back.addEventListener('click', e => { if (e.target === back) closeTabMenu(); });
+  document.body.appendChild(back);
+  _tabMenu = back;
+  // Android Back closes the grid. The entry keeps the modal's own state (its depth),
+  // so popping it never steps back through the modal's profiles.
+  history.pushState({ ...history.state, tabMenu: true }, '');
+};
+function removeTabMenu() { if (_tabMenu) { _tabMenu.remove(); _tabMenu = null; } }
+function closeTabMenu() {
+  if (!_tabMenu) return;
+  removeTabMenu();
+  if (history.state?.tabMenu) history.back();
+}
+window.pickTab = function(scope, name) {
+  closeTabMenu();
+  if (scope === 'f') friendTab(name); else switchTab(name);
+};
+window.addEventListener('popstate', removeTabMenu);
+window.addEventListener('resize', closeTabMenu);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTabMenu(); });
+
 // Swipe left/right on a profile's content to move to the next/previous tab.
 // A clearly horizontal, quick swipe only — and never one that starts in
 // something that scrolls sideways itself (the tab bar, mode filters) or a field.
@@ -883,7 +935,7 @@ function attachTabSwipe(container, getButtons, activate) {
 }
 function swipeBlocked(el, root) {
   for (let n = el; n && n !== root; n = n.parentElement) {
-    if (n.matches?.('input, textarea, select, .tab-bar, .filter-bar')) return true;
+    if (n.matches?.('input, textarea, select, .tab-row, .tab-bar, .filter-bar')) return true;
     if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
   }
   return false;
@@ -1799,7 +1851,8 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
         ${polHeaderLine(_friendData)}
         ${_friendData.clan ? `<div style="font-size:13px;color:var(--muted);margin-top:4px">🛡 ${esc(_friendData.clan.name)}</div>` : ''}
       </div>
-      <div class="tab-bar ftab-sticky">
+      <div class="tab-row ftab-sticky">
+      <div class="tab-bar">
         <button class="tab-btn active" data-ftab="overview" onclick="friendTab('overview')">Overview</button>
         ${canCompare(_friendData) ? `<button class="tab-btn" data-ftab="compare" onclick="friendTab('compare')">Compare</button>` : ''}
         <button class="tab-btn" data-ftab="cards" onclick="friendTab('cards')">Cards</button>
@@ -1812,11 +1865,13 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
         <button class="tab-btn" data-ftab="account" onclick="friendTab('account')">Account</button>
         ${showClanTab(_friendData) ? `<button class="tab-btn" data-ftab="clan" onclick="friendTab('clan')">Clan</button>` : ''}
       </div>
+      ${tabGridBtnHTML('f')}
+      </div>
       <div id="friend-pane"></div>`;
     // Pin the tab bar just under the modal's own sticky title bar
     const bar = body.querySelector('.ftab-sticky'), title = document.querySelector('#friend-modal > div > div');
     if (bar && title) bar.style.top = title.offsetHeight + 'px';
-    updateTabFade(bar);
+    updateTabFade(bar?.querySelector('.tab-bar'));
     resetFriendFilters();
     friendTab((fromHistory && _modalTabs[tag]) || 'overview');
   } catch(e) {
@@ -2763,6 +2818,7 @@ function renderProfile(data, battles) {
       <div class="ph-sub">${sub}<span id="ph-updated" class="ph-updated"></span></div>
     </div>
 
+    <div class="tab-row">
     <div class="tab-bar">
       <button class="tab-btn active" data-tab="overview" onclick="switchTab('overview')">Overview</button>
       <button class="tab-btn" data-tab="cards" onclick="switchTab('cards')">Cards</button>
@@ -2773,6 +2829,8 @@ function renderProfile(data, battles) {
       <button class="tab-btn" data-tab="battles" onclick="switchTab('battles')">Battles</button>
       <button class="tab-btn" data-tab="badges" onclick="switchTab('badges')">Badges</button>
       <button class="tab-btn" data-tab="account" onclick="switchTab('account')">Account</button>
+    </div>
+    ${tabGridBtnHTML('p')}
     </div>
     </div>
     <div style="height:12px"></div>
