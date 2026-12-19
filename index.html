@@ -171,6 +171,28 @@
   .tab-menu button { min-width: 0; min-height: 68px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; }
   .tab-menu button.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
   .tab-menu .tm-icon { font-size: 22px; line-height: 1.1; }
+  .tab-menu button { text-align: center; line-height: 1.2; }
+  /* Cards tab: search + Filters, pinned under the profile header (--pin-h: its height, see pinUnder()) */
+  .card-tools { position: sticky; top: calc(var(--pin-h, 0px) - 1px); z-index: 1; display: flex; gap: 8px; background: var(--bg); padding: 4px 0 8px; }
+  .card-tools input { flex: 1; min-width: 0; border-radius: 20px; padding: 8px 14px; font-size: 14px; }
+  .card-tools button { flex-shrink: 0; max-width: 50%; padding: 8px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-tools button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .card-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+  .card-count button { background: none; border: none; color: var(--accent); font-family: 'Inter', sans-serif; font-size: 13px; padding: 4px 0; cursor: pointer; white-space: nowrap; }
+  .tab-menu.filter-panel { display: block; padding: 14px; }
+  .filter-panel .fp-label { font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+  .filter-panel .fp-label:first-child { margin-top: 0; }
+  .filter-panel .fp-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .filter-panel .fp-chips button { min-height: 40px; padding: 4px; font-size: 13px; }
+  .filter-panel .fp-foot { display: flex; gap: 8px; margin-top: 14px; }
+  .filter-panel .fp-foot button { min-height: 42px; flex: 1; font-weight: 600; }
+  /* Meta: the view buttons (and Stats / You's section button) stay pinned */
+  .meta-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); padding: 8px 0; margin-bottom: 2px; }
+  .meta-sticky .seg { margin-bottom: 0; }
+  .meta-jump { width: 100%; height: 38px; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .meta-info { margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+  .meta-info > button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 4px 0; background: none; border: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .meta-info > button span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ftab-sticky { position: sticky; z-index: 1; background: var(--bg); margin-left: -16px; margin-right: -16px; padding: 10px 16px; }
   .tab-btn { flex-shrink: 0; padding: 10px 16px; border-radius: 22px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: all .2s; white-space: nowrap; }
   .tab-btn.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
@@ -710,6 +732,7 @@ const cardLevelOptionsHTML = (cards, sel) => _optionsHTML([['all', 'All Levels']
   ...[...new Set((cards || []).map(c => toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level)))]
     .sort((a, b) => b - a).map(l => [String(l), `Level ${l}`])], sel);
 
+const CARD_STATUS_LABELS = { all: 'All', upgradable: 'Upgradable', needed: 'Cards Needed', canmax: 'Can Max', maxed: 'Maxed', notfound: 'Not Found' };
 const CARD_STATUS_FILTERS = {
   notfound:   c => !c.owned,
   maxed:      c => c.isMaxed,
@@ -730,6 +753,86 @@ const CARD_SORTS = {
   'level-asc':   (a,b) => a.disp - b.disp,
   'rarity':      (a,b) => (RARITY_ORDER[b.r]||0) - (RARITY_ORDER[a.r]||0) || b.disp - a.disp
 };
+
+// The search row, filter panel and count line of both Cards panes. scope: 'p'
+// profile, 'f' modal; each pane keeps its own state.
+const cardState = scope => scope === 'f'
+  ? { status: _fCardStatus, rarity: _fCardRarity, level: _fCardLevel, sort: _fCardSort, search: _fCardSearch, cards: _friendData?.cards || [] }
+  : { status: _cardFilter, rarity: _cardRarity, level: _cardLevel, sort: _cardSort, search: _cardSearch, cards: _cardData };
+const cardToolsHTML = (scope, query = '') => `
+    <div class="card-tools" id="${scope}-card-tools">
+      <input type="search" id="${scope === 'f' ? 'f-card-search' : 'card-name-search'}" placeholder="🔍 Search card…" value="${esc(query)}" oninput="${scope === 'f' ? "friendSetCard(this.value,'search')" : 'setCardSearch(this.value)'}" autocomplete="off">
+      <button id="${scope}-card-filters" onclick="openCardFilters('${scope}')" aria-haspopup="menu">Filters ▾</button>
+    </div>
+    <div class="card-count" id="${scope}-card-count"></div>`;
+const showCards = n => `Show ${n} card${n === 1 ? '' : 's'}`;
+const optLabel = (opts, v) => opts.find(o => o[0] === v)?.[1] || v;
+// After every list render: what the button and the count line say
+function updateCardTools(scope, shown) {
+  const st = cardState(scope), btn = document.getElementById(`${scope}-card-filters`), line = document.getElementById(`${scope}-card-count`);
+  if (!btn || !line) return;
+  const on = [st.status !== 'all' && CARD_STATUS_LABELS[st.status], st.rarity !== 'all' && optLabel(CARD_RARITY_OPTIONS, st.rarity),
+              st.level !== 'all' && `Level ${st.level}`].filter(Boolean);
+  btn.classList.toggle('on', on.length > 0);
+  btn.textContent = `${on.length === 1 ? on[0] : on.length ? `Filters · ${on.length}` : 'Filters'} ▾`;
+  const text = [...on, st.sort !== DEFAULT_CARD_SORT && `sorted by ${optLabel(CARD_SORT_OPTIONS, st.sort)}`].filter(Boolean).join(' · ');
+  line.innerHTML = on.length || st.search
+    ? `<span><b style="color:var(--text)">${shown}</b> card${shown === 1 ? '' : 's'}${text ? ` · ${text}` : ''}</span><button onclick="clearCardFilters('${scope}')">✕ Clear</button>`
+    : `<span>${st.cards.length} / ${allCards.length || st.cards.length} cards unlocked${text ? ` · ${text}` : ''}</span>`;
+  const go = document.getElementById('fp-show');
+  if (go) go.textContent = showCards(shown);
+}
+function cardFilterPanelHTML(scope) {
+  const st = cardState(scope), locked = (allCards.length || 0) > st.cards.length;
+  const sel = (type, opts) => `<select onchange="pickCardFilter('${scope}','${type}',this.value)" style="${CLAN_SELECT_STYLE};padding:9px 12px">${opts}</select>`;
+  const ownOrder = st.status === 'upgradable' || st.status === 'needed';
+  return `<div class="fp-label">Show</div>
+    <div class="fp-chips">${Object.entries(CARD_STATUS_LABELS).filter(([v]) => v !== 'notfound' || locked || st.status === v)
+      .map(([v, l]) => `<button class="${st.status === v ? 'active' : ''}" onclick="pickCardFilter('${scope}','status','${v}')">${l}</button>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">
+      <div class="fp-label" style="margin-top:12px">Rarity</div><div class="fp-label">Level</div>
+      ${sel('rarity', cardRarityOptionsHTML(st.rarity))}${sel('level', cardLevelOptionsHTML(st.cards, st.level))}
+    </div>
+    <div class="fp-label">Sort by${ownOrder ? ` — ${CARD_STATUS_LABELS[st.status]} has its own order: closest first` : ''}</div>
+    ${sel('sort', cardSortOptionsHTML(st.sort))}
+    <div class="fp-foot">
+      <button onclick="clearCardFilters('${scope}')">Reset</button>
+      <button id="fp-show" class="active" onclick="closeTabMenu()">${showCards(prepareCardList(st.cards, st).length)}</button>
+    </div>`;
+}
+window.openCardFilters = function(scope) {
+  document.activeElement?.blur?.();
+  openPopMenu(document.getElementById(`${scope}-card-tools`), cardFilterPanelHTML(scope), 'filter-panel');
+};
+window.pickCardFilter = function(scope, type, val) {
+  if (scope === 'f') friendSetCard(val, type); else setCardFilter(val, type);
+  redrawCardPanel(scope);
+};
+function redrawCardPanel(scope) {
+  const panel = document.querySelector('.filter-panel');
+  if (panel) panel.innerHTML = cardFilterPanelHTML(scope);
+}
+window.clearCardFilters = function(scope) {
+  if (scope === 'f') {
+    _fCardStatus = _fCardRarity = _fCardLevel = 'all'; _fCardSort = DEFAULT_CARD_SORT; _fCardSearch = _fCardSearchText = '';
+    friendRenderCards();
+  } else {
+    _cardFilter = _cardRarity = _cardLevel = 'all'; _cardSort = DEFAULT_CARD_SORT; _cardSearch = '';
+    renderCards();
+  }
+  const q = document.getElementById(scope === 'f' ? 'f-card-search' : 'card-name-search');
+  if (q) q.value = '';
+  cardListTop(scope);
+  redrawCardPanel(scope);
+};
+// Scrolled down the list when the filter changes? Start the new list at its top,
+// right under the pinned search row
+function cardListTop(scope) {
+  const tools = document.getElementById(`${scope}-card-tools`), line = document.getElementById(`${scope}-card-count`);
+  if (!tools?.offsetHeight || !line) return;
+  const over = line.getBoundingClientRect().top - tools.getBoundingClientRect().bottom;
+  if (over < 0) document.getElementById(scope === 'f' ? 'friend-modal' : 'content').scrollTop += over;
+}
 
 // Adds the derived fields the card rows and every sort need: display level, maxed
 // /upgradable state, and normalizedPotential (cards still needed to reach level 16,
@@ -882,24 +985,31 @@ const TAB_ICONS = { overview: '📊', compare: '⚖️', cards: '🎴', evolutio
                     decks: '🃏', battles: '⚔️', badges: '🏅', account: '👤', clan: '🛡️' };
 let _tabMenu = null;
 window.openTabMenu = function(btn, scope) {
+  const row = btn.closest('.tab-row');
+  openPopMenu(row, [...row.querySelectorAll('.tab-btn')].map(b => {
+    const name = b.dataset.tab || b.dataset.ftab;
+    return gridItemHTML(TAB_ICONS[name], b.textContent, b.classList.contains('active'), `pickTab('${scope}','${name}')`);
+  }).join(''));
+};
+const gridItemHTML = (icon, label, on, click) =>
+  `<button role="menuitem" class="${on ? 'active' : ''}"${on ? ' aria-current="true"' : ''} onclick="${click}"><span class="tm-icon">${icon || '▫️'}</span>${label}</button>`;
+// A panel under an element, as wide as it, the rest dimmed: the tab grid, the Meta
+// screen's sections and the Cards tab's filters
+function openPopMenu(under, html, cls = '') {
   removeTabMenu();
-  const row = btn.closest('.tab-row'), r = row.getBoundingClientRect(), top = btn.getBoundingClientRect().bottom + 8;
-  const pad = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+  const r = under.getBoundingClientRect(), st = getComputedStyle(under);
+  const padL = parseFloat(st.paddingLeft) || 0, padR = parseFloat(st.paddingRight) || 0;
+  const top = r.bottom - (parseFloat(st.paddingBottom) || 0) + 8;
   const back = document.createElement('div');
   back.className = 'tab-menu-back';
-  back.innerHTML = `<div class="tab-menu" role="menu" style="top:${top}px;left:${r.left + pad}px;width:${r.width - 2 * pad}px;max-height:${innerHeight - top - 12}px">
-    ${[...row.querySelectorAll('.tab-btn')].map(b => {
-      const name = b.dataset.tab || b.dataset.ftab, on = b.classList.contains('active');
-      return `<button role="menuitem" class="${on ? 'active' : ''}"${on ? ' aria-current="true"' : ''} onclick="pickTab('${scope}','${name}')"><span class="tm-icon">${TAB_ICONS[name] || '▫️'}</span>${b.textContent}</button>`;
-    }).join('')}
-  </div>`;
+  back.innerHTML = `<div class="tab-menu ${cls}" role="menu" style="top:${top}px;left:${r.left + padL}px;width:${r.width - padL - padR}px;max-height:${innerHeight - top - 12}px">${html}</div>`;
   back.addEventListener('click', e => { if (e.target === back) closeTabMenu(); });
   document.body.appendChild(back);
   _tabMenu = back;
-  // Android Back closes the grid. The entry keeps the modal's own state (its depth),
-  // so popping it never steps back through the modal's profiles.
+  // Android Back closes it. The entry keeps the modal's own state (its depth), so
+  // popping it never steps back through the modal's profiles.
   history.pushState({ ...history.state, tabMenu: true }, '');
-};
+}
 function removeTabMenu() { if (_tabMenu) { _tabMenu.remove(); _tabMenu = null; } }
 function closeTabMenu() {
   if (!_tabMenu) return;
@@ -913,6 +1023,17 @@ window.pickTab = function(scope, name) {
 window.addEventListener('popstate', removeTabMenu);
 window.addEventListener('resize', closeTabMenu);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTabMenu(); });
+
+// The Cards tab's search row pins right under the profile's pinned header, whose
+// height changes with its text: keep --pin-h on the container in step with it
+const _pinObs = {};
+function pinUnder(scope, header, container) {
+  _pinObs[scope]?.disconnect();
+  if (!header || !container) return;
+  const set = () => { if (header.offsetHeight) container.style.setProperty('--pin-h', (parseFloat(header.style.top) || 0) + header.offsetHeight + 'px'); };
+  set();
+  (_pinObs[scope] = new ResizeObserver(set)).observe(header);
+}
 
 // Swipe left/right on a profile's content to move to the next/previous tab.
 // A clearly horizontal, quick swipe only — and never one that starts in
@@ -1873,6 +1994,7 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
     const bar = body.querySelector('.ftab-sticky'), title = document.querySelector('#friend-modal > div > div');
     if (bar && title) bar.style.top = title.offsetHeight + 'px';
     updateTabFade(bar?.querySelector('.tab-bar'));
+    pinUnder('f', bar, document.getElementById('friend-pane'));
     resetFriendFilters();
     friendTab((fromHistory && _modalTabs[tag]) || 'overview');
   } catch(e) {
@@ -2097,39 +2219,17 @@ function friendRenderBadges() {
 
 // ── Friend Cards (mirrors main Cards tab) ──
 function friendCardsShell(data) {
-  const total = allCards.length || (data.cards||[]).length;
-  const sel = 'flex:1;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:\'Inter\',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center';
-  return `
-    <div style="font-size:13px;color:var(--muted);margin-bottom:12px">${(data.cards||[]).length} / ${total} cards unlocked</div>
-    <div style="display:flex;gap:8px;margin-bottom:10px">
-      <select onchange="friendSetCard(this.value,'rarity')" style="${sel}">
-        ${cardRarityOptionsHTML(_fCardRarity)}
-      </select>
-      <select id="f-card-level" onchange="friendSetCard(this.value,'level')" style="${sel}">
-        ${cardLevelOptionsHTML(data.cards, _fCardLevel)}
-      </select>
-    </div>
-    <select onchange="friendSetCard(this.value,'sort')" style="${sel.replace('flex:1;', 'width:100%;margin-bottom:10px;')}">
-      ${cardSortOptionsHTML(_fCardSort)}
-    </select>
-    <div class="filter-bar" id="f-card-status">
-      ${[['all', 'All'], ['upgradable', 'Upgradable'], ['needed', 'Cards Needed'], ['canmax', 'Can Max'], ['maxed', 'Maxed'],
-         ...(total > (data.cards||[]).length ? [['notfound', 'Not Found']] : [])]
-        .map(([v, l]) => `<button class="filter-btn${_fCardStatus === v ? ' active' : ''}" onclick="friendSetCard('${v}','status')">${l}</button>`).join('')}
-    </div>
-    <input type="text" placeholder="🔍 Search card name…" value="${esc(_fCardSearchText)}" oninput="friendSetCard(this.value,'search')" autocomplete="off"
-      style="width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:8px 14px;font-size:13px;font-family:'Inter',sans-serif;margin-bottom:10px">
+  return `${cardToolsHTML('f', _fCardSearchText)}
     <div id="f-cards-grid"></div>`;
 }
 window.friendSetCard = function(val, type) {
-  if (type === 'status') { _fCardStatus = val;
-    document.querySelectorAll('#f-card-status .filter-btn').forEach(b => b.classList.toggle('active', b.getAttribute('onclick').includes(`'${val}'`)));
-  }
+  if (type === 'status') _fCardStatus = val;
   if (type === 'rarity') _fCardRarity = val;
   if (type === 'level')  _fCardLevel = val;
   if (type === 'sort')   _fCardSort = val;
   if (type === 'search') { _fCardSearchText = val || ''; _fCardSearch = _fCardSearchText.toLowerCase().trim(); }
   friendRenderCards();
+  cardListTop('f');
 };
 function friendRenderCards() {
   const grid = document.getElementById('f-cards-grid');
@@ -2137,6 +2237,7 @@ function friendRenderCards() {
   const catalogStarMax = catalogStarMaxMap();
   const cards = prepareCardList(_friendData.cards,
     { rarity:_fCardRarity, level:_fCardLevel, search:_fCardSearch, status:_fCardStatus, sort:_fCardSort });
+  updateCardTools('f', cards.length);
   if (!cards.length) { grid.innerHTML = '<div class="empty-msg">No cards match this filter.</div>'; return; }
   grid.innerHTML = cards.map(c => {
     if (!c.owned) return unownedCardRowHTML(c);
@@ -2848,6 +2949,7 @@ function renderProfile(data, battles) {
     <div id="tab-account" class="tab-pane" style="display:none">${accountStatsHTML(data, battles, 'p')}</div>
   `;
   updateTabFade(el.querySelector('.tab-bar'));
+  pinUnder('p', el.querySelector('.ph-sticky'), el);
   updateProfileAge();
   warReminder(data);
   readyNote(data);
@@ -3787,15 +3889,11 @@ window.openCardsAtLevel = function(scope, level) {
   if (scope === 'f') {
     resetFriendFilters();
     friendTab('cards');
-    const sel = document.getElementById('f-card-level');
-    if (sel) sel.value = String(level);
     friendSetCard(String(level), 'level');
     return;
   }
   ovGo('p', 'cards', 'all');
   _cardLevel = String(level);
-  const sel = document.getElementById('card-level-select');
-  if (sel) sel.value = _cardLevel;
   renderCards();
 };
 
@@ -5534,10 +5632,7 @@ window.ovGo = function(scope, tab, filter = '') {
   }
   if (tab === 'cards') {
     _cardRarity = 'all'; _cardLevel = 'all'; _cardSearch = '';
-    const rar = document.getElementById('card-rarity-select'), q = document.getElementById('card-name-search');
-    const lev = document.getElementById('card-level-select');
-    if (rar) rar.value = 'all';
-    if (lev) lev.value = 'all';
+    const q = document.getElementById('card-name-search');
     if (q) q.value = '';
     switchTab('cards');
     setCardFilter(filter || 'all', 'status');
@@ -5566,54 +5661,23 @@ function renderCardsPane(data) {
   _cardLevel  = 'all';
   _cardSort   = DEFAULT_CARD_SORT;
   _cardSearch = '';
-  const totalCards = allCards.length || _cardData.length;
-  return `
-    <div style="font-size:13px;color:var(--muted);margin-bottom:12px">
-      ${_cardData.length} / ${totalCards} cards unlocked
-    </div>
-    <div style="display:flex;gap:8px;margin-bottom:10px">
-      <select id="card-rarity-select" onchange="setCardFilter(this.value,'rarity')"
-        style="flex:1;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center">
-        ${cardRarityOptionsHTML()}
-      </select>
-      <select id="card-level-select" onchange="setCardFilter(this.value,'level')"
-        style="flex:1;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center">
-        ${cardLevelOptionsHTML(_cardData)}
-      </select>
-    </div>
-    <select id="card-sort-select" onchange="setCardFilter(this.value,'sort')"
-      style="width:100%;margin-bottom:10px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center">
-      ${cardSortOptionsHTML()}
-    </select>
-    <div class="filter-bar" id="card-status-filter">
-      <button class="filter-btn active" onclick="setCardFilter('all','status')">All</button>
-      <button class="filter-btn" onclick="setCardFilter('upgradable','status')">Upgradable</button>
-      <button class="filter-btn" onclick="setCardFilter('needed','status')">Cards Needed</button>
-      <button class="filter-btn" onclick="setCardFilter('canmax','status')">Can Max</button>
-      <button class="filter-btn" onclick="setCardFilter('maxed','status')">Maxed</button>
-      ${totalCards > _cardData.length ? `<button class="filter-btn" onclick="setCardFilter('notfound','status')">Not Found</button>` : ''}
-    </div>
-    <input type="text" id="card-name-search" placeholder="🔍 Search card name…" oninput="setCardSearch(this.value)" autocomplete="off"
-      style="width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:8px 14px;font-size:13px;font-family:'Inter',sans-serif;margin-bottom:10px">
+  return `${cardToolsHTML('p')}
     <div id="cards-grid"></div>`;
 }
 
 window.setCardFilter = function(val, type) {
-  if (type === 'status') {
-    _cardFilter = val;
-    document.querySelectorAll('#card-status-filter .filter-btn').forEach(b =>
-      b.classList.toggle('active', b.getAttribute('onclick').includes(`'${val}'`))
-    );
-  }
+  if (type === 'status') _cardFilter = val;
   if (type === 'rarity') _cardRarity = val;
   if (type === 'level')  _cardLevel  = val;
   if (type === 'sort')   _cardSort   = val;
   renderCards();
+  cardListTop('p');
 };
 
 window.setCardSearch = function(val) {
   _cardSearch = (val || '').toLowerCase().trim();
   renderCards();
+  cardListTop('p');
 };
 
 function renderCards() {
@@ -5623,6 +5687,7 @@ function renderCards() {
   const catalogStarMax = catalogStarMaxMap();
   const cards = prepareCardList(_cardData,
     { rarity:_cardRarity, level:_cardLevel, search:_cardSearch, status:_cardFilter, sort:_cardSort });
+  updateCardTools('p', cards.length);
 
   if (!cards.length) {
     grid.innerHTML = '<div class="empty-msg">No cards match this filter.</div>';
@@ -5760,12 +5825,20 @@ function toggleCardMax(id) {
 // Keyed by card name → corrected local image path. (Currently none — kept so
 // a fix can be added in one line if Supercell ships another bad image.)
 const EVO_IMG_OVERRIDE = {};
+// New forms often ship before their art: an evolution / hero picture that isn't
+// there is swapped for the card's plain one (every image without its own handler)
+function plainArtFor(src) {
+  const c = allCards.find(c => c.iconUrls && (c.iconUrls.evolutionMedium === src || c.iconUrls.heroMedium === src));
+  return c?.iconUrls.medium && c.iconUrls.medium !== src ? c.iconUrls.medium : '';
+}
 function evoImg(c) {
   return EVO_IMG_OVERRIDE[c.name] || c.iconUrls?.evolutionMedium || c.iconUrls?.medium || '';
 }
 // Called onerror OR onload (for 1×1 transparent placeholders that "succeed")
 function cardImgFallback(el) {
   if (el._fallbackDone) return;
+  const plain = plainArtFor(el.src);
+  if (plain) { el.src = plain; return; }
   el._fallbackDone = true;
   const d = document.createElement('div');
   d.style.cssText = 'width:60px;height:72px;background:var(--surface3);border-radius:6px;margin:0 auto;flex-shrink:0';
@@ -7162,8 +7235,13 @@ function drawMeta() {
       <div class="filter-bar" style="margin-bottom:10px">
         ${Object.entries(META_KINDS).map(([k, l]) => `<button class="filter-btn ${_metaKind === k ? 'active' : ''}" onclick="setMetaKind('${k}')">${l}</button>`).join('')}
       </div>`}`;
-  el.innerHTML = `
-    <div class="card" style="font-size:13px;line-height:1.5">
+  const flag = { writes: '⏸️ Paused', reads: '⏳ Update delayed', stalled: '⚠️ Stopped', paused: '⏸️ Paused', down: '⚠️ Not responding' }[_metaHealth?.status]
+    || (m.board?.held ? '🔄 New season' : '');
+  keepMetaSec(() => { el.innerHTML = `
+    <div class="meta-info">
+      <button onclick="toggleMetaInfo()" aria-expanded="${_metaInfoOpen}" id="meta-info-btn"><span>${flag ? `<b style="color:var(--text)">${flag}</b> · ` : ''}${P.season ? `${metaSeasonName(P.season.start)} season · ${fmtNum(P.season.matches)} matches` : `${fmtNum(m.matches)} matches · ${metaStatsTime(m.updated)}`}</span><span id="meta-info-caret">${_metaInfoOpen ? '▴' : '▾'}</span></button>
+    </div>
+    <div class="card" id="meta-info-more" style="font-size:13px;line-height:1.5;${_metaInfoOpen ? '' : 'display:none'}">
       Ranked matches of the <b>global top 1,000</b> Path of Legends players, last ${m.window_days} days.
       <div style="margin-top:4px"><b>${fmtNum(m.matches)}</b> matches · stats from ${metaStatsTime(m.updated)}${young ? ` · collecting since ${dateOf(m.started)} (full week from ${dateOf(m.started + m.window_days * 864e5)})` : ''}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:4px">${metaNextText(m)}</div>
@@ -7171,11 +7249,79 @@ function drawMeta() {
       ${P.season ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface2);font-size:12px">📅 <b>${metaSeasonName(P.season.start)} season${P.season.end > Date.now() ? ' so far' : ''}</b> on ${view === 'decks' ? 'Decks' : 'Cards'}: ${fmtNum(P.season.matches)} matches, ${[...new Set([metaUtcDay(P.season.from), metaUtcDay(Math.min(P.season.to, P.season.end) - 1)])].join(' – ')}${P.season.from > P.season.start + 864e5 ? ` (collected from ${metaUtcDay(P.season.from)})` : ''}. Stats, Players and You stay on the last 7 days.</div>` : ''}
       ${m.board?.held ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface2);font-size:12px">🔄 <b>New season.</b> The leaderboard reset on ${dateOf(seasonStartOf(Date.now()))} and only ${fmtNum(m.board.size)} players are back in Ultimate Champion. Until it fills up, last season's top 1,000 are still followed — some now play in lower leagues — so these stats lean on games from before the reset.</div>` : ''}
     </div>
-    <div class="seg" style="margin-bottom:10px">
+    <div id="meta-top"></div>
+    <div class="meta-sticky">
+    <div class="seg">
       ${[['decks', 'Decks'], ['cards', 'Cards'], ['stats', 'Stats'], ['players', 'Players'], ['you', 'You']].map(([v, l]) => `<button class="${view === v ? 'active' : ''}" style="padding:6px 4px" onclick="setMetaView('${v}')">${l}</button>`).join('')}
     </div>
+    ${view === 'stats' || view === 'you' ? `<button class="meta-jump" id="meta-jump" onclick="openMetaSections()" aria-haspopup="menu"></button>` : ''}
+    </div>
     ${controls}
-    <div id="meta-list">${metaListHTML()}</div>`;
+    <div id="meta-list">${metaListHTML()}</div>`; });
+}
+// The intro, update time and notices, folded into one line
+let _metaInfoOpen = false;
+window.toggleMetaInfo = function() {
+  _metaInfoOpen = !_metaInfoOpen;
+  document.getElementById('meta-info-more').style.display = _metaInfoOpen ? '' : 'none';
+  document.getElementById('meta-info-caret').textContent = _metaInfoOpen ? '▴' : '▾';
+  document.getElementById('meta-info-btn').setAttribute('aria-expanded', _metaInfoOpen);
+};
+
+// ── Sections of the Stats and You views: each is wrapped in a .meta-sec, and the
+// pinned button names the one on screen and opens a grid to jump to any of them.
+// list: [id, icon, short name, html]; empty ones are left out.
+const metaSecsHTML = list => list.filter(x => x[3]).map(([id, icon, label, html]) =>
+  `<div class="meta-sec" data-sec="${id}" data-icon="${icon}" data-label="${label}">${html}</div>`).join('');
+let _metaSecAt = null;  // the section jumped to, until you scroll on (a short last one never reaches the top)
+const metaSecs = () => [...document.querySelectorAll('#meta-list .meta-sec')].filter(x => x.offsetHeight);
+const metaPinBottom = () => document.querySelector('.meta-sticky')?.getBoundingClientRect().bottom || 0;
+function metaCurSec() {
+  const secs = metaSecs(), sc = document.getElementById('content');
+  if (!secs.length) return null;
+  if (_metaSecAt && Math.abs(_metaSecAt.y - sc.scrollTop) < 2) { const at = secs.find(x => x.dataset.sec === _metaSecAt.id); if (at) return at; }
+  if (sc.scrollTop > 0 && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2) return secs[secs.length - 1];
+  const line = metaPinBottom() + 24;
+  return secs.filter(x => x.getBoundingClientRect().top <= line).pop() || secs[0];
+}
+function updateMetaJump() {
+  const btn = document.getElementById('meta-jump');
+  if (!btn) return;
+  const cur = metaCurSec();
+  btn.style.display = metaSecs().length > 1 ? '' : 'none';
+  if (cur && btn.dataset.sec !== cur.dataset.sec) {
+    btn.dataset.sec = cur.dataset.sec;
+    btn.innerHTML = `<span>${cur.dataset.icon}</span>${cur.dataset.label}<span style="font-size:12px;color:var(--muted)">▾</span>`;
+  }
+}
+document.getElementById('content').addEventListener('scroll', () => { if (currentScreen === 'meta') updateMetaJump(); }, { passive: true });
+window.openMetaSections = function() {
+  const cur = metaCurSec();
+  openPopMenu(document.querySelector('.meta-sticky'), metaSecs().map(x =>
+    gridItemHTML(x.dataset.icon, x.dataset.label, x === cur, `jumpMetaSec('${x.dataset.sec}')`)).join(''));
+};
+window.jumpMetaSec = function(id) {
+  closeTabMenu();
+  const x = metaSecs().find(x => x.dataset.sec === id), sc = document.getElementById('content');
+  if (!x) return;
+  // Where the pinned buttons end once they're pinned (near the top they aren't yet)
+  const pinned = sc.getBoundingClientRect().top + document.querySelector('.meta-sticky').offsetHeight;
+  sc.scrollTop += x.getBoundingClientRect().top - pinned - 4;
+  _metaSecAt = { id, y: sc.scrollTop };
+  updateMetaJump();
+};
+// Redraws (counters or history arriving, a picker in a section) change the height
+// of what's above: keep the section on screen where it was
+function keepMetaSec(draw) {
+  const cur = currentScreen === 'meta' ? metaCurSec() : null, id = cur?.dataset.sec, y = cur?.getBoundingClientRect().top;
+  const jumped = cur && _metaSecAt?.id === id;
+  draw();
+  const now = id && metaSecs().find(x => x.dataset.sec === id), sc = document.getElementById('content');
+  if (now) {
+    sc.scrollTop += now.getBoundingClientRect().top - y;
+    if (jumped) _metaSecAt.y = sc.scrollTop;
+  }
+  updateMetaJump();
 }
 function metaListHTML() {
   const m = _meta?.data, P = m && metaParsed(m);
@@ -7191,7 +7337,7 @@ function metaListHTML() {
 }
 function redrawMetaList() {
   const list = document.getElementById('meta-list');
-  if (list) list.innerHTML = metaListHTML();
+  if (list) keepMetaSec(() => { list.innerHTML = metaListHTML(); });
 }
 
 const metaStat = (lbl, val, cls) => `<div style="margin-bottom:5px;text-align:center"><div class="${cls}" style="font-size:15px;font-weight:700;line-height:1.1">${val}</div><div style="font-size:10px;color:var(--muted)">${lbl}</div></div>`;
@@ -7747,8 +7893,24 @@ function metaCardTotals(P) {
 
 function metaStatsHTML(P) {
   const totals = metaCardTotals(P);
-  return [metaScatterHTML(P), metaArchetypesHTML(totals), metaArchMatchupsHTML(totals), metaVersusHTML(P), metaFamiliesHTML(P), metaRisingHTML(P), metaCountersHTML(P, totals), metaPairsHTML(P, totals), metaRatingHTML(P, totals),
-          metaElixirHTML(P), metaTroopsHTML(P), metaActivityHTML(P), metaTrendsHTML(P, totals), metaBalanceHTML(totals), metaMonthHTML(P, totals), metaSeasonVsHTML(), metaFormsHTML(totals)].join('');
+  return metaSecsHTML([
+    ['scatter', '🎯', 'Popularity vs wins', metaScatterHTML(P)],
+    ['arch', '🏹', 'Archetypes', metaArchetypesHTML(totals)],
+    ['archmu', '🧮', 'Archetype matchups', metaArchMatchupsHTML(totals)],
+    ['versus', '🆚', 'Deck vs deck', metaVersusHTML(P)],
+    ['families', '👪', 'Deck families', metaFamiliesHTML(P)],
+    ['rising', '🚀', 'New &amp; rising', metaRisingHTML(P)],
+    ['counters', '🛡️', 'Counters', metaCountersHTML(P, totals)],
+    ['pairs', '🤝', 'Card pairs', metaPairsHTML(P, totals)],
+    ['rating', '🏅', 'Wins by rating', metaRatingHTML(P, totals)],
+    ['elixir', '💧', 'Elixir curve', metaElixirHTML(P)],
+    ['troops', '🗼', 'Tower troops', metaTroopsHTML(P)],
+    ['activity', '🕐', 'When they play', metaActivityHTML(P)],
+    ['trends', '📈', 'Card trends', metaTrendsHTML(P, totals)],
+    ['balance', '⚖️', 'Balance update', metaBalanceHTML(totals)],
+    ['month', '🗓️', 'Month vs month', metaMonthHTML(P, totals)],
+    ['season', '🏆', 'Season vs season', metaSeasonVsHTML()],
+    ['forms', '⚡', 'Evo vs Hero', metaFormsHTML(totals)]]);
 }
 
 // 1 · Popularity against win rate, one dot per card form
@@ -8382,7 +8544,7 @@ function metaYouHTML(P) {
   const prof = window._currentProfile, data = prof?.data;
   if (!data) return `<div class="empty-msg">Look up your profile on the Player screen to compare it with the top players.</div>`;
   const deck = data.currentDeck || [];
-  const parts = [];
+  const secs = [], add = (id, icon, label, html) => secs.push([id, icon, label, html]);
   const keyOf = (id, form) => metaCardOf(id + (form === 'evo' ? 'e' : form === 'hero' ? 'h' : ''));
   let mine = null;
   if (deck.length === 8) {
@@ -8400,7 +8562,7 @@ function metaYouHTML(P) {
     const byKey = Object.fromEntries(P.cards.map(c => [c.key, c]));
     const exact = P.decks.find(d => d.key === myKey);
     const ordered = metaDeckCards(myKey);
-    parts.push(`
+    add('deck', '🃏', 'Your deck', `
       <div class="card">
         <h3 style="margin-bottom:6px">🃏 Your deck</h3>
         <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${exact
@@ -8417,7 +8579,9 @@ function metaYouHTML(P) {
           </div>`;
         }).join('')}
       </div>`);
-    parts.push(metaYourGamesHTML(P, prof, mine, exact), metaSwapsHTML(P, mine), metaYourCountersHTML(data, mine));
+    add('games', '📊', 'Your games', metaYourGamesHTML(P, prof, mine, exact));
+    add('swaps', '🔁', 'One-card swaps', metaSwapsHTML(P, mine));
+    add('hard', '😈', 'Hardest matchups', metaYourCountersHTML(data, mine));
     // Closest top decks: most cards in common (forms aside), then most played
     const myIds = new Set(mine.map(c => c.id));
     const close = P.decks.filter(d => d.key !== myKey)
@@ -8430,7 +8594,7 @@ function metaYouHTML(P) {
       .slice(0, 3);
     if (close.length) {
       const nameOf = id => metaCardOf(String(id)).name;
-      parts.push(`<div class="mu-sub" style="margin:4px 0 8px">Closest top decks</div>` + close.map(({ d, shared }) => {
+      add('close', '🧭', 'Closest top decks', `<div class="mu-sub" style="margin:4px 0 8px">Closest top decks</div>` + close.map(({ d, shared }) => {
         const theirIds = new Set(d.cards.map(c => c.id));
         const out = [...myIds].filter(id => !theirIds.has(id)).map(nameOf);
         const inn = d.cards.filter(c => !myIds.has(c.id)).map(c => c.name);
@@ -8438,16 +8602,16 @@ function metaYouHTML(P) {
         return metaDeckItemHTML(d, P, `${shared} / 8 cards in common${swap}`);
       }).join(''));
     } else {
-      parts.push(`<div style="font-size:12px;color:var(--muted);margin:0 0 12px">No top deck shares 4 or more cards with yours.</div>`);
+      add('close', '🧭', 'Closest top decks', `<div style="font-size:12px;color:var(--muted);margin:0 0 12px">No top deck shares 4 or more cards with yours.</div>`);
     }
   } else {
-    parts.push(`<div class="empty-msg" style="margin-bottom:12px">The API didn't return your full current deck — play a 1v1 battle with it and it'll show here.</div>`);
+    add('deck', '🃏', 'Your deck', `<div class="empty-msg" style="margin-bottom:12px">The API didn't return your full current deck — play a 1v1 battle with it and it'll show here.</div>`);
   }
-  parts.push(metaUnlockHTML(P, data));
-  parts.push(bestDecksForYouHTML(P, data, mine));
-  parts.push(warSetHTML(P, data));
-  parts.push(counterPickHTML(P, data));
-  parts.push(deckFinisherHTML(P));
+  add('unlock', '🔓', 'Best next unlock', metaUnlockHTML(P, data));
+  add('best', '⭐', 'Best decks for you', bestDecksForYouHTML(P, data, mine));
+  add('war', '⚔️', 'War decks', warSetHTML(P, data));
+  add('tough', '🛡️', 'Vs toughest cards', counterPickHTML(P, data));
+  add('finish', '🧩', 'Deck finisher', deckFinisherHTML(P));
   // Most-used top-player cards (all forms together) you own but haven't maxed
   const share = {};
   P.cards.forEach(c => { share[c.id] = (share[c.id] || 0) + c.share; });
@@ -8458,7 +8622,7 @@ function metaYouHTML(P) {
     .sort((a, b) => b.sh - a.sh)
     .slice(0, 10);
   if (todo.length) {
-    parts.push(`
+    add('upgrade', '⬆️', 'Cards to upgrade', `
       <div class="card" style="margin-top:12px">
         <h3 style="margin-bottom:4px">⬆️ Meta cards to upgrade</h3>
         <div style="font-size:12px;color:var(--muted);margin-bottom:6px">The cards top players use most that you haven't maxed. Tap one for the full cost.</div>
@@ -8475,7 +8639,7 @@ function metaYouHTML(P) {
         }).join('')}
       </div>`);
   }
-  return parts.join('');
+  return metaSecsHTML(secs);
 }
 
 // Your games with your deck (same eight cards) from the battle log, against the
@@ -9193,7 +9357,14 @@ function metaYourRankHTML(players, where = 'in the world', board = 'the top 1,00
 }
 window.setMetaTopQuery = function(v) { _metaTopQuery = v; _metaShown = META_PAGE; redrawMetaList(); };
 
-window.setMetaView = function(v) { _metaView = v; _metaShown = META_PAGE; drawMeta(); };
+window.setMetaView = function(v) {
+  _metaView = v; _metaShown = META_PAGE; _metaSecAt = null;
+  drawMeta();
+  // Scrolled down? Show the new view from its top, the buttons still pinned
+  const sc = document.getElementById('content'), over = document.getElementById('meta-top')?.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+  if (over < 0) sc.scrollTop += over;
+  updateMetaJump();
+};
 window.setMetaSort = function(v) { _metaSort[_metaView] = v; _metaShown = META_PAGE; redrawMetaList(); };
 window.setMetaKind = function(k) {
   _metaKind = k;
@@ -10158,6 +10329,7 @@ document.addEventListener('error', e => {
   if (img.tagName !== 'IMG') return;
   img.classList.add('ld');
   if (SW_IMG_HOSTS.test(img.src)) navigator.serviceWorker?.controller?.postMessage({ type: 'img-broken', url: img.src });
+  if (!img.hasAttribute('onerror')) { const plain = plainArtFor(img.src); if (plain) img.src = plain; }
 }, true);
 // Ask the browser not to evict stored data (images, deck history) under storage
 // pressure; installed apps usually get this granted without a prompt.
