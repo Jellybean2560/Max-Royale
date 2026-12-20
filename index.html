@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<meta name="theme-color" content="#e8b84b">
+<meta name="theme-color" content="#0f0f1a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,6 +12,14 @@
 <script>
   // Theme before first paint: cr_theme = 'light' / 'dark', or nothing for the phone's setting
   try { const t = localStorage.getItem('cr_theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch(e) {}
+  // The phone's status / navigation bars take the page background (--bg) of the theme shown
+  const _lightQuery = matchMedia('(prefers-color-scheme: light)');
+  function setBarColor() {
+    const t = document.documentElement.dataset.theme;
+    document.querySelector('meta[name="theme-color"]').content = (t ? t === 'light' : _lightQuery.matches) ? '#f2f2f7' : '#0f0f1a';
+  }
+  setBarColor();
+  _lightQuery.addEventListener('change', setBarColor);
 </script>
 <link rel="apple-touch-icon" href="icon.png">
 <title>Max Royale</title>
@@ -1610,6 +1618,7 @@ window.setTheme = function(v, ev) {
   try { v === 'auto' ? localStorage.removeItem('cr_theme') : localStorage.setItem('cr_theme', v); } catch(e) {}
   if (v === 'auto') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = v;
+  setBarColor();
   renderSavedAccounts();
 };
 

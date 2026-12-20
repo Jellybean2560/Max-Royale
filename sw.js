@@ -1,4 +1,4 @@
-const CACHE = 'max-royale-v6';
+const CACHE = 'max-royale-v7';
 const SHELL = ['./', 'icon.png', 'manifest.json'];
 
 // Card, evolution, hero and badge art lives on other hosts and is kept in its own
@@ -18,7 +18,7 @@ const IMG_MAX = 1000;
 const IMG_META = './__img-meta';  // { url: { fetched, used } }, stored in IMG_CACHE
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))));
   self.skipWaiting();
 });
 

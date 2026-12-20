@@ -11,10 +11,10 @@ A standalone single-file web app (`index.html`) for Clash Royale players. It rep
 ## Tech stack
 - Pure HTML + CSS + vanilla JS, single file (`index.html`)
 - Fonts: Google Fonts — Rajdhani (headings), Inter (body)
-- Themes: dark (the `:root` variables) and light (`:root[data-theme="light"]`, and under `prefers-color-scheme: light` unless `data-theme="dark"`). Auto / Light / Dark in the Accounts menu (`setTheme()`, `cr_theme`, set before first paint by the script in `<head>`). Use the variables (incl. `--badge-*` backgrounds) — a hardcoded dark colour breaks the light theme
+- Themes: dark (the `:root` variables) and light (`:root[data-theme="light"]`, and under `prefers-color-scheme: light` unless `data-theme="dark"`). Auto / Light / Dark in the Accounts menu (`setTheme()`, `cr_theme`, set before first paint by the script in `<head>`). The phone's status / navigation bars follow the theme's `--bg` (`setBarColor()`; the manifest's `theme_color` is the dark one). Use the variables (incl. `--badge-*` backgrounds) — a hardcoded dark colour breaks the light theme
 - No npm, no framework, no build step
 - API calls go through a **Cloudflare Worker** (`https://quiet-frost-f9f0.jellevandenwouwer.workers.dev`) that holds the Clash Royale API key server-side and adds CORS headers. The browser sends **no** auth header and needs no key.
-- Installable PWA — `manifest.json` (with `shortcuts`: long-press the icon for Meta / Calculator / Friends / Clan, opened as `?screen=<name>` by `takeStartScreen()`) + `sw.js` (shell cache `max-royale-v6`, bump to force a shell refresh; card art in `max-royale-img-v1`, which survives app updates — see *Image cache*)
+- Installable PWA — `manifest.json` (with `shortcuts`: long-press the icon for Meta / Calculator / Friends / Clan, opened as `?screen=<name>` by `takeStartScreen()`) + `sw.js` (shell cache `max-royale-v7`, bump to force a shell refresh; card art in `max-royale-img-v1`, which survives app updates — see *Image cache*)
 - GitHub Actions workflow (`.github/workflows/deploy.yml`) auto-deploys to GitHub Pages on every push to `main`
 
 ---
@@ -451,3 +451,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 75. Tab grid: a ▦ button beside the profile's and the modal's tab bar shows all tabs at once
 76. The open tab fills the row instead of a scrolling tab bar; tapping it opens the grid (no separate ▦ button)
 77. Meta: pinned view buttons, a section grid in Stats and You, the intro and notices folded into one line; Cards tab: pinned search with a filter panel (profile and modal); missing evo / hero art falls back to the plain card everywhere (`plainArtFor()`)
+78. Phone status and navigation bars in the app's background colour instead of yellow (`setBarColor()`, manifest `theme_color`)
