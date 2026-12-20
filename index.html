@@ -1039,7 +1039,14 @@ window.pickTab = function(scope, name) {
   if (scope === 'f') friendTab(name); else switchTab(name);
 };
 window.addEventListener('popstate', removeTabMenu);
-window.addEventListener('resize', closeTabMenu);
+// Turning the phone closes it; a change in height alone (the keyboard going away
+// after a search) only changes how tall it may be
+let _menuWidth = innerWidth;
+window.addEventListener('resize', () => {
+  if (innerWidth !== _menuWidth) { _menuWidth = innerWidth; closeTabMenu(); return; }
+  const m = _tabMenu?.firstElementChild;
+  if (m) m.style.maxHeight = `${innerHeight - m.getBoundingClientRect().top - 12}px`;
+});
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTabMenu(); });
 
 // The Cards tab's search row pins right under the profile's pinned header, whose
@@ -2805,6 +2812,7 @@ function renderProfilePreservingView(data, battles) {
   renderProfile(data, battles);
   if (activeTab) switchTab(activeTab);
   sc.scrollTop = y;
+  updateJumps();  // no scroll event when it ends up where it was
 }
 
 // ── Profile cache (per-tag, lets us render instantly on startup) ──
@@ -4339,7 +4347,7 @@ const PROGRESS_KEY = 'cr_progress_v1';
 const PROGRESS_DAYS = 32;
 const PROGRESS_RANGES = [['today', 'Today'], ['7', '7 days'], ['30', '30 days']];
 // Your own accounts keep every snapshot (one a week after 30 days), so they get these too
-const PROGRESS_RANGES_OWN = [...PROGRESS_RANGES, ['season', 'This season'], ['all', 'All time']];
+const PROGRESS_RANGES_OWN = [...PROGRESS_RANGES, ['season', 'Season'], ['all', 'All time']];
 function progressSnap(data, at) {
   const lv = c => toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level);
   const map = list => Object.fromEntries((list || []).map(c => [c.id, lv(c) * 4 + ((c.evolutionLevel || 0) & 3)]));
@@ -5668,14 +5676,17 @@ let _cardLevel  = 'all';
 let _cardSort   = DEFAULT_CARD_SORT;
 let _cardSearch = '';
 
+let _cardsTag = '';
 function renderCardsPane(data) {
   _cardData  = data.cards || [];
-  _cardFilter = 'all';
-  _cardRarity = 'all';
-  _cardLevel  = 'all';
-  _cardSort   = DEFAULT_CARD_SORT;
-  _cardSearch = '';
-  return `${cardToolsHTML('p')}
+  // A refresh keeps the filters and search; another profile starts over
+  if (data.tag !== _cardsTag) {
+    _cardFilter = _cardRarity = _cardLevel = 'all';
+    _cardSort   = DEFAULT_CARD_SORT;
+    _cardSearch = '';
+    _cardsTag = data.tag;
+  }
+  return `${cardToolsHTML('p', _cardSearch)}
     <div id="cards-grid"></div>`;
 }
 
@@ -7202,9 +7213,25 @@ async function loadMeta() {
   refreshCardPage();
 }
 
+// Data arriving while you type in the search box: a full redraw would replace the
+// box and close the keyboard, so only the list is redrawn, the rest once you're done
+let _metaDrawWaits = false;
+document.addEventListener('focusout', e => {
+  if (e.target.id !== 'meta-search' || !_metaDrawWaits) return;
+  setTimeout(() => {  // after the tap that took the focus away has landed
+    if (_metaDrawWaits && currentScreen === 'meta' && document.activeElement?.id !== 'meta-search') drawMeta();
+  }, 400);
+});
 function drawMeta() {
   const el = document.getElementById('meta-result'), m = _meta?.data;
   if (!el || !m) return;
+  const box = document.activeElement;
+  if (box?.id === 'meta-search' && box.dataset.view === _metaView && box.value === META_SEARCH[_metaView][1]()) {
+    _metaDrawWaits = true;
+    redrawMetaList();
+    return;
+  }
+  _metaDrawWaits = false;
   if (m.empty || !m.matches) {
     el.innerHTML = `<div class="empty-msg">No matches collected yet — check back in a few hours.</div>`;
     return;
@@ -7329,7 +7356,7 @@ const META_SEARCH = { decks: ['🔍 Cards, e.g. Hog Rider, Log', () => _metaQuer
 const META_SORT_FIRST = { decks: 'played', cards: 'used', players: 'rank' };
 const metaToolsHTML = view => `
     <div class="card-tools" id="meta-tools">
-      <input type="search" id="meta-search" value="${esc(META_SEARCH[view][1]())}" placeholder="${META_SEARCH[view][0]}" oninput="setMetaSearch(this.value)" autocomplete="off">
+      <input type="search" id="meta-search" data-view="${view}" value="${esc(META_SEARCH[view][1]())}" placeholder="${META_SEARCH[view][0]}" oninput="setMetaSearch(this.value)" autocomplete="off">
       <button id="meta-filters" onclick="openMetaFilters()" aria-haspopup="menu">Filters ▾</button>
     </div>`;
 window.setMetaSearch = function(v) {
@@ -7838,7 +7865,7 @@ function cardPageMetaHTML(c, small) {
   const deckRow = d => { const names = esc(d.names.join(', ')); return `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
       <div style="display:flex">${metaDeckStrip(d.cards)}</div>
       <div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted)">
-        <span style="flex:1;min-width:0"><b class="${winCls(d.rate)}" style="font-size:13px">${mPct(d.rate, 0)}</b> ${metaPm(d.rate, d.n)} wins<br>${fmtNum(d.n)} games · 💧 ${(d.cards.reduce((a, x) => a + x.elixir, 0) / 8).toFixed(1)}</span>
+        <span style="flex:1;min-width:0"><b class="${winCls(d.rate)}" style="font-size:13px">${mPct(d.rate, 0)}</b> wins ${metaPm(d.rate, d.n)}<br>${fmtNum(d.n)} games · <span style="white-space:nowrap">💧 ${(d.cards.reduce((a, x) => a + x.elixir, 0) / 8).toFixed(1)}</span></span>
         <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 9px" onclick="copyDeckLink('${names}',this)">📋 Copy</button>
         <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 9px" onclick="leaveCardPage(() => upgradeDeck('${names}'))">💰 Cost</button>
       </div></div>`; };
