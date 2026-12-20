@@ -9,7 +9,7 @@
 //  - one job per minute (cron), each small: 10 ms CPU and 50 subrequests a run
 //  - D1 free tier: 100k rows written and 5M read a day. Inserts go in one query
 //    each (rows passed as one JSON parameter — D1 allows only 100 bound
-//    parameters), matches are stored once (no extra index) and kept 90 days,
+//    parameters), matches are stored once (no extra index) and kept 30 days,
 //    and the stats are computed every 1–24 hours as their cost allows, not per
 //    request. The archive tallies each finished day once (day_decks); a stats
 //    run sums the stored days and reads only the matches not archived yet, and
@@ -26,11 +26,12 @@
 
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const BOARD_EVERY = 6 * HOUR;       // leaderboard refresh
-// Raw matches older than this are deleted. The stats, /top and the archive only
-// read the last ~9 days (everything older lives on in the daily tallies, kept
-// forever); at 90 days the matches alone would have filled D1's free 500 MB by
-// Jan 2027 (~5 MB a day, Nov 2026)
-const KEEP_DAYS = 30;
+// Raw matches are kept this long. The stats, /top and the archive only read the
+// last ~9 days (everything older lives on in the daily tallies, kept forever);
+// at 90 days the matches alone would have filled D1's free 500 MB by Jan 2027.
+// They sit in one table per week, dropped whole (see Weekly tables); the single
+// table from before 21 Dec 2026 goes after KEEP_OLD_DAYS, its backlog with it
+const KEEP_DAYS = 30, KEEP_OLD_DAYS = 14;
 const WINDOW_DAYS = 7;              // the stats cover this many days
 const PLAYERS_PER_RUN = 5;          // battle logs fetched per minute (~7,200 a day max)
 const RETRY_AFTER = 30 * MINUTE;    // a failed periodic job or battle log waits this long
@@ -213,7 +214,7 @@ export default {
     if (url.pathname === '/status') {
       const st = await getState(env);
       const board = await env.DB.prepare(`SELECT COUNT(*) AS n, SUM(polls > 0) AS polled FROM players WHERE seen_at >= ?1`).bind(pollFrom(st)).first();
-      const [day, war, boat] = await env.DB.batch([`matches`, `war_games`, `boat_games`].map(t =>
+      const [day, war, boat] = await env.DB.batch([matchesIn(st, (Date.now() - DAY) / 1000), `war_games`, `boat_games`].map(t =>
         env.DB.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE time >= ?1`).bind(Math.floor((Date.now() - DAY) / 1000))));
       return new Response(JSON.stringify({ ...st, players: board?.n || 0, players_polled: board?.polled || 0, matches_last_24h: day.results[0]?.n || 0,
         war_games_last_24h: war.results[0]?.n || 0, boat_attacks_last_24h: boat.results[0]?.n || 0 }, null, 2), { headers });
@@ -232,6 +233,7 @@ async function tick(env) {
   const now = Date.now();
   let st = await getState(env);
   if (!st.merged) { await mergeState(env); await setState(env, { merged: 1 }); st = await getState(env); }
+  st = await ensureTables(env, now, st);
   let job = 'idle', error = null;
   stage = '';  // set by the stats job's steps; cleared so an error elsewhere isn't labelled with an old one
   try { job = await doTick(env, now, st); }
@@ -274,6 +276,7 @@ async function doTick(env, now, st) {
   if (+st.matches_total > 0 && due('top', Math.max(refreshEvery(+st.top_reads, TOP_SHARE), backlog ? TOP_EVERY_BACKLOG : 0)) && fits('top')) return run('top', computeTop);
   // The archive takes one finished period a run, oldest first (a backlog drains as the budget allows)
   if (+st.archive_to && periodEnd(+st.archive_to) <= now - ARCHIVE_LAG && now - (+st.archive_try_at || 0) > 10 * MINUTE && fits('archive') && fitsWrites('archive')) return run('archive', archivePeriod);
+  if (dropNext(st, now) && now - (+st.drop_try_at || 0) > RETRY_AFTER) return run('drop', dropTable);
   if (pruneRoom(st, now) >= PRUNE_MIN && now - (+st.prune_fail_at || 0) > RETRY_AFTER) return run('prune', prune);
   if (due('war', WAR_EVERY) && fits('war')) return run('war', computeWar);
   if (due('scout', SCOUT_EVERY) && fits('scout') && fitsWrites('scout')) return run('scout', scout);
@@ -635,18 +638,21 @@ async function pollPlayers(env, now, st) {
     updates.push({ tag: p.tag, next: now + interval, last });
   });
 
-  let inserted = 0, insertRes = null;
-  if (matches.length) {
-    const res = insertRes = await env.DB.prepare(`
-      INSERT OR IGNORE INTO matches (time, pa, pb, da, db, ca, cb, ra, rb, ta, tb, ka, kb, sa, sb, la, lb, seen)
+  let inserted = 0;
+  const insertRes = [];
+  // Each match into its week's table (older than every table left: long tallied, skipped)
+  for (const [table, rows] of byTable(st, matches)) {
+    const res = await env.DB.prepare(`
+      INSERT OR IGNORE INTO ${table} (${MATCH_COLS})
       SELECT json_extract(value, '$.t'), json_extract(value, '$.pa'), json_extract(value, '$.pb'),
              json_extract(value, '$.da'), json_extract(value, '$.db'), json_extract(value, '$.ca'),
              json_extract(value, '$.cb'), json_extract(value, '$.ra'), json_extract(value, '$.rb'),
              json_extract(value, '$.ta'), json_extract(value, '$.tb'), json_extract(value, '$.ka'),
              json_extract(value, '$.kb'), json_extract(value, '$.sa'), json_extract(value, '$.sb'),
              json_extract(value, '$.la'), json_extract(value, '$.lb'), ?2
-      FROM json_each(?1) RETURNING time`).bind(JSON.stringify(matches), now).all();
-    inserted = res.results.length;
+      FROM json_each(?1) RETURNING time`).bind(JSON.stringify(rows), now).all();
+    insertRes.push(res);
+    inserted += res.results.length;
   }
   const wbRes = await saveWarBoat(env, wb, now);
   // Matches per UTC hour, from the ones actually inserted (a match between two
@@ -655,7 +661,7 @@ async function pollPlayers(env, now, st) {
   const act = JSON.parse(st.activity || '{"days":{}}');
   const actFrom = act.from || Math.floor(now / 1000);
   let actChanged = !act.from;
-  for (const r of insertRes?.results || []) {
+  for (const r of insertRes.flatMap(x => x.results)) {
     if (r.time < actFrom) continue;
     const k = dayKey(r.time * 1000);
     (act.days[k] ||= Array(24).fill(0))[new Date(r.time * 1000).getUTCHours()]++;
@@ -669,7 +675,7 @@ async function pollPlayers(env, now, st) {
     UPDATE players SET next_poll = json_extract(j.value, '$.next'), last_time = json_extract(j.value, '$.last'),
       polls = polls + 1
     FROM json_each(?1) AS j WHERE players.tag = json_extract(j.value, '$.tag')`).bind(JSON.stringify(updates)).run();
-  const reads = rowsRead([dueRes, insertRes, updateRes, ...wbRes]) + 25;  // + the tick's state read
+  const reads = rowsRead([dueRes, ...insertRes, updateRes, ...wbRes]) + 25;  // + the tick's state read
   await setState(env, {
     ...usage(st, now, reads),
     ...warBoatState(st, wb, wbRes),
@@ -752,10 +758,11 @@ const concatAll = parts => parts.length <= 100 ? `concat(${parts.join(', ')})` :
 
 // SQL for a tally over the matches in `ranges` ([[lo, hi, condition?]] SQL
 // expressions in unix seconds); `tk` is the parameter holding the top deck keys as JSON.
+// `from`: the matches' table(s), see matchesIn()
 //   s:   one row per deck played (a side of a match)
 //   g:   the grouping of s by deck, used as `lg`
 //   row: the tally rows (tallyCols) off lg
-function tallySQL(c, ranges, tk) {
+function tallySQL(c, ranges, tk, from) {
   const { towers, bands, topKeys, slots, cols, troopIds } = c;
   const hp = troopIds.filter(id => towers.princess[id]);
   const fullP = col => hp.length ? `CASE ${col} ${hp.map(id => `WHEN ${id} THEN ${Math.round(towers.princess[id])}`).join(' ')} ELSE NULL END` : 'NULL';
@@ -771,7 +778,7 @@ function tallySQL(c, ranges, tk) {
              ${dmg(`t${B}`, `k${B}`, `s${B}`)} AS dealt, ${dmg(`t${A}`, `k${A}`, `s${A}`)} AS taken, l${A} AS leak, r${A} AS rt,
              ${counters ? `CASE WHEN d${A} IN (SELECT k FROM tk) THEN ',' || d${B} END` : 'NULL'} AS cx,
              ${gap(`r${A}`, `r${B}`)} AS gb, c${A} - c${B} AS mg, c${B} AS oc
-        FROM matches WHERE time >= ${lo} AND time < ${hi}${cond ? ` AND ${cond}` : ''}`;
+        FROM ${from} WHERE time >= ${lo} AND time < ${hi}${cond ? ` AND ${cond}` : ''}`;
   const s = ranges.flatMap(([lo, hi, cond]) => [side('a', 'b', lo, hi, cond), side('b', 'a', lo, hi, cond)]).join('\n      UNION ALL');
   const hit = id => `(instr(cx, ',${id}') > 0)`;
   const counterSum = k => {
@@ -808,8 +815,9 @@ async function statsGrouping(env, st, oldMeta, since, until, useTallies = true) 
   // Full tower HP: the highest left standing in a recent sample (a match where a
   // side's towers went untouched), never below what earlier runs saw
   step('tower sample');
+  const from = matchesIn(st, since), weeks = tablesIn(st, 'm', since);
   const sample = await env.DB.prepare(`
-    SELECT ta, tb, ka, kb, sa, sb FROM matches WHERE time >= ?1 ORDER BY time DESC LIMIT ?2`).bind(since, TOWER_SAMPLE).all();
+    SELECT ta, tb, ka, kb, sa, sb FROM ${from} WHERE time >= ?1 ORDER BY time DESC LIMIT ?2`).bind(since, TOWER_SAMPLE).all();
   const c = await tallyContext(env, st, oldMeta, sample);
   const { cardIds, slots } = c;
   // The window's archived periods with a full tally (x set; those archived before
@@ -817,7 +825,9 @@ async function statsGrouping(env, st, oldMeta, since, until, useTallies = true) 
   // matches before and after it are tallied here.
   step('range');
   const [range, per] = await env.DB.batch([
-    env.DB.prepare(`SELECT (SELECT MIN(time) FROM matches WHERE time >= ?1) AS first, (SELECT MAX(time) FROM matches) AS last`).bind(since),
+    // per table, so each reads one row off its key
+    env.DB.prepare(`SELECT MIN(a) AS first, MAX(b) AS last FROM (${weeks.map(t =>
+      `SELECT (SELECT MIN(time) FROM ${t} WHERE time >= ?1) AS a, (SELECT MAX(time) FROM ${t}) AS b`).join(' UNION ALL ')})`).bind(since),
     env.DB.prepare(`SELECT start, end, x FROM periods WHERE start >= ?1 ORDER BY start`).bind(since),
   ]);
   // Drafts carry on where the archive ends (a period archived since wins)
@@ -834,7 +844,7 @@ async function statsGrouping(env, st, oldMeta, since, until, useTallies = true) 
   // its cut — read with the matches after the run, as one index range from the
   // first draft on (D1 allows 5 terms in a UNION)
   const live = [['?1', '?5'], lateRange(tallied, '?6', '?2')];
-  const q = tallySQL(c, live, '?4');
+  const q = tallySQL(c, live, '?4', from);
   // A top deck's games (i 0) or wins (i 1) against each card, in cardIds order, CHUNK to an array
   const cardArray = i => {
     const vals = cardIds.map(id => { const sl = slots.indexOf(id); return unpack(`COALESCE(tp.c${sl >> 1}, 0)`, 2 * (sl & 1) + i); }), parts = [];
@@ -848,7 +858,7 @@ async function statsGrouping(env, st, oldMeta, since, until, useTallies = true) 
   const sums = ['n', 'w', 'd', 't', 'dealt', 'taken', 'hn', 'leak', 'ln', 'bd', 'z0', 'z1', 'y0', 'y1', 'cg', ...counterCols(c)];
   // Players per top deck: player_days (every player, from 15 Nov 2026) and the untallied matches' sides
   const liveSides = live.flatMap(([lo, hi, cond]) => ['a', 'b'].map(A =>
-    `SELECT d${A}, p${A} FROM matches WHERE time >= ${lo} AND time < ${hi}${cond ? ` AND ${cond}` : ''} AND d${A} IN (SELECT deck FROM tp)`)).join(' UNION ALL ');
+    `SELECT d${A}, p${A} FROM ${from} WHERE time >= ${lo} AND time < ${hi}${cond ? ` AND ${cond}` : ''} AND d${A} IN (SELECT deck FROM tp)`)).join(' UNION ALL ');
   // Top decks and every card in one statement. u: the stored days plus the
   // untallied matches' tally, in the same columns; g sums them per deck.
   step('grouping');
@@ -869,7 +879,7 @@ async function statsGrouping(env, st, oldMeta, since, until, useTallies = true) 
       GROUP BY deck),
     pl AS MATERIALIZED (
       SELECT deck, COUNT(DISTINCT tag) AS p FROM (
-        SELECT deck, tag FROM player_days WHERE start >= ?5 AND start < ?6 AND deck IN (SELECT deck FROM tp)
+        SELECT deck, tag FROM ${playerDaysIn(st, since)} WHERE start >= ?5 AND start < ?6 AND deck IN (SELECT deck FROM tp)
         UNION ALL ${liveSides})
       GROUP BY deck)
     SELECT * FROM (
@@ -928,7 +938,7 @@ async function computeStats(env, now) {
   const act = JSON.parse(st.activity || '{"days":{}}');
   let seed = null;
   if (act.from && !act.seeded) {
-    seed = await env.DB.prepare(`SELECT time / 3600 AS h, COUNT(*) AS n FROM matches WHERE time >= ?1 AND time < ?2 GROUP BY h`)
+    seed = await env.DB.prepare(`SELECT time / 3600 AS h, COUNT(*) AS n FROM ${matchesIn(st, (now - ACTIVITY_DAYS * DAY) / 1000)} WHERE time >= ?1 AND time < ?2 GROUP BY h`)
       .bind(Math.floor((now - ACTIVITY_DAYS * DAY) / 1000), act.from).all();
     for (const r of seed.results) {
       const ms = r.h * HOUR;
@@ -1034,7 +1044,9 @@ async function computeTop(env, now) {
   // The first stored day in the window: the matches before it are read live (the
   // window rarely starts at midnight; taking the table's first day left that part
   // of the window out until 19 Nov 2026)
-  const first = await env.DB.prepare(`SELECT MIN(start) AS s FROM player_days WHERE start >= ?1`).bind(since).first();   // one row, by the key
+  const from = matchesIn(st, since);
+  const first = await env.DB.prepare(`SELECT MIN(s) AS s FROM (${tablesIn(st, 'p', since).map(t =>
+    `SELECT MIN(start) AS s FROM ${t} WHERE start >= ?1`).join(' UNION ALL ')})`).bind(since).first();   // one row a table, by the key
   // Drafts (contiguous from archive_to) have player_days too; their matches saved after the cut are read live
   const drafts = [];
   for (const d of draftsOf(st)) if (d.start === (drafts.length ? drafts[drafts.length - 1].end : Math.floor((+st.archive_to || 0) / 1000))) drafts.push(d);
@@ -1044,13 +1056,13 @@ async function computeTop(env, now) {
   const after = `time >= max(?1, ${lo})${cond ? ` AND ${cond}` : ''}`;
   const [res, pairs, kept] = await env.DB.batch([env.DB.prepare(`
     WITH s AS (
-      SELECT tag, deck, n, w FROM player_days WHERE start >= max(?1, ?5) AND start < ?6
+      SELECT tag, deck, n, w FROM ${playerDaysIn(st, since)} WHERE start >= max(?1, ?5) AND start < ?6
       UNION ALL
       /* two ranges, each its own index range (an OR would scan the whole week) */
-      SELECT pa, da, 1, ca > cb FROM matches WHERE time >= ?1 AND time < ?5
-      UNION ALL SELECT pb, db, 1, cb > ca FROM matches WHERE time >= ?1 AND time < ?5
-      UNION ALL SELECT pa, da, 1, ca > cb FROM matches WHERE ${after}
-      UNION ALL SELECT pb, db, 1, cb > ca FROM matches WHERE ${after}),
+      SELECT pa, da, 1, ca > cb FROM ${from} WHERE time >= ?1 AND time < ?5
+      UNION ALL SELECT pb, db, 1, cb > ca FROM ${from} WHERE time >= ?1 AND time < ?5
+      UNION ALL SELECT pa, da, 1, ca > cb FROM ${from} WHERE ${after}
+      UNION ALL SELECT pb, db, 1, cb > ca FROM ${from} WHERE ${after}),
     g AS (SELECT s.tag, s.deck, SUM(s.n) AS n, SUM(s.w) AS w FROM s JOIN players p ON p.tag = s.tag AND p.seen_at >= ?2
           GROUP BY s.tag, s.deck),
     /* the player's totals come from the same grouping, so the matches are read once */
@@ -1064,7 +1076,7 @@ async function computeTop(env, now) {
     // Rivalries: the pairs who met most (tags are stored sorted, so a pair is one
     // group). One more pass over the window, ~140k rows a run (Oct 2026); only
     // pairs where both are on the board are kept, checked against the list above
-    fresh ? env.DB.prepare(`SELECT pa, pb, COUNT(*) AS n, SUM(ca > cb) AS w, SUM(ca = cb) AS d FROM matches WHERE time >= ?1
+    fresh ? env.DB.prepare(`SELECT pa, pb, COUNT(*) AS n, SUM(ca > cb) AS w, SUM(ca = cb) AS d FROM ${from} WHERE time >= ?1
       GROUP BY pa, pb HAVING n >= 3 ORDER BY n DESC LIMIT 400`).bind(since) : env.DB.prepare(`SELECT 1 WHERE 0`),
     env.DB.prepare(`SELECT v FROM state WHERE k = 'rivals'`)]);
   const reads = rowsRead([res, pairs, kept]);
@@ -1122,7 +1134,7 @@ async function archivePeriod(env, now, st) {
     // means the period's day_decks hold the full tally the stats can sum
     env.DB.prepare(`INSERT OR REPLACE INTO periods (start, end, season, matches, x) VALUES (?1, ?2, ?3, ?4, ?5)`)
       .bind(a, b, season, tot.matches, JSON.stringify(tot.x)),
-    playerDays(env, a, b),
+    playerDays(env, st, a, b),
     env.DB.prepare(SMALL_PATCH).bind(JSON.stringify({ archive_to: String(endMs) })),
   ]);
   let reads = rowsRead([dayRes, ...tot.res]) + rowsRead(batch);
@@ -1166,7 +1178,7 @@ async function draftPeriod(env, now, st) {
   const dayRes = await archiveDecks(env, st, a, b, cond);
   step('draft totals');
   const tot = await periodTotals(env, a);
-  const batch = await env.DB.batch([cardDays(env, a, tot), playerDays(env, a, b, cond)]);
+  const batch = await env.DB.batch([cardDays(env, a, tot), playerDays(env, st, a, b, cond)]);
   const cur = await getState(env);
   const drafts = draftsOf(cur).filter(d => d.start !== a).concat([{ start: a, end: b, cut, x: tot.x }]).sort((p, q) => p.start - q.start);
   await countReads(env, 'draft', now, rowsRead([dayRes, ...tot.res, ...batch]) + 2,
@@ -1180,7 +1192,7 @@ async function draftPeriod(env, now, st) {
 async function archiveDecks(env, st, a, b, cond) {
   const meta = await env.DB.prepare(`SELECT v FROM state WHERE k = 'meta'`).first();
   const c = await tallyContext(env, st, JSON.parse(meta?.v || 'null'), null);
-  const q = tallySQL(c, [['?1', '?2', cond]], '?3');
+  const q = tallySQL(c, [['?1', '?2', cond]], '?3', matchesIn(st, a, b));
   return env.DB.prepare(`
     WITH ${q.tk}, s AS (${q.s}), lg AS (${q.g})
     INSERT OR REPLACE INTO day_decks (start, ${tallyCols(c)}) SELECT ?1, ${tallyCols(c)} FROM (${q.row})`).bind(a, b, JSON.stringify(c.topKeys)).run();
@@ -1218,11 +1230,11 @@ const cardDays = (env, a, tot) => env.DB.prepare(`
   .bind(a, JSON.stringify(Object.entries(tot.cards).map(([id, v]) => [id, ...v]).concat([['_', tot.matches, 0, 0, 0, null, null, null, null]])));
 // Per player and deck: /top sums a week of these instead of re-reading the week's
 // matches, the stats count each deck's players from them
-const playerDays = (env, a, b, cond) => env.DB.prepare(`
-  INSERT OR REPLACE INTO player_days (start, tag, deck, n, w)
+const playerDays = (env, st, a, b, cond) => env.DB.prepare(`
+  INSERT OR REPLACE INTO ${tableAt(st, 'p', a)} (start, tag, deck, n, w)
   SELECT ?1, tag, deck, COUNT(*), SUM(w) FROM (
-    SELECT pa AS tag, da AS deck, ca > cb AS w FROM matches WHERE time >= ?1 AND time < ?2${cond ? ` AND ${cond}` : ''}
-    UNION ALL SELECT pb, db, cb > ca FROM matches WHERE time >= ?1 AND time < ?2${cond ? ` AND ${cond}` : ''})
+    SELECT pa AS tag, da AS deck, ca > cb AS w FROM ${matchesIn(st, a, b)} WHERE time >= ?1 AND time < ?2${cond ? ` AND ${cond}` : ''}
+    UNION ALL SELECT pb, db, cb > ca FROM ${matchesIn(st, a, b)} WHERE time >= ?1 AND time < ?2${cond ? ` AND ${cond}` : ''})
   GROUP BY tag, deck`).bind(a, b);
 
 // One season's stats for /season, and the list of seasons for /seasons
@@ -1257,6 +1269,87 @@ async function buildSeason(env, now, season) {
   return rowsRead([decks, cards, troops, span, prevCards, list]);
 }
 
+// ── Weekly tables (21 Dec 2026): the matches, and the per-player day tallies, sit
+// in one table per week (Monday 00:00 UTC) that is dropped whole once it's old.
+// Dropping costs no rows written whatever its size (tested on D1); deleting the
+// rows cost one each, ~23k of the day's 100k, and had fallen behind.
+// state.tables: { m: [[name, from, to]], p: [...], drop: [names] } — unix seconds,
+// oldest first, no gaps. The first entries are the single tables from before.
+// Periods (UTC days, split at season starts) never cross a week, so each lies in one table.
+const MATCH_COLS = 'time, pa, pb, da, db, ca, cb, ra, rb, ta, tb, ka, kb, sa, sb, la, lb, seen';
+const WEEK_DDL = {
+  m: n => `CREATE TABLE IF NOT EXISTS ${n} (time INTEGER NOT NULL, pa TEXT NOT NULL, pb TEXT NOT NULL, da TEXT, db TEXT,
+    ca INTEGER, cb INTEGER, ra INTEGER, rb INTEGER, ta INTEGER, tb INTEGER, ka INTEGER, kb INTEGER, sa INTEGER, sb INTEGER,
+    la REAL, lb REAL, seen INTEGER, PRIMARY KEY (time, pa, pb)) WITHOUT ROWID`,
+  p: n => `CREATE TABLE IF NOT EXISTS ${n} (start INTEGER NOT NULL, tag TEXT NOT NULL, deck TEXT NOT NULL,
+    n INTEGER, w INTEGER, PRIMARY KEY (start, tag, deck)) WITHOUT ROWID`,
+};
+const WEEK_NAME = { m: 'matches', p: 'player_days' }, WEEK_S = 7 * 86400;
+// The Monday 00:00 UTC at or after t (seconds); the epoch was a Thursday
+const nextMonday = t => Math.ceil((t - 4 * 86400) / WEEK_S) * WEEK_S + 4 * 86400;
+const tablesOf = st => st.tables ? JSON.parse(st.tables) : { m: [['matches', 0, 1e11]], p: [['player_days', 0, 1e11]], drop: [] };
+// The tables holding anything in [from, to)
+const tablesIn = (st, k, from, to = Infinity) => {
+  const all = tablesOf(st)[k], hit = all.filter(([, a, b]) => b > from && a < to);
+  return (hit.length ? hit : all.slice(-1)).map(t => t[0]);
+};
+// For a FROM: the table itself, or several as one (the time range is pushed into each)
+const fromTables = (names, cols) => names.length === 1 ? names[0] : `(${names.map(n => `SELECT ${cols} FROM ${n}`).join(' UNION ALL ')})`;
+const matchesIn = (st, from, to) => fromTables(tablesIn(st, 'm', from, to), MATCH_COLS);
+const playerDaysIn = (st, from, to) => fromTables(tablesIn(st, 'p', from, to), 'start, tag, deck, n, w');
+const tableAt = (st, k, t) => tablesIn(st, k, t, t + 1)[0];
+function byTable(st, rows) {
+  const all = tablesOf(st).m, out = new Map();
+  for (const r of rows) {
+    const t = all.find(([, a, b]) => r.t >= a && r.t < b) || (r.t >= all[all.length - 1][2] ? all[all.length - 1] : null);
+    if (!t) continue;
+    if (!out.has(t[0])) out.set(t[0], []);
+    out.get(t[0]).push(r);
+  }
+  return out;
+}
+// The next week's tables are made a day ahead, in one transaction with their entry
+// in state.tables, so a table named there always exists
+async function ensureTables(env, now, st) {
+  const T = tablesOf(st), need = Math.floor(now / 1000) + 86400, made = [];
+  if (!st.tables) for (const k of ['m', 'p']) T[k][0][2] = nextMonday(Math.floor(now / 1000) + 60);
+  for (const k of ['m', 'p']) for (let last; (last = T[k][T[k].length - 1][2]) <= need;) {
+    const name = `${WEEK_NAME[k]}_${dayKey(last * 1000).replace(/-/g, '')}`;
+    made.push(env.DB.prepare(WEEK_DDL[k](name)));
+    T[k].push([name, last, last + WEEK_S]);
+  }
+  if (st.tables && !made.length) return st;
+  const tables = JSON.stringify(T);
+  await env.DB.batch([...made, env.DB.prepare(SMALL_PATCH).bind(JSON.stringify({ tables }))]);
+  return { ...st, tables };
+}
+// A table to drop: left over from a drop that failed, or past its days with every
+// period in it archived. Never the last one
+function dropNext(st, now) {
+  const T = tablesOf(st), t = Math.floor(now / 1000), arch = Math.floor((+st.archive_to || 0) / 1000);
+  // Not around when ensureTables adds a week: overlapping ticks could undo each other's list
+  if (Math.min(T.m[T.m.length - 1][2], T.p[T.p.length - 1][2]) <= t + 86400 + 3600) return null;
+  if (T.drop?.length) return { name: T.drop[0] };
+  for (const [k, days, old] of [['m', KEEP_DAYS, KEEP_OLD_DAYS], ['p', PLAYER_DAYS_KEEP, PLAYER_DAYS_KEEP]]) {
+    const [name, , to] = T[k][0], keep = name === WEEK_NAME[k] ? old : days;
+    if (T[k].length > 1 && to <= t - keep * 86400 && to <= arch) return { name, k };
+  }
+  return null;
+}
+// Off the list first, so nothing reads it any more; then the drop. One that fails
+// stays under `drop` and is tried again half an hour later
+async function dropTable(env, now, st) {
+  const { name, k } = dropNext(st, now), T = tablesOf(st);
+  if (!/^(matches|player_days)(_\d{8})?$/.test(name)) throw new Error(`not a weekly table: ${name}`);
+  if (k) {
+    T[k].shift();
+    T.drop = [...(T.drop || []), name];
+    await setState(env, { tables: JSON.stringify(T) });
+  }
+  await env.DB.prepare(`DROP TABLE IF EXISTS ${name}`).run();
+  await setState(env, { tables: JSON.stringify({ ...T, drop: T.drop.filter(n => n !== name) }), drop_at: now, dropped: name });
+}
+
 // Writes prune may use now: what's left of the day after what polling will still
 // need (its average per minute today, a fifth extra for the busy evening)
 function pruneRoom(st, now) {
@@ -1289,8 +1382,6 @@ async function prune(env, now, st) {
       // Boat attackers / war clan members no race log has shown lately
       await del('war_players', 'tag', 'seen_at', now - WAR_PLAYER_KEEP, 3);
     }
-    await del('matches', 'time, pa, pb', 'time', Math.floor((now - KEEP_DAYS * DAY) / 1000), 1);
-    await del('player_days', 'start, tag, deck', 'start', Math.floor((now - PLAYER_DAYS_KEEP * DAY) / 1000), 1);
   } catch (e) {
     await setState(env, { prune_fail_at: now });
     throw e;
@@ -1307,7 +1398,7 @@ let _meter = {};
 const meterSum = () => Object.values(_meter).reduce((a, n) => a + n, 0);
 const meterKey = sql => {
   const m = /\b(INSERT(?:\s+OR\s+\w+)?\s+INTO|DELETE\s+FROM|UPDATE|ALTER\s+TABLE)\s+(\w+)/i.exec(sql.replace(/DO\s+UPDATE/gi, ''));
-  return m ? (/^DELETE/i.test(m[1]) ? '- ' : '') + m[2] : 'other';
+  return m ? (/^DELETE/i.test(m[1]) ? '- ' : '') + m[2].replace(/_\d{8}$/, '') : 'other';
 };
 function meterDB(db) {
   const add = (sql, res) => {

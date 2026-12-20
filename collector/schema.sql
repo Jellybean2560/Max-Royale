@@ -21,6 +21,9 @@ CREATE INDEX IF NOT EXISTS players_next_poll ON players (next_poll);
 -- (time, both tags sorted) dedupes a match between two top players, and as a
 -- WITHOUT ROWID table it is also the time index, so no second index to write.
 -- Decks: sorted card ids, "e" / "h" suffix for a card played as evolution / hero.
+-- From 21 Dec 2026 on they go into one table per week (matches_YYYYMMDD, and
+-- player_days_YYYYMMDD), made and dropped by the Worker: WEEK_DDL in src/index.js
+-- has the same columns. This one holds the matches from before.
 CREATE TABLE IF NOT EXISTS matches (
   time INTEGER NOT NULL,       -- unix seconds
   pa   TEXT NOT NULL,
