@@ -26,7 +26,6 @@
 
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const BOARD_EVERY = 6 * HOUR;       // leaderboard refresh
-const PRUNE_EVERY = DAY;
 // Raw matches older than this are deleted. The stats, /top and the archive only
 // read the last ~9 days (everything older lives on in the daily tallies, kept
 // forever); at 90 days the matches alone would have filled D1's free 500 MB by
@@ -59,11 +58,17 @@ const refreshEvery = (reads, share) => Math.min(MAX_REFRESH, Math.max(MIN_REFRES
 // the leaderboard, pruning and /status
 const READ_BUDGET = 2.3e6, POLL_RESERVE = 250e3;   // raised from 2M by the user, 10 Nov 2026
 // D1's free 100k rows written a day (index entries count too; Cloudflare mails
-// when it's hit, 14 Nov 2026). Writes are counted like reads; the archive and
-// prune only run if their last run's writes leave WRITE_RESERVE for polling
-// (~25k a day), and everything but the stats and /top stops at WRITE_BUDGET,
+// when it's hit, 14 Nov 2026). Writes are counted like reads; the archive,
+// draft and scout only run if their last run's writes leave WRITE_RESERVE for polling
+// (prune has its own rule, below), and everything but the stats and /top stops at WRITE_BUDGET,
 // below the limit for what isn't counted (state rows, manual work)
-const WRITE_BUDGET = 92e3, WRITE_RESERVE = 30e3, WRITE_GUESS = { archive: 12e3, prune: 25e3, draft: 8e3, scout: 500 };
+const WRITE_BUDGET = 92e3, WRITE_RESERVE = 30e3, WRITE_GUESS = { archive: 12e3, draft: 8e3, scout: 500 };
+// Old rows are deleted in pieces of PRUNE_CHUNK writes, from PRUNE_HOUR (UTC) on,
+// when the day's big jobs are done and what polling still needs until midnight is
+// known: only writes that would go unused, up to PRUNE_TO of the real count.
+// Until 20 Dec 2026 it was one delete of everything, sized by its last run: a
+// backlog of 98k writes took all of 14 Dec, and then never fitted again.
+const PRUNE_HOUR = 20, PRUNE_CHUNK = 3000, PRUNE_MIN = 300, PRUNE_TO = 94e3;
 // next_poll of players who fell off the leaderboard: past the end of the poll
 // index's range, so picking who to poll no longer walks over them (700 stale
 // overdue rows were read on every poll — ~1M rows a day — before this)
@@ -195,6 +200,8 @@ export default {
       const kv = Object.fromEntries(results.map(r => [r.k, r.v]));
       const days = [...JSON.parse(kv.day_log || '[]'), ...(kv.today ? [{ ...JSON.parse(kv.today), today: true }] : [])].map(t => ({
         day: t.d, ticks: t.ticks, reads: t.r, writes: t.w,
+        // Real rows written (the meter), per table; since: when it started, on its first day
+        ...(t.tw != null ? { writes_real: t.tw, writes_by: Object.fromEntries(Object.entries(t.tp).sort((a, b) => b[1] - a[1])), ...(t.tf ? { meter_since: new Date(t.tf).toISOString() } : {}) } : {}),
         limit: t.w >= WRITE_BUDGET ? 'writes' : t.r >= READ_BUDGET - POLL_RESERVE ? 'reads' : null,
         jobs: t.jobs, matches: t.m || 0, war_games: t.war || 0, boat_attacks: t.boat || 0,
         errors: t.err, last_errors: t.errs,
@@ -220,6 +227,8 @@ export default {
 // hour, not every minute (a failing stats run would burn ~400k rows read each
 // time), and polling carries on in between.
 async function tick(env) {
+  _meter = {};
+  env = Object.create(env, { DB: { value: meterDB(env.DB) } });
   const now = Date.now(), st = await getState(env);
   let job = 'idle', error = null;
   stage = '';  // set by the stats job's steps; cleared so an error elsewhere isn't labelled with an old one
@@ -263,7 +272,7 @@ async function doTick(env, now, st) {
   if (+st.matches_total > 0 && due('top', Math.max(refreshEvery(+st.top_reads, TOP_SHARE), backlog ? TOP_EVERY_BACKLOG : 0)) && fits('top')) return run('top', computeTop);
   // The archive takes one finished period a run, oldest first (a backlog drains as the budget allows)
   if (+st.archive_to && periodEnd(+st.archive_to) <= now - ARCHIVE_LAG && now - (+st.archive_try_at || 0) > 10 * MINUTE && fits('archive') && fitsWrites('archive')) return run('archive', archivePeriod);
-  if (due('prune', PRUNE_EVERY) && fitsWrites('prune')) return run('prune', prune);
+  if (pruneRoom(st, now) >= PRUNE_MIN && now - (+st.prune_fail_at || 0) > RETRY_AFTER) return run('prune', prune);
   if (due('war', WAR_EVERY) && fits('war')) return run('war', computeWar);
   if (due('scout', SCOUT_EVERY) && fits('scout') && fitsWrites('scout')) return run('scout', scout);
   // Near the day's write limit: wait for midnight UTC (a log polled late still has 30 battles)
@@ -295,7 +304,7 @@ async function logDay(env, now, st, job, error) {
       writes.push(['day_log', JSON.stringify(log)]);
     }
     const from = t?.last ? Math.max(t.last, dayStart) : null;
-    t = { d: day, first: now, last: null, ticks: 0, jobs: {}, err: 0, errs: [], gaps: [],
+    t = { d: day, first: now, last: null, ticks: 0, jobs: {}, err: 0, errs: [], gaps: [], tw: 0, tp: {},
       m0: +st.matches_total || 0, w0: +st.war_total || 0, b0: +st.boat_total || 0, r: 0, w: 0 };
     if (from && now - from > GAP_MIN) t.gaps.push([from, now]);
   }
@@ -305,6 +314,13 @@ async function logDay(env, now, st, job, error) {
   const cur = Object.fromEntries(results.map(x => [x.k, x.v]));
   const r = readsToday(cur, now), w = writesToday(cur, now);
   const j = (t.jobs[job] ||= [0, 0, 0]);
+  // Real writes: what the meter saw, plus this function's own rows (they land after it)
+  const real = Object.values(_meter || {}).reduce((a, n) => a + n, 0) + writes.length + 1;
+  if (t.tw == null) { t.tw = Math.round(Math.max(0, w - real) * 1.08); t.tp = {}; t.tf = now; }  // meter started mid-day
+  t.tw += real;
+  for (const k in _meter) t.tp[k] = (t.tp[k] || 0) + _meter[k];
+  t.tp.state = (t.tp.state || 0) + writes.length + 1;
+  j[3] = (j[3] ?? j[2]) + real;
   j[0]++; j[1] += Math.max(0, r - readsToday(st, now)); j[2] += Math.max(0, w - writesToday(st, now));
   Object.assign(t, { last: now, ticks: t.ticks + 1, r, w,
     m: (+st.matches_total || 0) - t.m0, war: (+st.war_total || 0) - t.w0, boat: (+st.boat_total || 0) - t.b0 });
@@ -1227,19 +1243,74 @@ async function buildSeason(env, now, season) {
   return rowsRead([decks, cards, troops, span, prevCards, list]);
 }
 
+// Writes prune may use now: what's left of the day after what polling will still
+// need (its average per minute today, a fifth extra for the busy evening)
+function pruneRoom(st, now) {
+  const d = new Date(now);
+  if (d.getUTCHours() < PRUNE_HOUR || st.prune_done === dayKey(now)) return 0;
+  if (readsToday(st, now) + 3 * PRUNE_CHUNK > READ_BUDGET - 60e3) return 0;
+  let t = null;
+  try { t = JSON.parse(st.today || 'null'); } catch (e) {}
+  if (t?.d !== dayKey(now) || t.tw == null) return 0;
+  const left = 1440 - d.getUTCHours() * 60 - d.getUTCMinutes(), poll = t.jobs.poll || [0, 0, 0];
+  const perTick = Math.max(30, poll[0] ? (poll[3] ?? poll[2]) / poll[0] : 0);
+  return Math.min(PRUNE_CHUNK, Math.floor(PRUNE_TO - Math.max(t.tw, writesToday(st, now)) - left * perTick * 1.2));
+}
 async function prune(env, now, st) {
-  const cutoff = Math.floor((now - KEEP_DAYS * DAY) / 1000);
-  const res = await env.DB.batch([
-    env.DB.prepare(`DELETE FROM matches WHERE time < ?1`).bind(cutoff),
-    env.DB.prepare(`DELETE FROM player_days WHERE start < ?1`).bind(Math.floor((now - PLAYER_DAYS_KEEP * DAY) / 1000)),
-    // Off the leaderboard for a week: stop tracking
-    // (last season's top 1,000 are kept while the new board is short)
-    env.DB.prepare(`DELETE FROM players WHERE seen_at < ?1`).bind(Math.min(now - 7 * DAY, pollFrom(st))),
-    // Boat attackers / war clan members no race log has shown lately
-    env.DB.prepare(`DELETE FROM war_players WHERE seen_at < ?1`).bind(now - WAR_PLAYER_KEEP),
-  ]);
-  // Each deleted match is a row written: ~15–25k a day once matches reach KEEP_DAYS
-  await setState(env, { prune_at: now, prune_writes: rowsWritten(res), ...usage(st, now, rowsRead(res), rowsWritten(res) + 2) });
+  let room = pruneRoom(st, now);
+  const used = [], day = dayKey(now);
+  // w: rows written per row deleted (its indexes count)
+  const del = async (table, key, where, cut, w) => {
+    const n = Math.floor(room / w);
+    if (n < 1) return;
+    const res = await env.DB.prepare(`DELETE FROM ${table} WHERE (${key}) IN (SELECT ${key} FROM ${table} WHERE ${where} < ?1 LIMIT ?2)`).bind(cut, n).run();
+    used.push(res);
+    room -= Math.max(rowsWritten([res]), (res.meta?.changes || 0) * w);
+  };
+  try {
+    if (st.prune_small !== day) {  // these two scan their table: once a day
+      // Off the leaderboard for a week: stop tracking
+      // (last season's top 1,000 are kept while the new board is short)
+      await del('players', 'tag', 'seen_at', Math.min(now - 7 * DAY, pollFrom(st)), 3);
+      // Boat attackers / war clan members no race log has shown lately
+      await del('war_players', 'tag', 'seen_at', now - WAR_PLAYER_KEEP, 3);
+    }
+    await del('matches', 'time, pa, pb', 'time', Math.floor((now - KEEP_DAYS * DAY) / 1000), 1);
+    await del('player_days', 'start, tag, deck', 'start', Math.floor((now - PLAYER_DAYS_KEEP * DAY) / 1000), 1);
+  } catch (e) {
+    await setState(env, { prune_fail_at: now });
+    throw e;
+  }
+  // Room left over: nothing old is left today
+  await setState(env, { prune_at: now, prune_small: day, ...(room >= 1 ? { prune_done: day } : {}),
+    ...usage(st, now, rowsRead(used), rowsWritten(used) + 5) });
+}
+
+// ── Write meter (20 Dec 2026): every statement's real rows_written, per table
+// ("- table" for deletes), for the tick being run — the counters above estimate
+// the state rows, this doesn't. Added to the day log: tw (total), tp (per table).
+let _meter = null;
+const meterKey = sql => {
+  const m = /\b(INSERT(?:\s+OR\s+\w+)?\s+INTO|DELETE\s+FROM|UPDATE|ALTER\s+TABLE)\s+(\w+)/i.exec(sql.replace(/DO\s+UPDATE/gi, ''));
+  return m ? (/^DELETE/i.test(m[1]) ? '- ' : '') + m[2] : 'other';
+};
+function meterDB(db) {
+  const add = (sql, res) => {
+    const n = res?.meta?.rows_written || 0;
+    if (n && _meter) { const k = meterKey(sql); _meter[k] = (_meter[k] || 0) + n; }
+    return res;
+  };
+  const wrap = (sql, s) => ({
+    _s: s, _sql: sql,
+    bind: (...a) => wrap(sql, s.bind(...a)),
+    run: async () => add(sql, await s.run()),
+    all: async () => add(sql, await s.all()),
+    first: (...a) => s.first(...a),
+  });
+  return {
+    prepare: sql => wrap(sql, db.prepare(sql)),
+    batch: async list => { const res = await db.batch(list.map(x => x._s)); res.forEach((r, i) => add(list[i]._sql, r)); return res; },
+  };
 }
 
 async function getState(env) {
