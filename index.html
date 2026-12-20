@@ -2144,10 +2144,11 @@ function compareHTML(me, them) {
       ${rows.map(([label, x, y, show]) => `<div class="cmp-row"><span>${label}</span>${cell(x, y, me, show)}${cell(y, x, them, show)}</div>`).join('')}
     </div>
     ${compareRoadHTML(me, them)}
+    <div class="card" id="f-cmp-gains">${compareGainsBody(me, them)}</div>
     <div class="card">
       <h3 style="margin-bottom:6px">🃏 Card Levels</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${esc(them.name)} is ahead on ${counts.them} card${counts.them === 1 ? '' : 's'}, you on ${counts.me}; ${counts.same} level.</div>
-      <div class="filter-bar" id="f-cmp-bar" style="margin-bottom:8px">
+      <div class="filter-bar fit" id="f-cmp-bar" style="margin-bottom:8px">
         <button class="filter-btn active" data-v="them" onclick="setCompareFilter('them')">They're ahead (${counts.them})</button>
         <button class="filter-btn" data-v="me" onclick="setCompareFilter('me')">You're ahead (${counts.me})</button>
         <button class="filter-btn" data-v="all" onclick="setCompareFilter('all')">All</button>
@@ -2174,7 +2175,7 @@ function compareRoadHTML(me, them) {
   return `
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">
-        <h3>🏁 Road to Level</h3>
+        <h3>🛣️ Road to Level</h3>
         <select aria-label="Target level" onchange="setCompareTarget(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer">
           ${Array.from({ length: MAX_LEVEL - lowest + 1 }, (_, i) => MAX_LEVEL - i).map(lv => `<option value="${lv}"${lv === _cmpTarget ? ' selected' : ''}>Level ${lv}</option>`).join('')}
         </select>
@@ -2200,6 +2201,46 @@ window.setCompareTarget = function(v) {
   _cmpTarget = parseInt(v, 10) || MAX_LEVEL;
   const el = document.getElementById('f-cmp-road');
   if (el && _friendData && canCompare(_friendData)) el.innerHTML = compareRoadOutput(window._currentProfile.data, _friendData);
+};
+// What both gained over the same days, from the Progress snapshots on this device
+let _cmpRange = '7';
+function compareGainsBody(me, them) {
+  const now = Date.now(), lists = [me, them].map(d => progressList(d.tag));
+  const head = `<h3 style="margin-bottom:10px">🏃 Who's Catching Up</h3>
+    <div class="filter-bar fit" style="margin:0 0 8px">
+      ${[['7', '7 days'], ['30', '30 days']].map(([k, l]) => `<button class="filter-btn ${_cmpRange === k ? 'active' : ''}" onclick="setCompareRange('${k}')">${l}</button>`).join('')}
+    </div>`;
+  // Both from the same moment: the range's start, or where the shorter history begins
+  const start = Math.max(now - _cmpRange * 864e5, ...lists.map(l => l[0]?.at ?? now));
+  if (now - start < 864e5) return `${head}<div class="empty-msg" style="padding:10px 0;font-size:12px">Needs at least a day of history for both of you on this device. ${getFriends().some(f => f.tag === them.tag) ? 'Check back tomorrow.' : `Save ${esc(them.name)} as a friend to keep following them.`}</div>`;
+  const bases = lists.map(l => l.filter(s => s.at <= start).pop());
+  const rar = rarityById(me, them);
+  const [a, b] = [me, them].map((d, i) => {
+    const cur = progressSnap(d, now), base = bases[i], diff = k => cur[k] != null && base[k] != null ? cur[k] - base[k] : null;
+    return { ...snapGains(base, cur, rar), cl: diff('cl'), trophies: diff('trophies'), battles: diff('battles'), wins: diff('wins') };
+  });
+  const plus = v => v == null ? '—' : (v > 0 ? '+' : '') + fmtNum(v);
+  const cell = (v, o) => `<span class="${v != null && o != null && v > o ? 'cmp-win' : ''}">${plus(v)}</span>`;
+  const rows = [['Levels Gained', 'levels'], ['Gold Spent', 'gold'], ['Unlocked', 'unlocked'], ['Collection Level', 'cl'], ['Trophies', 'trophies'], ['Battles', 'battles'], ['Wins', 'wins']];
+  // The gap to every card at the top level, and which way it moved (gold, cards only)
+  const [ra, rb] = compareRoadCards(me, them).map(cards => buildPlanSummary(cards, MAX_LEVEL).totalGold);
+  const gap = Math.abs(ra - rb), iTrail = ra > rb, closed = iTrail ? a.cardGold - b.cardGold : b.cardGold - a.cardGold;
+  const who = iTrail ? 'You have' : `${esc(them.name)} has`, than = iTrail ? esc(them.name) : 'you';
+  const line = !gap ? 'You both have the same gold to go to level ' + MAX_LEVEL + '.'
+    : `${who} <b>${fmtNum(gap)}</b> 💰 more to go to level ${MAX_LEVEL} than ${than}. ${closed > 0 ? `That gap got <b>${fmtNum(closed)}</b> smaller.` : closed < 0 ? `That gap grew by <b>${fmtNum(-closed)}</b>.` : 'That gap stayed the same.'}`;
+  // A player last seen well before the start has older gains counted too
+  const stale = bases.map((s, i) => start - s.at > 2 * 864e5 ? `${i ? esc(them.name) + "'s" : 'Your'} numbers count from ${progressWhen(s.at)}, the last change saved before that.` : '').filter(Boolean).join(' ');
+  return `${head}
+    <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Since ${progressWhen(start)}</div>
+    <div class="cmp-row cmp-road cmp-head"><span></span><span>${esc(me.name)}</span><span>${esc(them.name)}</span></div>
+    ${rows.map(([l, k]) => `<div class="cmp-row cmp-road"><span>${l}</span>${cell(a[k], b[k])}${cell(b[k], a[k])}</div>`).join('')}
+    <div style="font-size:12px;margin-top:8px">${line}</div>
+    ${stale ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">${stale}</div>` : ''}`;
+}
+window.setCompareRange = function(v) {
+  _cmpRange = v;
+  const el = document.getElementById('f-cmp-gains');
+  if (el && _friendData && canCompare(_friendData)) el.innerHTML = compareGainsBody(window._currentProfile.data, _friendData);
 };
 // Every catalog card (plus anything either player has that the catalog lacks);
 // diff > 0 means they're higher. A card you don't have counts as level 0.
@@ -3902,6 +3943,7 @@ function accountStatsHTML(data, battles, scope = 'p') {
   const secs = [
     ['progress', '🆕', 'Progress', progressHTML(data, scope)],
     ['goals', '🎯', 'Goals', goalsHTML(data, scope)],
+    ['road', '🛣️', `Road to ${MAX_LEVEL}`, roadHTML(data)],
     ['season', '📅', 'Season', seasonRecapHTML(data, battles, scope)],
     ['records', '🏆', 'Records', recordsHTML(data, battles, scope)],
     ['trophies', '📈', 'Trophy history', trophyHistoryHTML(data, battles, scope)],
@@ -4447,6 +4489,64 @@ function recordProgress(data, at = Date.now()) {
   all[data.tag] = compactProgress(list);
   pruneHistoryTags(all, l => l[l.length - 1]?.at || 0);
   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); } catch(e) {}
+}
+
+const rarityById = (...players) => Object.fromEntries([...allCards, ...players.flatMap(d => [...(d.cards || []), ...(d.supportCards || [])])].map(c => [c.id, (c.rarity || 'common').toLowerCase()]));
+// Between two snapshots: levels gained, what they cost by the upgrade table
+// (cardGold without tower troops) and cards / evolutions / heroes / troops unlocked
+function snapGains(base, cur, rar) {
+  const g = { levels: 0, gold: 0, cardGold: 0, unlocked: 0 };
+  for (const kind of ['cards', 'troops']) for (const [id, v] of Object.entries(cur[kind] || {})) {
+    const old = base[kind]?.[id];
+    if (old == null) { g.unlocked++; continue; }
+    g.unlocked += ((v & ~old) & 1) + (((v & ~old) & 2) >> 1);
+    if (v >> 2 > old >> 2 && rar[id]) {
+      const gold = computeUpgrade(rar[id], old >> 2, 0, v >> 2).totalGold;
+      g.levels += (v >> 2) - (old >> 2);
+      g.gold += gold;
+      if (kind === 'cards') g.cardGold += gold;
+    }
+  }
+  return g;
+}
+// ── Road to the top level (Account tab): gold left, and how long that takes at
+// the pace of the last 30 and 90 days. Gold only — snapshots don't hold copies ──
+const ROAD_MIN_DAYS = 7;
+function roadHTML(data) {
+  const cards = compareRoadCards(data, data)[0], left = buildPlanSummary(cards, MAX_LEVEL);
+  const total = cards.reduce((n, c) => { const r = (c.rarity || 'common').toLowerCase(); return n + computeUpgrade(r, MIN_LEVEL[r], 0, MAX_LEVEL).totalGold; }, 0);
+  if (!total) return '';
+  const head = `<h3 style="margin-bottom:8px">🛣️ Road to Level ${MAX_LEVEL}</h3>`;
+  if (!left.totalGold) return `<div class="card">${head}<div class="empty-msg" style="padding:10px 0">Every card is level ${MAX_LEVEL}! 🎉</div></div>`;
+  const now = Date.now(), list = progressList(data.tag), cur = progressSnap(data, now), rar = rarityById(data);
+  const paces = [30, 90].map(w => {
+    const base = list.filter(s => s.at <= now - w * 864e5).pop() || list[0], days = base ? (now - base.at) / 864e5 : 0;
+    return days >= ROAD_MIN_DAYS ? { days, at: base.at, day: snapGains(base, cur, rar).cardGold / days } : null;
+  }).filter(Boolean);
+  const pct = Math.min(99.9, (1 - left.totalGold / total) * 100);
+  const rows = [ovRow('Gold to go', `<span class="text-accent">${fmtNum(left.totalGold)} 💰</span>`), ovRow('Cards to go', fmtNum(left.totalNeeded))];
+  let note;
+  const known = paces.filter(p => p.day > 0);
+  if (!paces.length) note = `How long this takes is estimated after ${ROAD_MIN_DAYS} days of history on this device${list[0] ? ` (it started ${progressWhen(list[0].at)})` : ''}.`;
+  else if (!known.length) note = `No upgrades seen since ${progressWhen(paces[paces.length - 1].at)}, so there's no pace to estimate from.`;
+  else {
+    rows.push(ovRow('Recent pace', `≈ ${fmtNum(Math.round(known[0].day * 7 / 1000) * 1000)} 💰 a week`));
+    const [lo, hi] = [Math.min, Math.max].map(f => f(...known.map(p => left.totalGold / p.day)));
+    const [x, y] = [roughTime(lo), roughTime(hi)];
+    const on = new Date(now + lo * 864e5).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+    rows.push(ovRow('At that pace', `<b>≈ ${x === y ? x : x.split(' ')[1] === y.split(' ')[1] ? `${x.split(' ')[0]}–${y}` : `${x} – ${y}`}</b>${x === y && lo < 3650 ? ` <span class="text-muted">· ${on}</span>` : ''}`));
+    note = `A rough guess from the gold spent on upgrades since ${progressWhen(known[known.length - 1].at)}. It looks at gold only: finding enough cards can take longer, and new cards add to the road.`;
+  }
+  return `<div class="card">${head}
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Done, by gold</span><b>${pct.toFixed(1)}%</b></div>
+    <div class="progress-wrap" style="margin:6px 0 4px"><div class="progress-bar" style="width:${pct}%;background:var(--accent)"></div></div>
+    ${rows.join('')}
+    <div style="font-size:11px;color:var(--muted);margin-top:8px">${note}</div></div>`;
+}
+function roughTime(days) {
+  if (days < 60) { const w = Math.max(1, Math.round(days / 7)); return `${w} week${w === 1 ? '' : 's'}`; }
+  if (days < 700) return `${Math.round(days / 30.4)} months`;
+  return days > 20 * 365 ? '20+ years' : `${(days / 365).toFixed(1)} years`;
 }
 
 const _progressState = {};
@@ -7858,7 +7958,7 @@ function cardPageHTML(c, scope) {
       <div style="display:flex;justify-content:center;gap:8px">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc)) : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc)) : ''}</div>
       <div style="margin-top:8px;font-size:13px"><span style="color:${RARITY_COLOR[rar] || 'var(--muted)'};font-weight:600">${rar.charAt(0).toUpperCase() + rar.slice(1)}</span>${c.elixirCost != null ? ` · 💧 ${c.elixirCost} elixir` : ''}</div>
     </div>`;
-  return head + (data ? cardPageOwnHTML(c, pc, data, scope) : '') + cardPageMetaHTML(c, small);
+  return head + (data ? cardPageOwnHTML(c, pc, data, scope) : '') + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
 }
 // The player's copy: level, next upgrade, the way to the top, and their battles with and against it
 function cardPageOwnHTML(c, pc, data, scope) {
@@ -7887,6 +7987,29 @@ function cardPageOwnHTML(c, pc, data, scope) {
       ${rows[0]}${bar}${rows.slice(1).join('')}
       ${inDeck ? `<div style="font-size:12px;color:var(--muted);margin-top:8px">🃏 In ${scope === 'f' ? 'their' : 'your'} current 1v1 deck</div>` : ''}${calc}</div>`;
 }
+// The card at you and your saved friends, from each one's last Progress snapshot
+const CARD_FRIENDS_SHOWN = 5;
+let _cardFriendsAll = false;
+function cardPageFriendsHTML(c) {
+  const me = window._currentProfile?.data, friends = getFriends().filter(f => f.tag !== me?.tag);
+  if (!friends.length) return '';
+  const all = loadProgress();
+  const rows = friends.map(f => { const s = expandProgress(all[f.tag]).pop(); return s && { tag: f.tag, name: f.name || f.tag, v: s.cards?.[c.id] || 0 }; }).filter(Boolean);
+  const missing = friends.length - rows.length;
+  if (me) rows.push({ me: true, name: me.name, v: progressSnap(me, 0).cards[c.id] || 0 });
+  rows.sort((a, b) => (b.v >> 2) - (a.v >> 2) || (b.v & 3) - (a.v & 3) || (b.me ? 1 : 0) - (a.me ? 1 : 0) || a.name.localeCompare(b.name));
+  rows.forEach(x => x.pos = 1 + rows.filter(y => y.v >> 2 > x.v >> 2).length);
+  const top = _cardFriendsAll ? rows : rows.filter((x, i) => i < CARD_FRIENDS_SHOWN || x.me);
+  const forms = v => `${v & 1 ? ' <span title="Evolution">⚡</span>' : ''}${v & 2 ? ' <span title="Hero">🦸</span>' : ''}`;
+  return `<div class="card"><h3 style="margin-bottom:6px">👥 You and your friends</h3>
+      ${top.map(x => `<div class="stat-row"${x.me ? '' : ` style="cursor:pointer" onclick="cardPageFriend('${esc(x.tag)}')"`}>
+        <span class="stat-label" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap${x.me ? ';color:var(--accent);font-weight:700' : ''}">${x.v ? `#${x.pos} ` : ''}${esc(x.name)}${x.me ? ' (you)' : ''}</span>
+        <span class="stat-value" style="white-space:nowrap">${x.v ? `Lv ${x.v >> 2}${forms(x.v)}` : '<span class="text-muted">Not unlocked</span>'}</span></div>`).join('')}
+      ${rows.length > top.length || _cardFriendsAll && rows.length > CARD_FRIENDS_SHOWN ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="toggleCardFriends()">${_cardFriendsAll ? 'Show fewer' : `Show all ${rows.length}`}</button>` : ''}
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">Friends' levels as last seen on this device.${missing ? ` ${missing} friend${missing === 1 ? " hasn't" : "s haven't"} been loaded yet: open the Friends screen once.` : ''}</div></div>`;
+}
+window.toggleCardFriends = () => { _cardFriendsAll = !_cardFriendsAll; refreshCardPage(); };
+window.cardPageFriend = tag => leaveCardPage(() => viewFriend(tag));
 const CARD_PAGE_MIN_GAMES = 100;  // a "best deck" needs this many games
 function cardPageMetaHTML(c, small) {
   const title = t => `<h3 style="margin-bottom:8px">${t}</h3>`;
