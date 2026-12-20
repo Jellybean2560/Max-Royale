@@ -61,14 +61,15 @@ const READ_BUDGET = 2.3e6, POLL_RESERVE = 250e3;   // raised from 2M by the user
 // when it's hit, 14 Nov 2026). Writes are counted like reads; the archive,
 // draft and scout only run if their last run's writes leave WRITE_RESERVE for polling
 // (prune has its own rule, below), and everything but the stats and /top stops at WRITE_BUDGET,
-// below the limit for what isn't counted (state rows, manual work)
-const WRITE_BUDGET = 92e3, WRITE_RESERVE = 30e3, WRITE_GUESS = { archive: 12e3, draft: 8e3, scout: 500 };
+// below the limit for what isn't counted (manual work, a job that fails halfway).
+// 92k until 20 Dec 2026, when the count became exact
+const WRITE_BUDGET = 95e3, WRITE_RESERVE = 30e3, WRITE_GUESS = { archive: 12e3, draft: 8e3, scout: 500 };
 // Old rows are deleted in pieces of PRUNE_CHUNK writes, from PRUNE_HOUR (UTC) on,
 // when the day's big jobs are done and what polling still needs until midnight is
-// known: only writes that would go unused, up to PRUNE_TO of the real count.
+// known: only writes that would go unused, up to PRUNE_TO.
 // Until 20 Dec 2026 it was one delete of everything, sized by its last run: a
 // backlog of 98k writes took all of 14 Dec, and then never fitted again.
-const PRUNE_HOUR = 20, PRUNE_CHUNK = 3000, PRUNE_MIN = 300, PRUNE_TO = 94e3;
+const PRUNE_HOUR = 20, PRUNE_CHUNK = 3000, PRUNE_MIN = 300, PRUNE_TO = 93e3;
 // next_poll of players who fell off the leaderboard: past the end of the poll
 // index's range, so picking who to poll no longer walks over them (700 stale
 // overdue rows were read on every poll — ~1M rows a day — before this)
@@ -196,12 +197,12 @@ export default {
     // The day log: per UTC day reads, writes, ticks and what each job cost, matches /
     // war games / boat attacks saved, errors and gaps (no tick for 10+ min, e.g. D1 limits)
     if (url.pathname === '/days') {
-      const { results } = await env.DB.prepare(`SELECT k, v FROM state WHERE k IN ('day_log', 'today')`).all();
-      const kv = Object.fromEntries(results.map(r => [r.k, r.v]));
+      const [log, st] = await Promise.all([env.DB.prepare(`SELECT v FROM state WHERE k = 'day_log'`).first(), getState(env)]);
+      const kv = { day_log: log?.v, today: st.today };
       const days = [...JSON.parse(kv.day_log || '[]'), ...(kv.today ? [{ ...JSON.parse(kv.today), today: true }] : [])].map(t => ({
         day: t.d, ticks: t.ticks, reads: t.r, writes: t.w,
-        // Real rows written (the meter), per table; since: when it started, on its first day
-        ...(t.tw != null ? { writes_real: t.tw, writes_by: Object.fromEntries(Object.entries(t.tp).sort((a, b) => b[1] - a[1])), ...(t.tf ? { meter_since: new Date(t.tf).toISOString() } : {}) } : {}),
+        // Rows written per table (- table: deletes), from 20 Dec 2026 04:06 UTC
+        ...(t.tw != null ? { writes_by: Object.fromEntries(Object.entries(t.tp).sort((a, b) => b[1] - a[1])) } : {}),
         limit: t.w >= WRITE_BUDGET ? 'writes' : t.r >= READ_BUDGET - POLL_RESERVE ? 'reads' : null,
         jobs: t.jobs, matches: t.m || 0, war_games: t.war || 0, boat_attacks: t.boat || 0,
         errors: t.err, last_errors: t.errs,
@@ -227,9 +228,10 @@ export default {
 // hour, not every minute (a failing stats run would burn ~400k rows read each
 // time), and polling carries on in between.
 async function tick(env) {
-  _meter = {};
   env = Object.create(env, { DB: { value: meterDB(env.DB) } });
-  const now = Date.now(), st = await getState(env);
+  const now = Date.now();
+  let st = await getState(env);
+  if (!st.merged) { await mergeState(env); await setState(env, { merged: 1 }); st = await getState(env); }
   let job = 'idle', error = null;
   stage = '';  // set by the stats job's steps; cleared so an error elsewhere isn't labelled with an old one
   try { job = await doTick(env, now, st); }
@@ -291,8 +293,10 @@ async function doTick(env, now, st) {
 const DAY_LOG_KEEP = 90, GAP_MIN = 10 * MINUTE;
 async function logDay(env, now, st, job, error) {
   const day = dayKey(now), dayStart = Math.floor(now / DAY) * DAY;
+  // Read afresh: a tick that ran long must not put an older day log back
+  const cur = await getState(env);
   let t = null;
-  try { t = JSON.parse(st.today || 'null'); } catch (e) {}
+  try { t = JSON.parse(cur.today || 'null'); } catch (e) {}
   const writes = [];
   if (t?.d !== day) {
     if (t?.d) {
@@ -309,42 +313,52 @@ async function logDay(env, now, st, job, error) {
     if (from && now - from > GAP_MIN) t.gaps.push([from, now]);
   }
   if (t.last && now - t.last > GAP_MIN) t.gaps = [...t.gaps, [t.last, now]].slice(-10);
-  // Today's reads and writes after the job: the difference is what the tick cost
-  const { results } = await env.DB.prepare(`SELECT k, v FROM state WHERE k IN ('reads_day', 'reads_count', 'writes_day', 'writes_count')`).all();
-  const cur = Object.fromEntries(results.map(x => [x.k, x.v]));
-  const r = readsToday(cur, now), w = writesToday(cur, now);
-  const j = (t.jobs[job] ||= [0, 0, 0]);
-  // Real writes: what the meter saw, plus this function's own rows (they land after it)
-  const real = Object.values(_meter || {}).reduce((a, n) => a + n, 0) + writes.length + 1;
-  if (t.tw == null) { t.tw = Math.round(Math.max(0, w - real) * 1.08); t.tp = {}; t.tf = now; }  // meter started mid-day
+  // What the tick read (counted by the job) and really wrote: the meter, plus the
+  // rows saved below. The meter is emptied here, so nothing is counted twice; if
+  // saving fails it gets its counts back for the next tick.
+  const r = readsToday(cur, now), seen = _meter;
+  _meter = {};
+  const own = writes.length + 1, real = Object.values(seen).reduce((a, n) => a + n, 0) + own;
+  if (t.tw == null) { t.tw = t.w || 0; t.tp = {}; }
   t.tw += real;
-  for (const k in _meter) t.tp[k] = (t.tp[k] || 0) + _meter[k];
-  t.tp.state = (t.tp.state || 0) + writes.length + 1;
-  j[3] = (j[3] ?? j[2]) + real;
-  j[0]++; j[1] += Math.max(0, r - readsToday(st, now)); j[2] += Math.max(0, w - writesToday(st, now));
-  Object.assign(t, { last: now, ticks: t.ticks + 1, r, w,
+  for (const k in seen) t.tp[k] = (t.tp[k] || 0) + seen[k];
+  t.tp.state = (t.tp.state || 0) + own;
+  const j = (t.jobs[job] ||= [0, 0, 0]);
+  j[0]++; j[1] += Math.max(0, r - readsToday(st, now)); j[2] += real; if (j.length > 3) j.length = 3;
+  Object.assign(t, { last: now, ticks: t.ticks + 1, r, w: t.tw,
     m: (+st.matches_total || 0) - t.m0, war: (+st.war_total || 0) - t.w0, boat: (+st.boat_total || 0) - t.b0 });
   if (error) {
     t.err++;
     t.errs = [...t.errs, `${new Date(now).toISOString().slice(11, 16)} [${job}] ${String(error.message).slice(0, 160)}`].slice(-5);
   }
   writes.push(['today', JSON.stringify(t)]);
-  await setState(env, Object.fromEntries(writes));
+  try {
+    await setState(env, Object.fromEntries(writes));
+    _meter = {};  // its own rows are in `own`
+  } catch (e) {
+    for (const k in seen) _meter[k] = (_meter[k] || 0) + seen[k];
+    throw e;
+  }
 }
 
 // D1's daily limits reset at midnight UTC
 const dayKey = now => new Date(now).toISOString().slice(0, 10);
 const readsToday = (st, now) => st.reads_day === dayKey(now) ? +st.reads_count || 0 : 0;
 const rowsRead = results => results.reduce((sum, r) => sum + (r?.meta?.rows_read || 0), 0);
-const writesToday = (st, now) => st.writes_day === dayKey(now) ? +st.writes_count || 0 : 0;
+// Rows written today: the day log's exact total, plus what the meter saw since
+// (estimates until 20 Dec 2026, which missed ~10k a day: 92k counted was ~100k real)
+const writesToday = (st, now) => {
+  let t = null;
+  try { t = JSON.parse(st.today || 'null'); } catch (e) {}
+  return (t?.d === dayKey(now) ? t.tw ?? t.w : 0) + meterSum();
+};
 const rowsWritten = results => results.reduce((sum, r) => sum + (r?.meta?.rows_written || 0), 0);
-// Today's read and write counters with a job's added
-const usage = (st, now, reads, writes) => ({ reads_day: dayKey(now), reads_count: readsToday(st, now) + reads,
-  writes_day: dayKey(now), writes_count: writesToday(st, now) + writes });
+// Today's read counter with a job's added (writes are metered, see meterDB)
+const usage = (st, now, reads) => ({ reads_day: dayKey(now), reads_count: readsToday(st, now) + reads });
 // Adds a job's reads to today's count and remembers them as its next estimate
 async function countReads(env, job, now, reads, extra, writes = 0) {
   const st = await getState(env);
-  await setState(env, { ...extra, ...usage(st, now, reads, writes), [`${job}_reads`]: reads, ...(writes ? { [`${job}_writes`]: writes } : {}) });
+  await setState(env, { ...extra, ...usage(st, now, reads), [`${job}_reads`]: reads, ...(writes ? { [`${job}_writes`]: writes } : {}) });
 }
 
 // The app's proxy Worker forwards the path to the Clash Royale API
@@ -504,7 +518,7 @@ async function pollWarPlayers(env, now) {
   const res = await saveWarBoat(env, wb, now);
   const upd = await env.DB.prepare(`UPDATE war_players SET next_poll = j.value ->> 'next', polls = polls + 1 FROM json_each(?1) AS j WHERE war_players.tag = j.value ->> 'tag'`)
     .bind(JSON.stringify(dueRes.results.map((p, i) => ({ tag: p.tag, next: now + (Array.isArray(logs[i]) ? WAR_PLAYER_EVERY : RETRY_AFTER) })))).run();
-  await setState(env, { ...usage(st, now, rowsRead([dueRes, upd, ...res]) + 25, rowsWritten([upd, ...res]) + 2), war_polls: (+st.war_polls || 0) + dueRes.results.length,
+  await setState(env, { ...usage(st, now, rowsRead([dueRes, upd, ...res]) + 15), war_polls: (+st.war_polls || 0) + dueRes.results.length,
     ...warBoatState(st, wb, res) });
 }
 
@@ -657,7 +671,7 @@ async function pollPlayers(env, now, st) {
     FROM json_each(?1) AS j WHERE players.tag = json_extract(j.value, '$.tag')`).bind(JSON.stringify(updates)).run();
   const reads = rowsRead([dueRes, insertRes, updateRes, ...wbRes]) + 25;  // + the tick's state read
   await setState(env, {
-    ...usage(st, now, reads, rowsWritten([insertRes, updateRes, ...wbRes]) + 4),  // + the state rows
+    ...usage(st, now, reads),
     ...warBoatState(st, wb, wbRes),
     last_poll_at: now,
     polls_total: (+st.polls_total || 0) + due.length,
@@ -1109,7 +1123,7 @@ async function archivePeriod(env, now, st) {
     env.DB.prepare(`INSERT OR REPLACE INTO periods (start, end, season, matches, x) VALUES (?1, ?2, ?3, ?4, ?5)`)
       .bind(a, b, season, tot.matches, JSON.stringify(tot.x)),
     playerDays(env, a, b),
-    env.DB.prepare(`INSERT INTO state (k, v) VALUES ('archive_to', ?1) ON CONFLICT (k) DO UPDATE SET v = excluded.v`).bind(String(endMs)),
+    env.DB.prepare(SMALL_PATCH).bind(JSON.stringify({ archive_to: String(endMs) })),
   ]);
   let reads = rowsRead([dayRes, ...tot.res]) + rowsRead(batch);
   const writes = rowsWritten([dayRes, ...batch]) + 5;  // + the season's JSON and state rows
@@ -1253,8 +1267,8 @@ function pruneRoom(st, now) {
   try { t = JSON.parse(st.today || 'null'); } catch (e) {}
   if (t?.d !== dayKey(now) || t.tw == null) return 0;
   const left = 1440 - d.getUTCHours() * 60 - d.getUTCMinutes(), poll = t.jobs.poll || [0, 0, 0];
-  const perTick = Math.max(30, poll[0] ? (poll[3] ?? poll[2]) / poll[0] : 0);
-  return Math.min(PRUNE_CHUNK, Math.floor(PRUNE_TO - Math.max(t.tw, writesToday(st, now)) - left * perTick * 1.2));
+  const perTick = Math.max(20, poll[0] ? poll[2] / poll[0] : 0);
+  return Math.min(PRUNE_CHUNK, Math.floor(PRUNE_TO - writesToday(st, now) - left * perTick * 1.2));
 }
 async function prune(env, now, st) {
   let room = pruneRoom(st, now);
@@ -1283,13 +1297,14 @@ async function prune(env, now, st) {
   }
   // Room left over: nothing old is left today
   await setState(env, { prune_at: now, prune_small: day, ...(room >= 1 ? { prune_done: day } : {}),
-    ...usage(st, now, rowsRead(used), rowsWritten(used) + 5) });
+    ...usage(st, now, rowsRead(used)) });
 }
 
 // ── Write meter (20 Dec 2026): every statement's real rows_written, per table
-// ("- table" for deletes), for the tick being run — the counters above estimate
-// the state rows, this doesn't. Added to the day log: tw (total), tp (per table).
-let _meter = null;
+// ("- table" for deletes), for the tick being run.
+// writesToday() and the budget go by it. In the day log: tw (total), tp (per table).
+let _meter = {};
+const meterSum = () => Object.values(_meter).reduce((a, n) => a + n, 0);
 const meterKey = sql => {
   const m = /\b(INSERT(?:\s+OR\s+\w+)?\s+INTO|DELETE\s+FROM|UPDATE|ALTER\s+TABLE)\s+(\w+)/i.exec(sql.replace(/DO\s+UPDATE/gi, ''));
   return m ? (/^DELETE/i.test(m[1]) ? '- ' : '') + m[2] : 'other';
@@ -1297,7 +1312,7 @@ const meterKey = sql => {
 function meterDB(db) {
   const add = (sql, res) => {
     const n = res?.meta?.rows_written || 0;
-    if (n && _meter) { const k = meterKey(sql); _meter[k] = (_meter[k] || 0) + n; }
+    if (n) { const k = meterKey(sql); _meter[k] = (_meter[k] || 0) + n; }
     return res;
   };
   const wrap = (sql, s) => ({
@@ -1313,9 +1328,30 @@ function meterDB(db) {
   };
 }
 
+// ── Bookkeeping in one row (20 Dec 2026): the big JSONs have their own state row,
+// every other key — timestamps, counters, the running day log — lives in the one
+// row `small` as a JSON object of strings. As a row each they cost ~14 writes a
+// tick, ~20k of D1's 100k a day. json_patch merges inside SQLite, so two ticks
+// that overlap don't undo each other's keys.
+const BIG_STATE = ['meta', 'top', 'history', 'counters', 'deck_days', 'season_list', 'rivals', 'war_duel_sample', 'war', 'day_log'];
+const NOT_BIG = `k NOT IN (${BIG_STATE.map(k => `'${k}'`).join(', ')})`;
+const SMALL_PATCH = `INSERT INTO state (k, v) VALUES ('small', ?1) ON CONFLICT (k) DO UPDATE SET v = json_patch(state.v, excluded.v)`;
 async function getState(env) {
-  const { results } = await env.DB.prepare(`SELECT k, v FROM state WHERE k NOT IN ('meta', 'top', 'history', 'counters', 'deck_days', 'season_list', 'rivals', 'war_duel_sample', 'war', 'day_log')`).all();
-  return Object.fromEntries(results.map(r => [r.k, r.v]));
+  const { results } = await env.DB.prepare(`SELECT k, v FROM state WHERE ${NOT_BIG}`).all();
+  const rows = Object.fromEntries(results.map(r => [r.k, r.v])), { small, ...old } = rows;
+  return { ...old, ...JSON.parse(small || '{}') };
+}
+// Once: moves the keys that still have a row of their own into `small` (a copy
+// goes to KV first). Does nothing when there are none.
+async function mergeState(env) {
+  const { results } = await env.DB.prepare(`SELECT k, v FROM state WHERE ${NOT_BIG} AND k != 'small'`).all();
+  if (!results.length) return;
+  if (env.BACKUP) await env.BACKUP.put('state_rows_before_merge', JSON.stringify(results));
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO state (k, v) SELECT 'small', json_group_object(k, v) FROM state WHERE ${NOT_BIG} AND k != 'small' AND v IS NOT NULL
+      ON CONFLICT (k) DO UPDATE SET v = json_patch(excluded.v, state.v)`),
+    env.DB.prepare(`DELETE FROM state WHERE ${NOT_BIG} AND k != 'small'`),
+  ]);
 }
 // ── Backup (19 Nov 2026): D1's daily limits were hit on 19 Nov 2026 and every
 // endpoint failed for ~20 h. Each served JSON is also put in KV (BACKUP) when it
@@ -1330,7 +1366,12 @@ async function backup(env, entries) {
 async function setState(env, values) {
   const copies = BACKED_UP.filter(k => typeof values[k] === 'string').map(k => [k, values[k]]);
   if (copies.length) await backup(env, copies);
-  await env.DB.prepare(`
-    INSERT INTO state (k, v) SELECT key, value FROM json_each(?1) WHERE true
-    ON CONFLICT (k) DO UPDATE SET v = excluded.v`).bind(JSON.stringify(values)).run();
+  const small = {}, big = [];
+  for (const [k, v] of Object.entries(values)) {
+    if (v === undefined) continue;
+    if (BIG_STATE.includes(k)) big.push(env.DB.prepare(`INSERT INTO state (k, v) VALUES (?1, ?2) ON CONFLICT (k) DO UPDATE SET v = excluded.v`).bind(k, v));
+    else small[k] = v == null ? null : String(typeof v === 'boolean' ? +v : v);
+  }
+  if (Object.keys(small).length) big.push(env.DB.prepare(SMALL_PATCH).bind(JSON.stringify(small)));
+  if (big.length) await env.DB.batch(big);
 }
