@@ -283,6 +283,9 @@
   .cmp-row { display: grid; grid-template-columns: minmax(0,1fr) 76px 76px; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; align-items: center; }
   .cmp-row > span:not(:first-child) { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cmp-head { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+  .cmp-road { grid-template-columns: minmax(0,1fr) 94px 94px; }
+  .cmp-road small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .cmp-road small.cmp-win { color: var(--green); }
   .cmp-card { grid-template-columns: 30px minmax(0,1fr) 52px 52px; }
   .cmp-card > span:nth-child(2) { text-align: left; }
   .cmp-card img { width: 30px; height: 36px; object-fit: contain; display: block; }
@@ -2107,7 +2110,7 @@ window.openClanScreen = function(tag) {
 
 // ── Compare: the loaded profile next to the friend / clan member ──
 const canCompare = d => { const me = window._currentProfile?.data; return !!(me && d && me.tag !== d.tag); };
-let _cmpFilter = 'them';
+let _cmpFilter = 'them', _cmpTarget = MAX_LEVEL;
 function compareHTML(me, them) {
   const a = profileLevels(me), b = profileLevels(them);
   const disp = c => toDisplayLevel((c.rarity||'common').toLowerCase(), c.level);
@@ -2140,6 +2143,7 @@ function compareHTML(me, them) {
       <div class="cmp-row cmp-head"><span></span><span>${esc(me.name)}</span><span>${esc(them.name)}</span></div>
       ${rows.map(([label, x, y, show]) => `<div class="cmp-row"><span>${label}</span>${cell(x, y, me, show)}${cell(y, x, them, show)}</div>`).join('')}
     </div>
+    ${compareRoadHTML(me, them)}
     <div class="card">
       <h3 style="margin-bottom:6px">🃏 Card Levels</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${esc(them.name)} is ahead on ${counts.them} card${counts.them === 1 ? '' : 's'}, you on ${counts.me}; ${counts.same} level.</div>
@@ -2151,6 +2155,52 @@ function compareHTML(me, them) {
       <div id="f-cmp-list">${compareCardListHTML(me, them)}</div>
     </div>`;
 }
+// What each still needs to bring every card to a level. Unlike the Upgrade Planner,
+// cards not unlocked yet count too (from their starting level, no copies) — left
+// out, the player missing cards would look closer to done than they are.
+function compareRoadCards(me, them) {
+  const byName = {};
+  [...allCards, ...(me.cards || []), ...(them.cards || [])].forEach(c => { if (c.name && !byName[c.name]) byName[c.name] = c; });
+  const full = d => {
+    const own = Object.fromEntries((d.cards || []).map(c => [c.name, c]));
+    return Object.values(byName).map(c => own[c.name] || { name: c.name, rarity: c.rarity, level: 1, count: 0, locked: true });
+  };
+  return [full(me), full(them)];
+}
+function compareRoadHTML(me, them) {
+  const both = compareRoadCards(me, them);
+  const levels = both.flat().map(c => toDisplayLevel((c.rarity||'common').toLowerCase(), c.level));
+  const lowest = Math.min(Math.min(MAX_LEVEL, ...levels) + 1, MAX_LEVEL);
+  return `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">
+        <h3>🏁 Road to Level</h3>
+        <select aria-label="Target level" onchange="setCompareTarget(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer">
+          ${Array.from({ length: MAX_LEVEL - lowest + 1 }, (_, i) => MAX_LEVEL - i).map(lv => `<option value="${lv}"${lv === _cmpTarget ? ' selected' : ''}>Level ${lv}</option>`).join('')}
+        </select>
+      </div>
+      <div id="f-cmp-road">${compareRoadOutput(me, them)}</div>
+    </div>`;
+}
+function compareRoadOutput(me, them) {
+  const both = compareRoadCards(me, them), [a, b] = both.map(cards => buildPlanSummary(cards, _cmpTarget));
+  // The one with less to go is highlighted, cards and gold each on their own
+  const cell = (n, g, on, og) => !n && !g ? '<span class="cmp-win">✓ Done</span>'
+    : `<span><span class="${n < on ? 'cmp-win' : ''}">${fmtNum(n)}</span><small class="${g < og ? 'cmp-win' : ''}">${fmtNum(g)} 💰</small></span>`;
+  const row = (label, style, x, y) => `<div class="cmp-row cmp-road" style="${style}"><span>${label}</span>${cell(x[0], x[1], y[0], y[1])}${cell(y[0], y[1], x[0], x[1])}</div>`;
+  const locked = both.map(cards => cards.filter(c => c.locked).length);
+  return `
+    <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Cards and gold still needed to bring every card to level ${_cmpTarget}. Green has less to go.</div>
+    <div class="cmp-row cmp-road cmp-head"><span></span><span>${esc(me.name)}</span><span>${esc(them.name)}</span></div>
+    ${RARITY_ORDER_KEYS.map(r => row(`<b style="color:${RARITY_COLOR_MAP[r]};font-weight:600">${RARITY_DISPLAY_NAME[r]}</b>`, '', [a.byR[r].needed, a.byR[r].gold], [b.byR[r].needed, b.byR[r].gold])).join('')}
+    ${row('Total', 'font-weight:700;border-bottom:none', [a.totalNeeded, a.totalGold], [b.totalNeeded, b.totalGold])}
+    ${locked[0] || locked[1] ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">Includes cards not unlocked yet (you ${locked[0]}, ${esc(them.name)} ${locked[1]}), counted from their starting level.</div>` : ''}`;
+}
+window.setCompareTarget = function(v) {
+  _cmpTarget = parseInt(v, 10) || MAX_LEVEL;
+  const el = document.getElementById('f-cmp-road');
+  if (el && _friendData && canCompare(_friendData)) el.innerHTML = compareRoadOutput(window._currentProfile.data, _friendData);
+};
 // Every catalog card (plus anything either player has that the catalog lacks);
 // diff > 0 means they're higher. A card you don't have counts as level 0.
 function compareCardRows(me, them) {
@@ -2205,7 +2255,7 @@ function friendTab(name) {
   revealTab(document.querySelector(`#friend-modal-body .tab-btn[data-ftab="${name}"]`));
   const pane = document.getElementById('friend-pane');
   if (name === 'overview')    pane.innerHTML = renderOverview(d, _friendBattles, 'f');
-  if (name === 'compare')   { _cmpFilter = 'them'; pane.innerHTML = compareHTML(window._currentProfile.data, d); }
+  if (name === 'compare')   { _cmpFilter = 'them'; _cmpTarget = MAX_LEVEL; pane.innerHTML = compareHTML(window._currentProfile.data, d); }
   if (name === 'cards')     { pane.innerHTML = friendCardsShell(d); friendRenderCards(); }
   if (name === 'evolutions'){ pane.innerHTML = friendCollectShell('evolution'); friendRenderCollect('evolution'); }
   if (name === 'heroes')    { pane.innerHTML = friendCollectShell('hero');      friendRenderCollect('hero'); }
