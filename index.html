@@ -2212,7 +2212,7 @@ function compareGainsBody(me, them) {
     </div>`;
   // Both from the same moment: the range's start, or where the shorter history begins
   const start = Math.max(now - _cmpRange * 864e5, ...lists.map(l => l[0]?.at ?? now));
-  if (now - start < 864e5) return `${head}<div class="empty-msg" style="padding:10px 0;font-size:12px">Needs at least a day of history for both of you on this device. ${getFriends().some(f => f.tag === them.tag) ? 'Check back tomorrow.' : `Save ${esc(them.name)} as a friend to keep following them.`}</div>`;
+  if (now - start < 864e5) return `${head}<div class="empty-msg" style="padding:10px 0;font-size:12px">Needs at least a day of history for both of you on this device. ${isOwnTag(them.tag) || getFriends().some(f => f.tag === them.tag) ? 'Check back tomorrow.' : `Save ${esc(them.name)} as a friend to keep following them.`}</div>`;
   const bases = lists.map(l => l.filter(s => s.at <= start).pop());
   const rar = rarityById(me, them);
   const [a, b] = [me, them].map((d, i) => {
@@ -2227,7 +2227,7 @@ function compareGainsBody(me, them) {
   const gap = Math.abs(ra - rb), iTrail = ra > rb, closed = iTrail ? a.cardGold - b.cardGold : b.cardGold - a.cardGold;
   const who = iTrail ? 'You have' : `${esc(them.name)} has`, than = iTrail ? esc(them.name) : 'you';
   const line = !gap ? 'You both have the same gold to go to level ' + MAX_LEVEL + '.'
-    : `${who} <b>${fmtNum(gap)}</b> 💰 more to go to level ${MAX_LEVEL} than ${than}. ${closed > 0 ? `That gap got <b>${fmtNum(closed)}</b> smaller.` : closed < 0 ? `That gap grew by <b>${fmtNum(-closed)}</b>.` : 'That gap stayed the same.'}`;
+    : `${who} <b>${fmtNum(gap)}</b> 💰 more to go to level ${MAX_LEVEL} than ${than}. ${gap + closed < 0 ? `${iTrail ? esc(them.name) : 'You'} had <b>${fmtNum(-gap - closed)}</b> more to go before, and moved ahead.` : closed > 0 ? `That gap got <b>${fmtNum(closed)}</b> smaller.` : closed < 0 ? `That gap grew by <b>${fmtNum(-closed)}</b>.` : 'That gap stayed the same.'}`;
   // A player last seen well before the start has older gains counted too
   const stale = bases.map((s, i) => start - s.at > 2 * 864e5 ? `${i ? esc(them.name) + "'s" : 'Your'} numbers count from ${progressWhen(s.at)}, the last change saved before that.` : '').filter(Boolean).join(' ');
   return `${head}
@@ -4535,7 +4535,7 @@ function roadHTML(data) {
     const [x, y] = [roughTime(lo), roughTime(hi)];
     const on = new Date(now + lo * 864e5).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
     rows.push(ovRow('At that pace', `<b>≈ ${x === y ? x : x.split(' ')[1] === y.split(' ')[1] ? `${x.split(' ')[0]}–${y}` : `${x} – ${y}`}</b>${x === y && lo < 3650 ? ` <span class="text-muted">· ${on}</span>` : ''}`));
-    note = `A rough guess from the gold spent on upgrades since ${progressWhen(known[known.length - 1].at)}. It looks at gold only: finding enough cards can take longer, and new cards add to the road.`;
+    note = `${paces[0].day > 0 ? '' : `No upgrades since ${progressWhen(paces[0].at)}, so this uses the longer run. `}A rough guess from the gold spent on upgrades since ${progressWhen(known[known.length - 1].at)}. It looks at gold only: finding enough cards can take longer, and new cards add to the road.`;
   }
   return `<div class="card">${head}
     <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Done, by gold</span><b>${pct.toFixed(1)}%</b></div>
@@ -8001,7 +8001,7 @@ function cardPageFriendsHTML(c) {
   rows.forEach(x => x.pos = 1 + rows.filter(y => y.v >> 2 > x.v >> 2).length);
   const top = _cardFriendsAll ? rows : rows.filter((x, i) => i < CARD_FRIENDS_SHOWN || x.me);
   const forms = v => `${v & 1 ? ' <span title="Evolution">⚡</span>' : ''}${v & 2 ? ' <span title="Hero">🦸</span>' : ''}`;
-  return `<div class="card"><h3 style="margin-bottom:6px">👥 You and your friends</h3>
+  return `<div class="card"><h3 style="margin-bottom:6px">👥 ${me ? 'You and your friends' : 'Your friends'}</h3>
       ${top.map(x => `<div class="stat-row"${x.me ? '' : ` style="cursor:pointer" onclick="cardPageFriend('${esc(x.tag)}')"`}>
         <span class="stat-label" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap${x.me ? ';color:var(--accent);font-weight:700' : ''}">${x.v ? `#${x.pos} ` : ''}${esc(x.name)}${x.me ? ' (you)' : ''}</span>
         <span class="stat-value" style="white-space:nowrap">${x.v ? `Lv ${x.v >> 2}${forms(x.v)}` : '<span class="text-muted">Not unlocked</span>'}</span></div>`).join('')}

@@ -462,3 +462,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 82. Collector: bookkeeping in one state row instead of ~60 (~16k fewer writes a day), write budget on the exact count
 83. Road to Level on the Compare tab: cards and gold you and the other player still need per rarity
 84. Who's Catching Up on the Compare tab, friends' levels on the card page, Road to Level 16 with a rough time in the Account tab (modal too)
+85. Bug pass: the gap sentence in Who's Catching Up when one player overtook the other, Road to Level 16 says when the last 30 days had no upgrades, card page title without a profile
