@@ -362,6 +362,8 @@ To undo the Oct 2026 header/accounts redesign, the tag `pre-redesign` marks the 
 
 If a run fails with *"Multiple artifacts named github-pages"*, it's because a failed run was re-run. Don't re-run — push a fresh commit instead (`git commit --allow-empty` works).
 
+*"No artifacts named github-pages were found"* (20 and 23 Dec 2026) is GitHub listing the upload a moment late; the workflow waits 15 s before publishing for that. Check the run after a push (`gh run list -L 1`).
+
 No API key setup is needed by end users; the Worker holds it.
 
 ### Install on Android (PWA)

@@ -26,5 +26,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
+      # GitHub can list the upload a moment late; deploy-pages then fails with
+      # "No artifacts named github-pages were found" (Dec 2026)
+      - run: sleep 15
       - id: deployment
         uses: actions/deploy-pages@v4
