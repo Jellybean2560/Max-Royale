@@ -816,8 +816,10 @@ async function statsGrouping(env, st, oldMeta, since, until, useTallies = true) 
   // side's towers went untouched), never below what earlier runs saw
   step('tower sample');
   const from = matchesIn(st, since), weeks = tablesIn(st, 'm', since);
+  // `time` must be selected: sorting a union by a column it doesn't return makes
+  // SQLite read the whole week (twice: ~250k rows) instead of the newest rows
   const sample = await env.DB.prepare(`
-    SELECT ta, tb, ka, kb, sa, sb FROM ${from} WHERE time >= ?1 ORDER BY time DESC LIMIT ?2`).bind(since, TOWER_SAMPLE).all();
+    SELECT time, ta, tb, ka, kb, sa, sb FROM ${from} WHERE time >= ?1 ORDER BY time DESC LIMIT ?2`).bind(since, TOWER_SAMPLE).all();
   const c = await tallyContext(env, st, oldMeta, sample);
   const { cardIds, slots } = c;
   // The window's archived periods with a full tally (x set; those archived before
