@@ -54,6 +54,22 @@ const RATING_DAYS = 9;              // /top reads the ratings a day and a week b
 const BITS = 15, MASK = (1 << BITS) - 1, CHUNK = 100;
 const MIN_REFRESH = HOUR, MAX_REFRESH = 24 * HOUR;
 const refreshEvery = (reads, share) => Math.min(MAX_REFRESH, Math.max(MIN_REFRESH, DAY * (reads || 0) / share));
+// The stats and /top cover the last WINDOW_DAYS full UTC days plus today so far
+// (24 Dec 2026): a window starting mid-day reads that day match by match, and at
+// midnight it left out a whole stored day. Unix seconds.
+const windowStart = now => (Math.floor(now / DAY) - WINDOW_DAYS) * 86400;
+// They're cheapest right after the night's draft and archive (nothing but the new day is
+// untallied: with two drafts both days are read for late matches), so a run due less
+// than NIGHT_HOLD before that waits for it
+const NIGHT_HOLD = 4 * HOUR;
+const nextRun = (last, reads, share) => {
+  const t = last + refreshEvery(reads, share), ready = ARCHIVE_LAG - DAY + 5 * MINUTE;
+  const night = Math.ceil((t - ready) / DAY) * DAY + ready;   // the first such moment from t on
+  return night - t < NIGHT_HOLD ? night : t;
+};
+// Hold them from midnight until that archive is done, at most NIGHT_WAIT
+const NIGHT_WAIT = 2 * HOUR;
+const awaitsArchive = (st, now) => { const age = +st.archive_to ? now - periodEnd(+st.archive_to) - DAY : -1; return age >= 0 && age < NIGHT_WAIT; };
 // 2.3M of D1's free 5M rows read a day (Cloudflare mails warnings from 80%), all
 // queries counted; heavy jobs leave POLL_RESERVE for polling (~150k a day),
 // the leaderboard, pruning and /status
@@ -186,7 +202,7 @@ export default {
       try { st = await getState(env); }
       catch (e) { return new Response(JSON.stringify({ status: 'down', now, resumes: (Math.floor(now / DAY) + 1) * DAY, error: String(e.message).slice(0, 200) }), { headers }); }
       const reads = readsToday(st, now), writes = writesToday(st, now), polled = +st.last_poll_at || 0;
-      const statsLate = now - (+st.stats_at || 0) > refreshEvery(+st.stats_reads, STATS_SHARE) + 30 * MINUTE;
+      const statsLate = now > nextRun(+st.stats_at || 0, +st.stats_reads, STATS_SHARE) + 30 * MINUTE && !awaitsArchive(st, now);
       const status = env.PAUSED === '1' ? 'paused'
         : writes >= WRITE_BUDGET ? 'writes'
         : now - polled > 2 * HOUR ? 'stalled'
@@ -242,6 +258,7 @@ async function tick(env) {
   if (error) throw error;
 }
 async function doTick(env, now, st) {
+  const dueAt = (job, at) => now > at && now - (+st[`${job}_try_at`] || 0) > RETRY_AFTER;
   const due = (job, every) => now - (+st[`${job}_at`] || 0) > every && now - (+st[`${job}_try_at`] || 0) > RETRY_AFTER;
   const run = async (job, fn) => {
     await setState(env, { [`${job}_try_at`]: now });
@@ -268,12 +285,13 @@ async function doTick(env, now, st) {
   const writesFull = writesToday(st, now) >= WRITE_BUDGET;
   if (!writesFull && due('board', BOARD_EVERY)) return run('board', refreshBoard);
   // /top two days stale (stats kept taking the day's budget first): it goes before the stats this once
-  if (+st.matches_total > 0 && now - (+st.top_at || 0) > TOP_STARVED && due('top', 0) && fits('top')) return run('top', computeTop);
+  const hold = awaitsArchive(st, now);
+  if (+st.matches_total > 0 && !hold && now - (+st.top_at || 0) > TOP_STARVED && due('top', 0) && fits('top')) return run('top', computeTop);
   // A finished day's draft goes first, so the stats after it can use it
   if (+st.archive_to && periodEnd(draftStart(st)) <= now - DRAFT_LAG && now - (+st.draft_try_at || 0) > 10 * MINUTE && fits('draft') && fitsWrites('draft')) return run('draft', draftPeriod);
-  if (+st.matches_total > 0 && due('stats', refreshEvery(+st.stats_reads, STATS_SHARE)) && fits('stats')) return run('stats', computeStats);
+  if (+st.matches_total > 0 && !hold && dueAt('stats', nextRun(+st.stats_at || 0, +st.stats_reads, STATS_SHARE)) && fits('stats')) return run('stats', computeStats);
   const backlog = +st.archive_to && periodEnd(+st.archive_to) <= now - ARCHIVE_LAG - DAY;
-  if (+st.matches_total > 0 && due('top', Math.max(refreshEvery(+st.top_reads, TOP_SHARE), backlog ? TOP_EVERY_BACKLOG : 0)) && fits('top')) return run('top', computeTop);
+  if (+st.matches_total > 0 && !hold && dueAt('top', Math.max(nextRun(+st.top_at || 0, +st.top_reads, TOP_SHARE), backlog ? (+st.top_at || 0) + TOP_EVERY_BACKLOG : 0)) && fits('top')) return run('top', computeTop);
   // The archive takes one finished period a run, oldest first (a backlog drains as the budget allows)
   if (+st.archive_to && periodEnd(+st.archive_to) <= now - ARCHIVE_LAG && now - (+st.archive_try_at || 0) > 10 * MINUTE && fits('archive') && fitsWrites('archive')) return run('archive', archivePeriod);
   if (dropNext(st, now) && now - (+st.drop_try_at || 0) > RETRY_AFTER) return run('drop', dropTable);
@@ -530,7 +548,10 @@ async function pollWarPlayers(env, now) {
 // players with it, of their opponents, different players], most played first
 // boat: [key, attacks, won (a tower or more), towers destroyed, attacks on a boat
 // with no tower down yet, those won, avg card level, players] over BOAT_DAYS (boat attacks are rare)
-const WAR_DAYS = 28, WAR_EVERY = 6 * HOUR, WAR_DECKS = 500, BOAT_DAYS = 56;
+const WAR_DAYS = 28, WAR_EVERY = 72 * HOUR, WAR_DECKS = 500, BOAT_DAYS = 56;
+// Decks with fewer games / attacks are dropped before the sort: of ~77k war decks in
+// 28 days all but ~5k were played 1–4 times (Dec 2026; the 500th had 18 games)
+const WAR_MIN = 5, BOAT_MIN = 3;
 async function computeWar(env, now) {
   const since = Math.floor((now - WAR_DAYS * DAY) / 1000);
   const [decks, tot, boat, btot] = await env.DB.batch([
@@ -539,11 +560,11 @@ async function computeWar(env, now) {
         SELECT da AS deck, pa AS p, ca > cb AS w, va AS v, vb AS o FROM war_games WHERE time >= ?1
         UNION ALL SELECT db, pb, cb > ca, vb, va FROM war_games WHERE time >= ?1)
       SELECT deck, COUNT(*) AS n, SUM(w) AS w, ROUND(AVG(v), 2) AS v, ROUND(AVG(o), 2) AS o, COUNT(DISTINCT p) AS p
-      FROM s GROUP BY deck ORDER BY n DESC LIMIT ?2`).bind(since, WAR_DECKS),
+      FROM s GROUP BY deck HAVING n >= ${WAR_MIN} ORDER BY n DESC LIMIT ?2`).bind(since, WAR_DECKS),
     env.DB.prepare(`SELECT COUNT(*) AS n, MIN(time) AS first FROM war_games WHERE time >= ?1`).bind(since),
     env.DB.prepare(`
       SELECT deck, COUNT(*) AS n, SUM(won) AS w, SUM(nw) AS t, SUM(pv = 0) AS fn, SUM(pv = 0 AND won) AS fw, ROUND(AVG(lv), 2) AS v, COUNT(DISTINCT tag) AS p
-      FROM boat_games WHERE time >= ?1 GROUP BY deck ORDER BY n DESC LIMIT ?2`).bind(Math.floor((now - BOAT_DAYS * DAY) / 1000), WAR_DECKS),
+      FROM boat_games WHERE time >= ?1 GROUP BY deck HAVING n >= ${BOAT_MIN} ORDER BY n DESC LIMIT ?2`).bind(Math.floor((now - BOAT_DAYS * DAY) / 1000), WAR_DECKS),
     env.DB.prepare(`SELECT COUNT(*) AS n, SUM(won) AS w, MIN(time) AS first FROM boat_games WHERE time >= ?1`).bind(Math.floor((now - BOAT_DAYS * DAY) / 1000)),
   ]);
   const bt = btot.results[0] || {};
@@ -905,14 +926,14 @@ async function statsGrouping(env, st, oldMeta, since, until, useTallies = true) 
 async function computeStats(env, now) {
   step('state');
   const st = await getState(env);
-  const since = Math.floor((now - WINDOW_DAYS * DAY) / 1000), until = Math.floor(now / 1000) + 60;
+  const since = windowStart(now), until = Math.floor(now / 1000) + 60;
   const oldMeta = JSON.parse((await env.DB.prepare(`SELECT v FROM state WHERE k = 'meta'`).first())?.v || 'null');
   const { c, sample, range, per, both, tallied } = await statsGrouping(env, st, oldMeta, since, until);
   const { towers, cardIds } = c;
   const results = [range, per, both];
   const counters = c.topKeys.length > 0 && cardIds.length > 0, bands = c.bands;
-  // Trend lines: each run's card tally (a 7-day window) is that day's point — the
-  // day's last run replaces earlier ones. Nothing extra is scanned for it. With
+  // Trend lines: each run's card tally is a day's point — the day's first
+  // run, which covers almost exactly 7 days (later ones have today's part on top). Nothing extra is scanned for it. With
   // no history yet, the previous run's stats seed a first point.
   await pause();
   step('stored state');
@@ -974,13 +995,13 @@ async function computeStats(env, now) {
   const deckDays = JSON.parse(stored[2].results[0]?.v || '{"days":[]}');
   if (!deckDays.days.length && oldMeta?.decks && dayKey(oldMeta.updated) !== dayKey(now))
     deckDays.days.push([oldMeta.updated, oldMeta.matches, oldMeta.decks.map(d => [d[0], d[1], d[2]])]);
-  deckDays.days = deckDays.days.filter(d => dayKey(d[0]) !== dayKey(now) && d[0] > now - DECK_DAYS * DAY)
-    .concat([[now, count(cards), decks.map(r => [r.k, r.n, r.w])]]);
+  deckDays.days = deckDays.days.filter(d => d[0] > now - DECK_DAYS * DAY);
+  if (!deckDays.days.some(d => dayKey(d[0]) === dayKey(now))) deckDays.days.push([now, count(cards), decks.map(r => [r.k, r.n, r.w])]);
   // The snapshot closest to a week before (else the oldest there is)
   const weekAgo = deckDays.days.filter(d => d[0] <= now - 6.5 * DAY).pop() || deckDays.days[0];
   const meta = {
     updated: now,
-    next: now + refreshEvery(reads, STATS_SHARE),  // when these stats are recomputed
+    next: nextRun(now, reads, STATS_SHARE),  // when these stats are recomputed
     window_days: WINDOW_DAYS,
     started: +st.started_at || null,  // when collection began; older matches came from the first logs
     // Players on the leaderboard; while a new season's board is short, `held` is when
@@ -1018,8 +1039,8 @@ async function computeStats(env, now) {
   };
   // [time, matches, { card id + form: decks it was in }, { card id + form: wins }]
   // (days before 28 Oct 2026 have no wins)
-  hist.days = hist.days.filter(d => dayKey(d[0]) !== dayKey(now) && d[0] > now - HISTORY_DAYS * DAY)
-    .concat([[now, meta.matches, Object.fromEntries(cards.map(r => [r.k, r.n])), Object.fromEntries(cards.map(r => [r.k, r.w]))]]);
+  hist.days = hist.days.filter(d => d[0] > now - HISTORY_DAYS * DAY);
+  if (!hist.days.some(d => dayKey(d[0]) === dayKey(now))) hist.days.push([now, meta.matches, Object.fromEntries(cards.map(r => [r.k, r.n])), Object.fromEntries(cards.map(r => [r.k, r.w]))]);
   hist.updated = now;
   // { cards: [card id], decks: [[deck key, [[games against each card]], [[wins]]]] },
   // the inner arrays CHUNK cards each. Spliced from SQLite's JSON text, not parsed:
@@ -1037,7 +1058,7 @@ async function computeStats(env, now) {
 // in the window get no deck)
 async function computeTop(env, now) {
   const st = await getState(env);
-  const since = Math.floor((now - WINDOW_DAYS * DAY) / 1000), onBoard = (+st.board_at || 0) - HOUR;
+  const since = windowStart(now), onBoard = (+st.board_at || 0) - HOUR;
   // Rivalries are recounted every other day (RIVALS_EVERY) — their pass is ~230k
   // rows (Nov 2026) — and kept in their own small state row in between
   const fresh = now - (+st.rivals_at || 0) > RIVALS_EVERY;
@@ -1089,7 +1110,7 @@ async function computeTop(env, now) {
   const estimate = rowsRead([res]) + (fresh ? rowsRead([pairs]) : +st.rivals_reads || 0);
   const top = {
     updated: now,
-    next: now + refreshEvery(estimate, TOP_SHARE),
+    next: nextRun(now, estimate, TOP_SHARE),
     window_days: WINDOW_DAYS,
     // Ratings in the leaderboard snapshots of these days (first refresh after 00:00 UTC)
     rating_days: [dayKey(now - DAY), dayKey(now - 7 * DAY)],
