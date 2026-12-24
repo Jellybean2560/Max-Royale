@@ -46,9 +46,9 @@
       ]
     },
     {
-      "name": "Calculator",
-      "short_name": "Calculator",
-      "description": "Upgrade cost calculator",
+      "name": "Upgrade",
+      "short_name": "Upgrade",
+      "description": "Upgrade costs of cards and decks",
       "url": "/Max-Royale/?screen=calc",
       "icons": [
         {

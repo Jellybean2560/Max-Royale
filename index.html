@@ -230,6 +230,8 @@
   .card-pick .cpk-note { font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
   .tab-menu.card-pick-menu { display: block; padding: 0 10px 10px; }
   .cpk-search { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 10px 0; }
+  .cpk-search.multi { display: flex; gap: 8px; }
+  .tab-menu .cpk-search button { flex-shrink: 0; min-height: 38px; padding: 4px 14px; border-radius: 20px; background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
   .cpk-search input { width: 100%; box-sizing: border-box; border-radius: 20px; padding: 8px 14px; font-size: 14px; }
   .cpk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .tab-menu .cpk-grid button { padding: 6px 2px; gap: 2px; font-size: 11px; justify-content: flex-start; }
@@ -303,13 +305,6 @@
   .level-table .highlight td { color: var(--accent); font-weight: 600; }
   .totals-box { margin-top: 14px; background: var(--surface3); border-radius: 8px; padding: 12px; }
 
-  /* ── Card picker dropdown ── */
-  .dropdown-wrap { position: relative; }
-  .dropdown-list { position: absolute; top: 100%; left: 0; right: 0; z-index: 200; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; max-height: 200px; overflow-y: auto; display: none; }
-  .dropdown-list.open { display: block; }
-  .dropdown-item { padding: 9px 12px; cursor: pointer; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
-  .dropdown-item:hover { background: var(--surface3); }
-  .dropdown-item .rarity-tag { font-size: 11px; color: var(--muted); }
 
   /* ── Player / Clan lookup ── */
   .ph-head { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
@@ -465,13 +460,10 @@
       <div class="card">
         <div class="field">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <label style="margin:0">Card Lookup</label>
+            <label style="margin:0">Card</label>
             <button onclick="resetCalculator()" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:14px;padding:3px 10px;font-size:11px;font-family:'Inter',sans-serif;cursor:pointer">↺ Reset</button>
           </div>
-          <div class="dropdown-wrap" style="margin-top:6px">
-            <input type="text" id="card-search" placeholder="Type card name…" oninput="onCardSearch(this.value)" autocomplete="off">
-            <div class="dropdown-list" id="card-dropdown"></div>
-          </div>
+          <div id="calc-pick" style="margin-top:6px"></div>
           <div id="card-lookup-note" style="display:none;font-size:12px;color:var(--accent);margin-top:6px"></div>
         </div>
         <div class="field">
@@ -1145,7 +1137,7 @@ function goTo(name) {
   if (navBtn) navBtn.classList.add('active');
   currentScreen = name;
   if (UP_SCREENS.includes(name)) { _upLast = name; drawUpHead(); }
-  if (name === 'calc') { maybeLoadCards(); calcUpdate(); if (_calcView === 'drops') renderDropRates(); }
+  if (name === 'calc') { drawCalcPick(); if (!allCards.length) maybeLoadCards().then(drawCalcPick); calcUpdate(); if (_calcView === 'drops') renderDropRates(); }
   if (name === 'friends') renderFriends();
   if (name === 'deckup') renderDeckUpgradeScreen();
   if (name === 'meta') renderMetaScreen();
@@ -1213,14 +1205,14 @@ function cardPickBtnHTML(key, opts, style = '') {
   _cardPicks[key] = opts;
   const c = opts.items.find(x => x.id === opts.sel);
   return `<button class="card-pick" style="${style}" onclick="openCardPick('${key}')" aria-haspopup="menu" title="Choose another card">
-      ${c?.img ? `<img src="${c.img}" alt="">` : ''}<span>${c ? esc(c.name) : 'Choose a card'}</span>${c?.note ? `<span class="cpk-note">${c.note}</span>` : ''}<span>▾</span></button>`;
+      ${c?.img ? `<img src="${c.img}" alt="">` : ''}<span>${c ? esc(c.name) : 'Choose a card'}</span>${c?.note && !opts.plain ? `<span class="cpk-note">${c.note}</span>` : ''}<span>▾</span></button>`;
 }
 function cardPickGridHTML(key, q = '') {
   const { items, sel } = _cardPicks[key], t = q.toLowerCase().trim();
   const list = items.filter(c => !t || c.name.toLowerCase().includes(t));
   return list.map(c => `<button role="menuitem" class="${c.id === sel ? 'active' : ''}"${c.id === sel ? ' aria-current="true"' : ''} onclick="pickCard('${key}',${c.id})">
       ${c.img ? `<img src="${c.img}" alt="" loading="lazy" decoding="async">` : ''}<span class="cpk-name">${esc(c.name)}</span>${c.note ? `<span class="cpk-note">${c.note}</span>` : ''}</button>`).join('')
-    || `<div class="empty-msg" style="grid-column:1 / -1">No card here called “${esc(q.trim())}”.</div>`;
+    || `<div class="empty-msg" style="grid-column:1 / -1">${items.length ? `No card here called “${esc(q.trim())}”.` : "The cards couldn't be loaded. Check your connection and try again."}</div>`;
 }
 window.openCardPick = function(key) {
   openPopMenu(_cardPicks[key].under(), `<div class="cpk-search"><input type="search" placeholder="🔍 Search card…" aria-label="Search card" autocomplete="off"
@@ -1521,35 +1513,24 @@ function redrawForCatalogChange() {
   renderProfilePreservingView(profile.data, profile.battles);
 }
 
-function onCardSearch(query) {
-  const dd = document.getElementById('card-dropdown');
-  if (!query.trim()) { dd.classList.remove('open'); return; }
-  const q = query.toLowerCase();
-  // Regular cards from the catalog + tower troops from the loaded player (not in catalog)
-  const catalogIds = new Set(allCards.map(c => c.id));
-  const towerTroops = Object.values(_playerCardsById).filter(c => !catalogIds.has(c.id));
-  const pool = [...allCards, ...towerTroops];
-  const matches = pool.filter(c => (c.name||'').toLowerCase().includes(q)).slice(0, 12);
-  if (!matches.length) { dd.classList.remove('open'); return; }
-  dd.innerHTML = matches.map(c => {
-    const icon = c.iconUrls?.medium || c.iconUrls?.towerProjectileMedium || '';
-    return `<div class="dropdown-item" onclick="selectCard(${c.id})">
-      <div style="display:flex;align-items:center;gap:8px">
-        ${icon ? `<img src="${icon}" alt="" style="width:28px;height:34px;object-fit:contain;flex-shrink:0">` : ''}
-        <span>${esc(c.name)}</span>
-      </div>
-      <span class="rarity-tag">${c.rarity || ''}</span>
-    </div>`;
-  }).join('');
-  dd.classList.add('open');
+// The calculator's card, chosen from pictures: every card, and the loaded player's
+// tower troops (not in the catalog). 0 = none, just a rarity
+let _calcCard = 0;
+function drawCalcPick() {
+  const ids = new Set(allCards.map(c => c.id));
+  const items = [...allCards, ...Object.values(_playerCardsById).filter(c => !ids.has(c.id))].sort((a, b) => a.name.localeCompare(b.name))
+    .map(c => { const pc = _playerCardsById[c.id]; return { id: c.id, name: c.name, img: c.iconUrls?.medium || c.iconUrls?.towerProjectileMedium || '', note: pc ? `Lv ${cardDisplayLevel(pc)}` : '' }; });
+  const el = document.getElementById('calc-pick');
+  // plain: the level may be a friend's; the line under the button says whose
+  el.innerHTML = cardPickBtnHTML('calc', { items, sel: _calcCard, plain: true, under: () => el, pick: selectCard });
 }
 
 function selectCard(id) {
   // Regular card from catalog, or tower troop from the loaded player
   const card = allCards.find(c => c.id === id) || _playerCardsById[id];
   if (!card) return;
-  document.getElementById('card-search').value = card.name;
-  document.getElementById('card-dropdown').classList.remove('open');
+  _calcCard = card.id;
+  drawCalcPick();
 
   let r = (card.rarity || '').toLowerCase();
   if (!LEVEL_DATA[r]) r = 'common';
@@ -1571,11 +1552,6 @@ function selectCard(id) {
   calcUpdate();
 }
 
-document.addEventListener('click', e => {
-  if (!e.target.closest('.dropdown-wrap')) {
-    document.getElementById('card-dropdown').classList.remove('open');
-  }
-});
 
 function calcUpdate() {
   const rarity = document.getElementById('calc-rarity').value;
@@ -1606,15 +1582,9 @@ function calcUpdate() {
     </tr>`
   ).join('');
 
-  // Find the icon for the currently-searched card (regular cards or tower troops)
-  const searchName = (document.getElementById('card-search').value || '').trim().toLowerCase();
-  let cardIcon = '';
-  if (searchName) {
-    const cat = allCards.find(c => (c.name||'').toLowerCase() === searchName);
-    cardIcon = cat?.iconUrls?.medium
-      || Object.values(_playerCardsById).find(c => (c.name||'').toLowerCase() === searchName)?.iconUrls?.medium
-      || '';
-  }
+  // The chosen card's picture
+  const shown = allCards.find(c => c.id === _calcCard) || _playerCardsById[_calcCard];
+  const cardIcon = shown?.iconUrls?.medium || '';
 
   const html = `
     <div class="calc-result">
@@ -1643,6 +1613,13 @@ function calcUpdate() {
 
 document.getElementById('calc-rarity').addEventListener('change', () => {
   const rarity = document.getElementById('calc-rarity').value;
+  // Another rarity than the chosen card's: it's no longer about that card
+  const c = allCards.find(c => c.id === _calcCard) || _playerCardsById[_calcCard];
+  if (c && (c.rarity || '').toLowerCase() !== rarity) {
+    _calcCard = 0;
+    document.getElementById('card-lookup-note').style.display = 'none';
+    drawCalcPick();
+  }
   const minL = MIN_LEVEL[rarity];
   const maxL = minL + LEVEL_DATA[rarity].length;
   document.getElementById('calc-current').value = minL;
@@ -3650,7 +3627,6 @@ let _deckUpMode = 'recent';            // 'recent' or 'custom'
 let _deckUpSelectedDeckIdx = 0;
 let _deckUpCustomIds = [];             // array of selected card IDs (max 8)
 let _deckUpTarget = MAX_LEVEL;
-let _deckUpSearch = '';
 let _deckUpTag = null;                 // whose deck the selections above belong to
 
 function renderDeckUpgradeScreen() {
@@ -3668,7 +3644,7 @@ function renderDeckUpgradeScreen() {
     // A custom deck is a list of card ids — on another account it would show a
     // count of cards that aren't in the slots. Start over per account.
     _deckUpTag = data.tag;
-    _deckUpCustomIds = []; _deckUpSelectedDeckIdx = 0; _deckUpSearch = '';
+    _deckUpCustomIds = []; _deckUpSelectedDeckIdx = 0;
   }
   const tracked = Object.values(buildDeckMapFromBattles(battles, data.tag))
     .sort((a,b) => (b.wins+b.losses+b.draws) - (a.wins+a.losses+a.draws))
@@ -3823,18 +3799,34 @@ window.setDeckCmp = function(k, v) { _deckCmp[k] = parseInt(v, 10) || 0; renderD
 window.setDeckUpRecent = function(idx) { _deckUpSelectedDeckIdx = parseInt(idx,10) || 0; renderDeckUpgradeScreen(); };
 window.setDeckUpTarget = function(v) { _deckUpTarget = parseInt(v,10) || MAX_LEVEL; renderDeckUpgradeScreen(); };
 
-// Search only refreshes the suggestions area so the input keeps focus
-window.setDeckUpSearch = function(v) {
-  _deckUpSearch = (v||'').toLowerCase().trim();
-  const data = (window._currentProfile||{}).data;
-  const box = document.getElementById('deckup-suggestions');
-  if (data && box) box.innerHTML = buildDeckUpSuggestions(data);
+// The eight cards, tapped one after the other in the picture grid: it stays open
+function deckCardsGridHTML(q = '') {
+  const t = q.toLowerCase().trim(), list = (window._currentProfile?.data?.cards || []).filter(c => c.name.toLowerCase().includes(t)).sort((a, b) => a.name.localeCompare(b.name));
+  return list.map(c => { const on = _deckUpCustomIds.includes(c.id); return `<button role="menuitemcheckbox" aria-checked="${on}" class="${on ? 'active' : ''}" data-id="${c.id}" onclick="toggleDeckCard(${c.id})">
+      ${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="" loading="lazy" decoding="async">` : ''}<span class="cpk-name">${esc(c.name)}</span><span class="cpk-note">Lv ${cardDisplayLevel(c)}</span></button>`; }).join('')
+    || `<div class="empty-msg" style="grid-column:1 / -1">You have no card called “${esc(q.trim())}”.</div>`;
+}
+const deckCardsDone = () => `Done · ${_deckUpCustomIds.length}/8`;
+window.openDeckCards = function() {
+  document.getElementById('content').scrollTop = 0;  // room for the grid
+  openPopMenu(document.getElementById('deckup-modes'), `<div class="cpk-search multi"><input type="search" placeholder="🔍 Search card…" aria-label="Search card" autocomplete="off"
+      oninput="searchDeckCards(this.value)" onkeydown="if(event.key==='Enter')this.blur()"><button id="deck-cards-done" onclick="closeTabMenu()">${deckCardsDone()}</button></div>
+    <div class="cpk-grid">${deckCardsGridHTML()}</div>`, 'card-pick-menu');
 };
-window.addDeckUpCard = function(id) {
-  id = parseInt(id, 10);
-  if (_deckUpCustomIds.includes(id) || _deckUpCustomIds.length >= 8) return;
-  _deckUpCustomIds.push(id);
-  _deckUpSearch = '';
+window.searchDeckCards = function(q) {
+  const grid = document.querySelector('.cpk-grid');
+  if (!grid) return;
+  grid.innerHTML = deckCardsGridHTML(q);
+  grid.parentElement.scrollTop = 0;
+};
+window.toggleDeckCard = function(id) {
+  if (_deckUpCustomIds.includes(id)) _deckUpCustomIds = _deckUpCustomIds.filter(x => x !== id);
+  else if (_deckUpCustomIds.length < 8) _deckUpCustomIds.push(id);
+  else return;  // full: take one out first
+  const on = _deckUpCustomIds.includes(id), b = document.querySelector(`.cpk-grid [data-id="${id}"]`);
+  b?.classList.toggle('active', on);
+  b?.setAttribute('aria-checked', on);
+  document.getElementById('deck-cards-done').textContent = deckCardsDone();
   refreshCustomDeckSections();
 };
 window.removeDeckUpCard = function(id) {
@@ -3843,28 +3835,23 @@ window.removeDeckUpCard = function(id) {
 };
 window.clearDeckUp = function() {
   _deckUpCustomIds = [];
-  _deckUpSearch = '';
   refreshCustomDeckSections();
 };
 
-// Refresh slots, suggestions, breakdown, count, clear-button & search input value
+// Refresh slots, breakdown, count and clear-button
 // in place — without re-rendering the whole screen (which loses focus).
 function refreshCustomDeckSections() {
   const data = (window._currentProfile||{}).data;
   if (!data) return;
   const slotsEl  = document.getElementById('deckup-slots');
-  const sugEl    = document.getElementById('deckup-suggestions');
   const brkEl    = document.getElementById('deckup-breakdown');
   const countEl  = document.getElementById('deckup-count');
   const clearEl  = document.getElementById('deckup-clear');
-  const input    = document.getElementById('deckup-search-input');
   const selectedCards = _deckUpCustomIds.map(id => data.cards.find(c => c.id === id)).filter(Boolean);
   if (slotsEl) slotsEl.innerHTML = buildDeckUpSlots(selectedCards);
-  if (sugEl)   sugEl.innerHTML   = buildDeckUpSuggestions(data);
   if (brkEl)   brkEl.innerHTML   = selectedCards.length ? renderDeckBreakdown(selectedCards) : '<div class="empty-msg">Pick cards above to see upgrade requirements.</div>';
   if (countEl) countEl.textContent = `${_deckUpCustomIds.length} / 8 cards selected`;
   if (clearEl) clearEl.style.display = _deckUpCustomIds.length ? 'inline-flex' : 'none';
-  if (input)   input.value = _deckUpSearch;
 }
 
 // Card ids in a deck link — the game's share link
@@ -3898,7 +3885,6 @@ function loadDeckIds(ids) {
   const owned = new Set((data.cards || []).map(c => c.id));
   const missing = ids.filter(id => !owned.has(id)).map(id => allCards.find(c => c.id === id)?.name || `card ${id}`);
   _deckUpCustomIds = ids.filter(id => owned.has(id)).slice(0, 8);
-  _deckUpSearch = '';
   const input = document.getElementById('deckup-link-input');
   if (input) input.value = '';
   refreshCustomDeckSections();
@@ -3991,7 +3977,7 @@ function takeSharedDeck() {
 function buildDeckUpSlots(selectedCards) {
   return Array.from({length:8}, (_,i) => {
     const c = selectedCards[i];
-    if (!c) return `<div style="background:var(--surface2);border:1px dashed var(--border);border-radius:8px;aspect-ratio:0.83;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px">Slot ${i+1}</div>`;
+    if (!c) return `<div onclick="openDeckCards()" title="Pick cards" style="background:var(--surface2);border:1px dashed var(--border);border-radius:8px;aspect-ratio:0.83;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:22px;cursor:pointer">+</div>`;
     const r = (c.rarity||'common').toLowerCase();
     const disp = toDisplayLevel(r, c.level);
     return `<div onclick="removeDeckUpCard(${c.id})" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:4px;cursor:pointer;position:relative;aspect-ratio:0.83;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden">
@@ -4000,25 +3986,6 @@ function buildDeckUpSlots(selectedCards) {
       <span style="position:absolute;top:2px;right:4px;color:var(--red);font-size:14px;font-weight:700">×</span>
     </div>`;
   }).join('');
-}
-
-function buildDeckUpSuggestions(data) {
-  if (!_deckUpSearch || _deckUpCustomIds.length >= 8) return '';
-  const matches = data.cards
-    .filter(c => !_deckUpCustomIds.includes(c.id) && (c.name||'').toLowerCase().includes(_deckUpSearch))
-    .slice(0,10);
-  if (!matches.length) return '<div style="font-size:12px;color:var(--muted);margin-bottom:12px">No matching cards in your collection.</div>';
-  return `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;margin-bottom:12px;max-height:280px;overflow-y:auto">
-    ${matches.map(c => {
-      const r = (c.rarity||'common').toLowerCase();
-      const disp = toDisplayLevel(r, c.level);
-      return `<div onclick="addDeckUpCard(${c.id})" style="display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--border)">
-        ${c.iconUrls?.medium?`<img src="${c.iconUrls.medium}" alt="" style="width:28px;height:34px;object-fit:contain;flex-shrink:0">`:''}
-        <span style="flex:1">${esc(c.name)}</span>
-        <span style="font-size:11px;color:var(--muted)">Lv ${disp}</span>
-      </div>`;
-    }).join('')}
-  </div>`;
 }
 
 function renderCustomDeckBuilder(data) {
@@ -4032,10 +3999,10 @@ function renderCustomDeckBuilder(data) {
     <div id="deckup-link-msg" style="font-size:12px;color:var(--muted);margin-bottom:12px">From the game's Share / Copy deck, or a RoyaleAPI deck page.</div>
     <div id="deckup-count" style="font-size:12px;color:var(--muted);margin-bottom:8px">${_deckUpCustomIds.length} / 8 cards selected</div>
     <div id="deckup-slots" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px">${buildDeckUpSlots(selectedCards)}</div>
-    <button id="deckup-clear" class="btn btn-secondary btn-sm" style="margin-bottom:12px;display:${_deckUpCustomIds.length?'inline-flex':'none'}" onclick="clearDeckUp()">↺ Clear deck</button>
-    <input type="text" id="deckup-search-input" placeholder="🔍 Add card to deck…" value="${esc(_deckUpSearch)}" oninput="setDeckUpSearch(this.value)" autocomplete="off"
-      style="width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:8px 14px;font-size:13px;margin-bottom:8px">
-    <div id="deckup-suggestions">${buildDeckUpSuggestions(data)}</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="btn btn-primary btn-sm" style="flex:1;justify-content:center" onclick="openDeckCards()">🎴 Pick cards</button>
+      <button id="deckup-clear" class="btn btn-secondary btn-sm" style="display:${_deckUpCustomIds.length?'inline-flex':'none'}" onclick="clearDeckUp()">↺ Clear deck</button>
+    </div>
     <div id="deckup-breakdown">${selectedCards.length ? renderDeckBreakdown(selectedCards) : '<div class="empty-msg">Pick cards above to see upgrade requirements.</div>'}</div>`;
 }
 
@@ -6136,8 +6103,8 @@ function renderCards() {
 }
 
 function resetCalculator() {
-  document.getElementById('card-search').value = '';
-  document.getElementById('card-dropdown').classList.remove('open');
+  _calcCard = 0;
+  drawCalcPick();
   const note = document.getElementById('card-lookup-note');
   if (note) note.style.display = 'none';
   document.getElementById('calc-rarity').value = 'common';
@@ -6160,10 +6127,8 @@ function openInCalculator(cardId, scope = 'p') {
   let r = (cat?.rarity || pc?.rarity || 'common').toLowerCase();
   if (!LEVEL_DATA[r]) r = 'common';
 
-  const search = document.getElementById('card-search');
-  if (search) search.value = name;
-  const dd = document.getElementById('card-dropdown');
-  if (dd) dd.classList.remove('open');
+  _calcCard = cardId;
+  drawCalcPick();
   document.getElementById('calc-rarity').value = r;
 
   const note = document.getElementById('card-lookup-note');
@@ -8794,13 +8759,23 @@ function newsPicks(ups) {
   return out;
 }
 const newsShort = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+// The cards in the decks in use, as they're played: [{ id, form, deck }]
+function newsMyCards() {
+  const p = window._currentProfile, d = p?.data;
+  if (!d) return [];
+  const f = currentDeckVariants(d.currentDeck || [], p.battles, d.tag);
+  return [...(d.currentDeck || []).map((c, i) => ({ id: c.id, form: f[i] || '', deck: '1v1' })),
+    ...(latest2v2Deck(p.battles, d.tag) || []).map(c => ({ id: c.id, form: cardVariant(c), deck: '2v2' }))];
+}
+// Which of them a change is about: an evolution's or hero's only when played as one
+const newsInDecks = (name, mine) => { const hit = newsCards(name); return [...new Set(mine.filter(m => hit.some(x => x.c.id === m.id && (!x.form || x.form === m.form))).map(m => m.deck))]; };
 // at: when, for a list of more than one update
-function newsCardRow([name, , lines], at) {
+function newsCardRow([name, , lines], at, decks = []) {
   const x = newsCards(name)[0], troop = !x && (_meta?.data?.troops || []).find(t => t[1] === name);
   const img = x ? (x.form === 'evo' ? evoImg(x.c) : x.form === 'hero' ? heroImg(x.c) : x.c.iconUrls?.medium) : troop?.[2];
   return `<div${x ? ` data-card="${esc(x.c.name)}"` : ''} style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)${x ? ';cursor:pointer' : ''}">
       ${img ? `<img src="${img}" alt="" loading="lazy" decoding="async" style="width:38px;height:46px;object-fit:contain;flex-shrink:0">` : '<span style="width:38px;flex-shrink:0"></span>'}
-      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px"><span style="min-width:0">${esc(name)}</span>${at ? `<span style="flex-shrink:0;font-size:12px;font-weight:400;color:var(--muted)">${newsShort(at)}</span>` : ''}</div>${newsLines(lines)}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px"><span style="min-width:0">${esc(name)}</span>${at ? `<span style="flex-shrink:0;font-size:12px;font-weight:400;color:var(--muted)">${newsShort(at)}</span>` : ''}</div>${decks.length ? `<div style="margin:2px 0"><span class="badge badge-gold" style="font-size:10px">In your ${decks.join(' and ')} deck</span></div>` : ''}${newsLines(lines)}</div>
     </div>`;
 }
 window.toggleNews = function() { _newsAll = !_newsAll; redrawNews(); };
@@ -8812,6 +8787,7 @@ function newsSecs() {
   const posts = d.posts.slice(0, _newsAll ? 30 : NEWS_SHOWN), picks = newsPicks(d.balance || []), U = picks.find(p => p.at === _newsUpdate) || picks[0];
   newsUnread().forEach(u => _newsNew.add(u.at));
   const cards = U ? U.ups.flatMap(u => u.cards.map(c => [c, u.at])) : [], several = U?.ups.length > 1;
+  const mine = newsMyCards(), yours = cards.filter(([c]) => newsInDecks(c[0], mine).length).length;
   const row = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);color:var(--text);text-decoration:none';
   const news = `<div class="card">${metaCardHead('Latest news', '')}
       ${posts.map(p => `<a href="${newsLink(p.url)}" target="_blank" rel="noopener" style="${row}">
@@ -8826,7 +8802,8 @@ function newsSecs() {
   const balance = U ? `<div class="card">${metaCardHead('Balance changes', '')}
       <select id="news-update" aria-label="Balance update" onchange="setNewsUpdate(this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:6px">${picks.map(p => { const n = p.ups.reduce((s, u) => s + u.cards.length, 0); return `<option value="${p.at}"${p === U ? ' selected' : ''}>${p.title} · ${n} change${n === 1 ? '' : 's'}${p.ups.some(u => _newsNew.has(u.at)) ? ' · new' : ''}</option>`; }).join('')}</select>
       ${U.at[0] === 's' ? `<div style="font-size:12px;color:var(--muted)">${several ? `${U.ups.length} updates` : 'Update'}: ${U.ups.map(u => `${newsShort(u.at)} (${u.cards.length})${_newsNew.has(u.at) ? ' <b class="text-accent">new</b>' : ''}`).join(' · ')}</div>` : ''}
-      ${Object.keys(NEWS_KINDS).map(k => { const list = cards.filter(([c]) => (NEWS_KINDS[c[1]] ? c[1] : '') === k); return list.length ? `<div style="font-size:13px;font-weight:700;margin-top:12px" class="text-${{ nerf: 'red', buff: 'green' }[k] || 'accent'}">${NEWS_KINDS[k][2]} <span class="text-muted" style="font-weight:400">${list.length}</span></div>${list.map(([c, at]) => newsCardRow(c, several ? at : 0)).join('')}` : ''; }).join('')}
+      ${yours ? `<div style="font-size:12px;margin-top:4px"><b class="text-accent">${yours}</b> of these ${yours === 1 ? 'is' : 'are'} in the decks you use now.</div>` : ''}
+      ${Object.keys(NEWS_KINDS).map(k => { const list = cards.filter(([c]) => (NEWS_KINDS[c[1]] ? c[1] : '') === k); return list.length ? `<div style="font-size:13px;font-weight:700;margin-top:12px" class="text-${{ nerf: 'red', buff: 'green' }[k] || 'accent'}">${NEWS_KINDS[k][2]} <span class="text-muted" style="font-weight:400">${list.length}</span></div>${list.map(([c, at]) => newsCardRow(c, several ? at : 0, newsInDecks(c[0], mine))).join('')}` : ''; }).join('')}
       ${[...new Set(U.ups.map(u => u.url))].map(url => `<a href="${newsLink(url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center;text-decoration:none;box-sizing:border-box">Why? Read it on Supercell's site ↗</a>`).join('')}
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Values are for level 11 cards, as Supercell lists them. Tap a card for all its changes.</div></div>` : '';
   return [['changes', '⚖️', 'Balance changes', balance], ['news', '📰', 'Latest news', news], ['guides', '✨', "What's New?", guides]];
