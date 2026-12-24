@@ -219,6 +219,17 @@
   .deck-pick .fp-minis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
   .deck-pick .fp-minis img { width: 100%; aspect-ratio: 5 / 6; object-fit: contain; }
   .tab-menu.deck-pick-menu { grid-template-columns: 1fr; }
+  /* News: one season back or forward, and the months to jump to */
+  .season-bar { display: flex; gap: 6px; margin-bottom: 8px; }
+  .season-bar button { height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .season-bar button:first-child, .season-bar button:last-child { width: 48px; flex-shrink: 0; font-size: 20px; line-height: 1; }
+  .season-bar button:nth-child(2) { flex: 1; min-width: 0; }
+  .season-bar button:disabled { opacity: 0.35; cursor: default; }
+  .tab-menu.season-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .tab-menu.season-menu button { min-height: 44px; }
+  .tab-menu.season-menu button:disabled { opacity: 0.35; cursor: default; }
+  .season-menu .sm-wide { grid-column: span 2; }
+  .season-menu .fp-label { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: 6px; }
   .tab-menu.vs-menu { display: block; padding: 0 10px 10px; }
   .vs-list { display: grid; gap: 8px; }
   .tab-menu.deck-pick-menu button { display: block; text-align: left; padding: 8px 12px; margin: 0; }
@@ -8661,7 +8672,7 @@ function metaRisingHTML(P) {
 // (card, nerf / buff / rework / bug fix, the changed values) ──
 const META_NEWS_URL = META_URL.replace(/\/meta$/, '/news'), META_NEWS_CACHE_KEY = 'cr_meta_news_cache';
 const NEWS_SHOWN = 5;
-let _metaNews = null, _metaNewsLoading = false, _newsAll = false, _newsUpdate = '';
+let _metaNews = null, _metaNewsLoading = false, _newsAll = false;
 async function loadMetaNews() {
   if (_metaNewsLoading || (_metaNews?.data && Date.now() - _metaNews.savedAt < META_MAX_AGE_MS) || metaWaitRetry(META_NEWS_URL)) return;
   _metaNewsLoading = true;
@@ -8702,7 +8713,7 @@ function checkNews() {
   if (!_metaNews?.data || Date.now() - _metaNews.savedAt > NEWS_CHECK_MS) loadMetaNews();
 }
 function openNews() {
-  if (newsUnread().length) { _newsUpdate = ''; _screenScroll.news = 0; }  // something new: start at the season's changes
+  if (newsUnread().length) { _newsF = noNewsFilters(); _screenScroll.news = 0; }  // something new: start at the season's changes
   redrawNews();
   // Cards for the names, and the tower troops' pictures from /meta
   if (!allCards.length) maybeLoadCards().then(redrawNews).catch(() => {});
@@ -8712,7 +8723,7 @@ function redrawNews() {
   const el = document.getElementById('news-result');
   if (currentScreen !== 'news') return;
   const sc = document.getElementById('content'), y = sc.scrollTop, secs = newsSecs();
-  el.innerHTML = Array.isArray(secs) ? `${jumpRowHTML('news', secs)}<div id="news-list">${metaSecsHTML(secs)}</div>` : secs;
+  keepTyping(() => { el.innerHTML = Array.isArray(secs) ? `${jumpRowHTML('news', secs)}<div id="news-list">${metaSecsHTML(secs)}</div>` : secs; });
   sc.scrollTop = y;
   updateJump('news');
   const unread = newsUnread();
@@ -8726,7 +8737,13 @@ function metaNews() {
   return _metaNews?.data?.posts ? _metaNews.data : null;
 }
 // "Hero Bowler", "Cannon Evolution", "Goblins & Hero Goblins" → catalog cards and forms
+let _newsCards = new Map(), _newsCardsOf = null;  // worked out once per name and card list
 function newsCards(name) {
+  if (_newsCardsOf !== allCards) { _newsCards = new Map(); _newsCardsOf = allCards; }
+  if (!_newsCards.has(name)) _newsCards.set(name, findNewsCards(name));
+  return _newsCards.get(name);
+}
+function findNewsCards(name) {
   const key = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
   let prev = '';
   return name.replace(/\(.*?\)/g, '').split(/\s(?:&|and)\s/).map(part => {
@@ -8743,21 +8760,111 @@ const newsLines = lines => lines.map(l => {
   const m = /^([^:]*:)?(.*?)( → )(.*)$/.exec(l);
   return `<div style="font-size:12px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere">${m ? `${esc(m[1] || '')}${esc(m[2])}${m[3]}<b style="color:var(--text)">${esc(m[4])}</b>` : esc(l)}</div>`;
 }).join('');
-// The balance updates per season, newest first: small fixes often follow the big
-// update a week later, so a season's are shown together. Its updates can also be
-// picked one by one. at: 's' + the season's start, or one update's time
-function newsPicks(ups) {
-  const seasons = new Map();
-  ups.forEach(u => { const s = seasonStartOf(u.at); seasons.set(s, [...(seasons.get(s) || []), u]); });
-  const now = seasonStartOf(Date.now()), out = [];
-  seasons.forEach((list, s) => {
-    const month = new Date(s).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    const title = s === now ? 'This season so far' : list.length > 1 ? `${month} season` : newsDay(list[0].at);
-    out.push({ at: 's' + s, title, ups: list });
-    if (list.length > 1) list.forEach(u => out.push({ at: String(u.at), title: `↳ ${newsDay(u.at)}`, ups: [u] }));
-  });
-  return out;
+// ── Balance changes: a season at a time (small fixes often follow the big update a
+// week later, so a season's updates are shown together), or all of them. season: ''
+// = the newest with changes, its start (ms), or 'all'; a search always looks
+// through every season ──
+const noNewsFilters = () => ({ season: '', kind: 'all', mine: false, q: '' });
+const NEWS_PAGE = 40;
+let _newsF = noNewsFilters(), _newsShown = NEWS_PAGE;
+const newsUps = () => _metaNews?.data?.balance || [];
+const newsSeasons = () => [...new Set(newsUps().map(u => seasonStartOf(u.at)))].sort((a, b) => b - a);
+const newsSeasonName = s => s === seasonStartOf(Date.now()) ? 'This season so far' : new Date(s).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const newsKind = c => NEWS_KINDS[c[1]] ? c[1] : '';
+// The season shown, or 'all'
+const newsSeason = (f = _newsF) => f.q.trim() || f.season === 'all' ? 'all' : f.season || newsSeasons()[0];
+// The changes the filters leave, newest update first; `change` tries out other values
+function newsChanges(change = {}) {
+  const f = { ..._newsF, ...change }, season = newsSeason(f), t = f.q.toLowerCase().trim();
+  const full = t && allCards.some(c => c.name.toLowerCase() === t), mine = f.mine ? newsMyCards() : [];
+  // A full card name finds that card only ("Giant", not Goblin Giant), in any form
+  const found = name => !t || (full ? newsCards(name).some(x => x.c.name.toLowerCase() === t) : name.toLowerCase().includes(t));
+  return newsUps().filter(u => season === 'all' || seasonStartOf(u.at) === season).flatMap(u => u.cards
+    .filter(c => (f.kind === 'all' || newsKind(c) === f.kind) && found(c[0]) && (!f.mine || newsInDecks(c[0], mine).length)).map(c => ({ c, at: u.at })));
 }
+const newsFiltersOn = () => [_newsF.kind !== 'all' && NEWS_KINDS[_newsF.kind][2], _newsF.mine && 'My decks'].filter(Boolean);
+const newsBtnText = () => { const on = newsFiltersOn(); return `${on.length === 1 ? on[0] : on.length ? `Filters · ${on.length}` : 'Filters'} ▾`; };
+const newsCount = n => `${fmtNum(n)} change${n === 1 ? '' : 's'}`;
+function newsBalanceHTML() {
+  const season = newsSeason(), all = season === 'all', list = newsChanges(), on = newsFiltersOn(), q = _newsF.q.trim(), mine = newsMyCards();
+  const seasons = newsSeasons(), i = seasons.indexOf(season), ups = newsUps().filter(u => all || seasonStartOf(u.at) === season);
+  const bar = `<div class="season-bar"><button onclick="stepNewsSeason(1)" aria-label="Season before" title="Season before"${all || i >= seasons.length - 1 ? ' disabled' : ''}>‹</button>
+      <button onclick="openNewsSeasons()" aria-haspopup="menu">${all ? 'All seasons' : newsSeasonName(season)} ▾</button>
+      <button onclick="stepNewsSeason(-1)" aria-label="Season after" title="Season after"${all || i <= 0 ? ' disabled' : ''}>›</button></div>`;
+  const some = q || on.length;
+  const line = some ? `<div class="card-count"><span>${[q && `“${esc(q)}”`, ...on, `<b style="color:var(--text)">${newsCount(list.length)}</b>`].filter(Boolean).join(' · ')}</span><button onclick="clearNews()">✕ Clear</button></div>`
+    : all ? `<div class="card-count"><span><b style="color:var(--text)">${newsCount(list.length)}</b> since ${newsSeasonName(seasons[seasons.length - 1])}</span></div>`
+    : `<div style="font-size:12px;color:var(--muted)">${newsCount(list.length)} · ${ups.map(u => `${newsShort(u.at)}${ups.length > 1 ? ` (${u.cards.length})` : ''}${_newsNew.has(u.at) ? ' <b class="text-accent">new</b>' : ''}`).join(' · ')}</div>`;
+  const yours = some ? 0 : newsChanges({ mine: true }).length;
+  const yourLine = yours ? `<div onclick="pickNews('mine',true)" style="font-size:12px;margin-top:4px;cursor:pointer"><b class="text-accent">${yours}</b> of these ${yours === 1 ? 'is' : 'are'} in the decks you use now ›</div>` : '';
+  const row = (x, dated, badge) => newsCardRow(x.c, dated ? x.at : 0, newsInDecks(x.c[0], mine), badge);
+  let rows;
+  if (!list.length) rows = `<div class="empty-msg">${q ? `No balance changes for “${esc(q)}”${on.length ? ' with these filters' : ''} since ${newsSeasonName(seasons[seasons.length - 1])}.` : `Nothing for these filters${all ? '' : ' in this season'}.`}</div>
+      ${!all ? '<button class="btn btn-secondary btn-sm" style="width:100%;justify-content:center" onclick="pickNews(\'season\',\'all\')">Look in all seasons</button>' : ''}`;
+  else if (all) {
+    let prev;
+    rows = list.slice(0, _newsShown).map(x => { const s = seasonStartOf(x.at), head = s === prev ? '' : `<div style="font-size:13px;font-weight:700;margin-top:14px" class="text-accent">${newsSeasonName(s)}</div>`; prev = s; return head + row(x, true, true); }).join('')
+      + (list.length > _newsShown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center" onclick="moreNews()">Show more (${fmtNum(list.length - _newsShown)} left)</button>` : '');
+  } else rows = Object.keys(NEWS_KINDS).map(k => { const part = list.filter(x => newsKind(x.c) === k); return part.length ? `<div style="font-size:13px;font-weight:700;margin-top:12px" class="text-${{ nerf: 'red', buff: 'green' }[k] || 'accent'}">${NEWS_KINDS[k][2]} <span class="text-muted" style="font-weight:400">${part.length}</span></div>${part.map(x => row(x, ups.length > 1)).join('')}` : ''; }).join('')
+    + [...new Set(ups.map(u => u.url))].map(url => `<a href="${newsLink(url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center;text-decoration:none;box-sizing:border-box">Why? Read it on Supercell's site ↗</a>`).join('');
+  return bar + line + yourLine + rows;
+}
+// Only the changes and the button's text: the search box keeps focus
+function redrawNewsBalance() {
+  const el = document.getElementById('news-balance'), btn = document.getElementById('news-filters');
+  if (!el || !btn) return;
+  el.innerHTML = newsBalanceHTML();
+  btn.innerHTML = newsBtnText();
+  btn.classList.toggle('on', newsFiltersOn().length > 0);
+}
+window.stepNewsSeason = function(d) { const l = newsSeasons(), s = l[l.indexOf(newsSeason()) + d]; if (s) { _newsF.season = s; redrawNewsBalance(); } };
+window.moreNews = function() { _newsShown += NEWS_PAGE; redrawNewsBalance(); };
+window.setNewsSearch = function(v) { _newsF.q = v; _newsShown = NEWS_PAGE; redrawNewsBalance(); };
+window.clearNews = function() {
+  _newsF = { ...noNewsFilters(), season: _newsF.season };
+  _newsShown = NEWS_PAGE;
+  const box = document.getElementById('news-search');
+  if (box) box.value = '';
+  redrawNewsBalance();
+  redrawNewsPanel();
+};
+window.pickNews = function(type, v) { _newsF[type] = v; _newsShown = NEWS_PAGE; redrawNewsBalance(); redrawNewsPanel(); };
+// The months per year, from the first season with changes to the newest
+window.openNewsSeasons = function() {
+  const seasons = newsSeasons(), have = new Map(seasons.map(s => [new Date(s).toISOString().slice(0, 7), s])), keys = [...have.keys()], cur = newsSeason();
+  const tile = (s, label, cls = '') => `<button role="menuitem" class="${cls} ${s === cur ? 'active' : ''}"${s === cur ? ' aria-current="true"' : ''}${s ? ` onclick="setNewsSeason(${s === 'all' ? "'all'" : s})"` : ' disabled'}>${label}</button>`;
+  let html = tile(seasons[0], newsSeasonName(seasons[0]), 'sm-wide') + tile('all', 'All seasons', 'sm-wide');
+  for (let y = +keys[0].slice(0, 4); y >= +keys[keys.length - 1].slice(0, 4); y--) {
+    html += `<div class="fp-label">${y}</div>`;
+    for (let m = 0; m < 12; m++) {
+      const k = `${y}-${String(m + 1).padStart(2, '0')}`;
+      if (k <= keys[0] && k >= keys[keys.length - 1]) html += tile(have.get(k), new Date(Date.UTC(y, m, 1)).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }));
+    }
+  }
+  openPopMenu(document.getElementById('news-tools'), html, 'season-menu');
+};
+window.setNewsSeason = function(s) {
+  closeTabMenu();
+  _newsF.season = s; _newsF.q = ''; _newsShown = NEWS_PAGE;  // a season chosen while searching: done searching
+  document.getElementById('news-search').value = '';
+  redrawNewsBalance();
+};
+function newsPanelHTML() {
+  const f = _newsF, seasons = newsSeasons(), one = f.season && f.season !== 'all' ? f.season : seasons[0], q = f.q.trim();
+  const chip = (type, v, label) => { const n = newsChanges({ [type]: v }).length; return `<button class="${f[type] === v || (type === 'season' && v !== 'all' && f.season !== 'all') ? 'active' : ''}" onclick="pickNews('${type}',${JSON.stringify(v).replace(/"/g, "'")})">${label} (${n})</button>`; };
+  return `<div class="fp-label">Type</div>
+    <div class="fp-chips">${chip('kind', 'all', 'All')}${Object.keys(NEWS_KINDS).map(k => chip('kind', k, NEWS_KINDS[k][2])).join('')}</div>
+    ${newsMyCards().length ? `<div class="fp-label">Cards</div>
+    <div class="fp-chips two">${chip('mine', false, 'All cards')}${chip('mine', true, 'Only my decks')}</div>` : ''}
+    <div class="fp-label">Season${q ? ' — a search looks through all of them' : ''}</div>
+    ${q ? '' : `<div class="fp-chips two">${chip('season', one, newsSeasonName(one))}${chip('season', 'all', 'All seasons')}</div>`}
+    <div class="fp-foot"><button onclick="clearNews()">Reset</button><button class="active" onclick="closeTabMenu()">Show ${newsCount(newsChanges().length)}</button></div>`;
+}
+function redrawNewsPanel() { const p = document.querySelector('.news-panel'); if (p) p.innerHTML = newsPanelHTML(); }
+window.openNewsFilters = function() {
+  document.activeElement?.blur?.();
+  openPopMenu(document.getElementById('news-tools'), newsPanelHTML(), 'filter-panel news-panel');
+};
 const newsShort = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 // The cards in the decks in use, as they're played: [{ id, form, deck }]
 function newsMyCards() {
@@ -8769,25 +8876,22 @@ function newsMyCards() {
 }
 // Which of them a change is about: an evolution's or hero's only when played as one
 const newsInDecks = (name, mine) => { const hit = newsCards(name); return [...new Set(mine.filter(m => hit.some(x => x.c.id === m.id && (!x.form || x.form === m.form))).map(m => m.deck))]; };
-// at: when, for a list of more than one update
-function newsCardRow([name, , lines], at, decks = []) {
+// at: when, for a list of more than one update; badge: say which kind of change
+function newsCardRow([name, kind, lines], at, decks = [], badge = false) {
   const x = newsCards(name)[0], troop = !x && (_meta?.data?.troops || []).find(t => t[1] === name);
   const img = x ? (x.form === 'evo' ? evoImg(x.c) : x.form === 'hero' ? heroImg(x.c) : x.c.iconUrls?.medium) : troop?.[2];
   return `<div${x ? ` data-card="${esc(x.c.name)}"` : ''} style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)${x ? ';cursor:pointer' : ''}">
       ${img ? `<img src="${img}" alt="" loading="lazy" decoding="async" style="width:38px;height:46px;object-fit:contain;flex-shrink:0">` : '<span style="width:38px;flex-shrink:0"></span>'}
-      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px"><span style="min-width:0">${esc(name)}</span>${at ? `<span style="flex-shrink:0;font-size:12px;font-weight:400;color:var(--muted)">${newsShort(at)}</span>` : ''}</div>${decks.length ? `<div style="margin:2px 0"><span class="badge badge-gold" style="font-size:10px">In your ${decks.join(' and ')} deck</span></div>` : ''}${newsLines(lines)}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px"><span style="min-width:0">${esc(name)}</span>${at ? `<span style="flex-shrink:0;font-size:12px;font-weight:400;color:var(--muted)">${newsShort(at)}</span>` : ''}</div>${badge || decks.length ? `<div style="margin:2px 0;display:flex;flex-wrap:wrap;gap:4px">${badge ? newsBadge(kind) : ''}${decks.length ? `<span class="badge badge-gold" style="font-size:10px">In your ${decks.join(' and ')} deck</span>` : ''}</div>` : ''}${newsLines(lines)}</div>
     </div>`;
 }
 window.toggleNews = function() { _newsAll = !_newsAll; redrawNews(); };
-window.setNewsUpdate = function(at) { _newsUpdate = at; redrawNews(); };
 // The News tab's sections, or what to say without them
 function newsSecs() {
   const d = metaNews();
   if (!d) return _metaNews?.error ? `<div class="error-msg">${esc(_metaNews.error)}</div>` : _metaNews?.data ? '<div class="empty-msg">No news collected yet — check back in a few minutes.</div>' : '<div class="spinner"></div>';
-  const posts = d.posts.slice(0, _newsAll ? 30 : NEWS_SHOWN), picks = newsPicks(d.balance || []), U = picks.find(p => p.at === _newsUpdate) || picks[0];
+  const posts = d.posts.slice(0, _newsAll ? 30 : NEWS_SHOWN);
   newsUnread().forEach(u => _newsNew.add(u.at));
-  const cards = U ? U.ups.flatMap(u => u.cards.map(c => [c, u.at])) : [], several = U?.ups.length > 1;
-  const mine = newsMyCards(), yours = cards.filter(([c]) => newsInDecks(c[0], mine).length).length;
   const row = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);color:var(--text);text-decoration:none';
   const news = `<div class="card">${metaCardHead('Latest news', '')}
       ${posts.map(p => `<a href="${newsLink(p.url)}" target="_blank" rel="noopener" style="${row}">
@@ -8799,12 +8903,12 @@ function newsSecs() {
   const guides = d.guides?.length ? `<div class="card">${metaCardHead("What's New?", '')}
       ${d.guides.map(g => `<a href="${newsLink(g.url)}" target="_blank" rel="noopener" style="${row};font-size:14px;min-height:28px"><span style="flex:1;min-width:0">${esc(g.title)}</span><span style="color:var(--muted)">↗</span></a>`).join('')}
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Supercell's support pages about the season: new cards, events and changes.</div></div>` : '';
-  const balance = U ? `<div class="card">${metaCardHead('Balance changes', '')}
-      <select id="news-update" aria-label="Balance update" onchange="setNewsUpdate(this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:6px">${picks.map(p => { const n = p.ups.reduce((s, u) => s + u.cards.length, 0); return `<option value="${p.at}"${p === U ? ' selected' : ''}>${p.title} · ${n} change${n === 1 ? '' : 's'}${p.ups.some(u => _newsNew.has(u.at)) ? ' · new' : ''}</option>`; }).join('')}</select>
-      ${U.at[0] === 's' ? `<div style="font-size:12px;color:var(--muted)">${several ? `${U.ups.length} updates` : 'Update'}: ${U.ups.map(u => `${newsShort(u.at)} (${u.cards.length})${_newsNew.has(u.at) ? ' <b class="text-accent">new</b>' : ''}`).join(' · ')}</div>` : ''}
-      ${yours ? `<div style="font-size:12px;margin-top:4px"><b class="text-accent">${yours}</b> of these ${yours === 1 ? 'is' : 'are'} in the decks you use now.</div>` : ''}
-      ${Object.keys(NEWS_KINDS).map(k => { const list = cards.filter(([c]) => (NEWS_KINDS[c[1]] ? c[1] : '') === k); return list.length ? `<div style="font-size:13px;font-weight:700;margin-top:12px" class="text-${{ nerf: 'red', buff: 'green' }[k] || 'accent'}">${NEWS_KINDS[k][2]} <span class="text-muted" style="font-weight:400">${list.length}</span></div>${list.map(([c, at]) => newsCardRow(c, several ? at : 0, newsInDecks(c[0], mine))).join('')}` : ''; }).join('')}
-      ${[...new Set(U.ups.map(u => u.url))].map(url => `<a href="${newsLink(url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center;text-decoration:none;box-sizing:border-box">Why? Read it on Supercell's site ↗</a>`).join('')}
+  const balance = newsUps().length ? `<div class="card">${metaCardHead('Balance changes', '')}
+      <div class="card-tools" id="news-tools" style="position:static;background:none">
+        <input type="search" id="news-search" placeholder="🔍 Search card…" aria-label="Search a card's balance changes" value="${esc(_newsF.q)}" autocomplete="off" oninput="setNewsSearch(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+        <button id="news-filters" class="${newsFiltersOn().length ? 'on' : ''}" onclick="openNewsFilters()" aria-haspopup="menu">${newsBtnText()}</button>
+      </div>
+      <div id="news-balance">${newsBalanceHTML()}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Values are for level 11 cards, as Supercell lists them. Tap a card for all its changes.</div></div>` : '';
   return [['changes', '⚖️', 'Balance changes', balance], ['news', '📰', 'Latest news', news], ['guides', '✨', "What's New?", guides]];
 }
