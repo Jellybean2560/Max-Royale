@@ -175,6 +175,9 @@
   .tab-row { display: flex; align-items: center; gap: 8px; }
   .tab-row .tab-bar { flex: 1; min-width: 0; margin-bottom: 0; padding-bottom: 0; }
   .ph-sticky .tab-row { padding-bottom: 10px; }
+  /* Unread balance updates on the header's 📰, like the game's own red dots */
+  .ph-news { position: relative; }
+  .ph-news b { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; background: #e0263c; color: #fff; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
   .tab-row .tab-btn { display: none; }
   .tab-row .tab-btn.active { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 12px; font-size: 15px; }
   .tab-row .tab-btn::before { content: attr(data-icon); font-size: 17px; }
@@ -216,6 +219,8 @@
   .deck-pick .fp-minis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
   .deck-pick .fp-minis img { width: 100%; aspect-ratio: 5 / 6; object-fit: contain; }
   .tab-menu.deck-pick-menu { grid-template-columns: 1fr; }
+  .tab-menu.vs-menu { display: block; padding: 0 10px 10px; }
+  .vs-list { display: grid; gap: 8px; }
   .tab-menu.deck-pick-menu button { display: block; text-align: left; padding: 8px 12px; margin: 0; }
   .tab-menu.deck-pick-menu button.active { background: var(--surface3); color: var(--text); border-color: var(--accent); }
   /* A card chosen from pictures: the button, and its menu with a search box on top */
@@ -2433,9 +2438,9 @@ function compareCardListHTML(me, them) {
   if (!rows.length) return `<div class="empty-msg">${_cmpQ.trim() ? `No card here called “${esc(_cmpQ.trim())}”.` : 'No cards here.'}</div>`;
   const lv = (v, other) => `<span class="${v > other ? 'cmp-win' : ''}">${v ? 'Lv ' + v : '—'}</span>`;
   return `<div class="cmp-row cmp-card cmp-head"><span></span><span></span><span>You</span><span>Them</span></div>`
-    + rows.map(r => `<div class="cmp-row cmp-card">
+    + rows.map(r => `<div class="cmp-row cmp-card" data-card="${esc(r.c.name)}">
       ${r.c.iconUrls?.medium ? `<img src="${r.c.iconUrls.medium}" alt="" loading="lazy" decoding="async">` : '<span></span>'}
-      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:${RARITY_COLOR[(r.c.rarity||'common').toLowerCase()] || 'var(--text)'}">${esc(r.c.name)}</span>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:${RARITY_COLOR[(r.c.rarity||'common').toLowerCase()] || 'var(--text)'}">${esc(r.c.name)}<span class="cp-go">›</span></span>
       ${lv(r.me, r.them)}${lv(r.them, r.me)}
     </div>`).join('');
 }
@@ -3188,6 +3193,7 @@ function renderProfile(data, battles) {
         <button class="ph-name" onclick="toggleAccountsMenu(event)" title="Switch or add accounts"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
         <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
           <span style="color:var(--accent);font-weight:700;font-size:15px">🏆 ${fmtNum(data.trophies)}</span>
+          <button class="ph-icon ph-news" id="p-news" onclick="openNews()"></button>
           <button class="ph-icon" onclick="loadPlayer(localStorage.getItem('cr_player_tag'))" title="Refresh">🔄</button>
         </div>
       </div>
@@ -3227,6 +3233,7 @@ function renderProfile(data, battles) {
   updateProfileAge();
   warReminder(data);
   readyNote(data);
+  updateNewsIcon();
 }
 
 // ── Upgrade-ready note: cards that became ready to upgrade (enough copies for
@@ -8674,12 +8681,63 @@ async function loadMetaNews() {
   try { _metaNews = await fetchMetaJSON(META_NEWS_URL, META_NEWS_CACHE_KEY); }
   catch(e) { if (!_metaNews?.data) _metaNews = { error: e.message }; }
   finally { _metaNewsLoading = false; }
+  updateNewsIcon();
   if (currentScreen === 'meta' && (_metaView === 'news' || _metaView === 'stats')) redrawMetaList();
   refreshCardPage();
 }
 // The news on the device (null: none yet), refreshed in the background
-function metaNews() {
+function readNewsCache() {
   if (!_metaNews) { try { _metaNews = JSON.parse(localStorage.getItem(META_NEWS_CACHE_KEY) || 'null'); } catch(e) {} }
+}
+// ── The 📰 in the profile header: a red number for balance updates not read yet.
+// cr_news_seen is the time of the newest one read; the first time, only those of
+// the last two weeks count as new. Read = its card in Meta → News was on screen ──
+const NEWS_SEEN_KEY = 'cr_news_seen', NEWS_CHECK_MS = 6 * 36e5;
+let _newsJump = false, _newsNew = new Set();  // _newsNew: read just now, still marked in the list
+function newsUnread() {
+  readNewsCache();
+  const ups = _metaNews?.data?.balance || [];
+  if (!ups.length) return [];
+  let seen = +localStorage.getItem(NEWS_SEEN_KEY);
+  if (!seen) { seen = Date.now() - 14 * 864e5; try { localStorage.setItem(NEWS_SEEN_KEY, seen); } catch(e) {} }
+  return ups.filter(u => u.at > seen);
+}
+function updateNewsIcon() {
+  const el = document.getElementById('p-news');
+  if (!el) return;
+  const n = newsUnread().length, text = n ? `${n} new balance update${n === 1 ? '' : 's'}` : 'News and balance changes';
+  el.innerHTML = `📰${n ? `<b>${n}</b>` : ''}`;
+  el.title = text;
+  el.setAttribute('aria-label', text);
+}
+// The collector looks for news once a day, so the header asks a few times a day at most
+function checkNews() {
+  readNewsCache();
+  if (!_metaNews?.data || Date.now() - _metaNews.savedAt > NEWS_CHECK_MS) loadMetaNews();
+}
+window.openNews = function() {
+  _newsJump = newsUnread().length > 0;  // straight to the balance changes
+  _newsUpdate = 0;
+  _metaView = 'news';
+  if (currentScreen !== 'meta') goTo('meta');
+  setMetaView('news');
+};
+// After the News view is drawn, and while scrolling it
+function newsOnScreen() {
+  if (currentScreen !== 'meta' || _metaView !== 'news' || !newsUnread().length) return;
+  const sec = document.querySelector('#meta-list .meta-sec[data-sec="changes"]');
+  if (!sec) return;
+  if (_newsJump) { _newsJump = false; jumpTo('meta', 'changes'); }
+  if (sec.getBoundingClientRect().top > innerHeight * 0.6) return;
+  const unread = newsUnread();
+  _newsNew = new Set(unread.map(u => u.at));
+  try { localStorage.setItem(NEWS_SEEN_KEY, Math.max(...unread.map(u => u.at))); } catch(e) {}
+  updateNewsIcon();
+  document.querySelectorAll('#news-update option').forEach(o => { if (_newsNew.has(+o.value) && !o.text.endsWith('new')) o.text += ' · new'; });
+}
+document.getElementById('content').addEventListener('scroll', newsOnScreen, { passive: true });
+function metaNews() {
+  readNewsCache();
   setTimeout(loadMetaNews, 0);
   return _metaNews?.data?.posts ? _metaNews.data : null;
 }
@@ -8714,6 +8772,7 @@ window.setNewsUpdate = function(at) { _newsUpdate = +at; redrawMetaList(); };
 function metaNewsHTML() {
   const d = metaNews();
   if (!d) return _metaNews?.error ? `<div class="error-msg">${esc(_metaNews.error)}</div>` : _metaNews?.data ? '<div class="empty-msg">No news collected yet — check back in a few minutes.</div>' : '<div class="spinner"></div>';
+  setTimeout(newsOnScreen, 0);
   const posts = d.posts.slice(0, _newsAll ? 30 : NEWS_SHOWN), ups = d.balance || [], U = ups.find(u => u.at === _newsUpdate) || ups[0];
   const row = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);color:var(--text);text-decoration:none';
   const news = `<div class="card">${metaCardHead('Latest news', '')}
@@ -8727,7 +8786,7 @@ function metaNewsHTML() {
       ${d.guides.map(g => `<a href="${newsLink(g.url)}" target="_blank" rel="noopener" style="${row};font-size:14px;min-height:28px"><span style="flex:1;min-width:0">${esc(g.title)}</span><span style="color:var(--muted)">↗</span></a>`).join('')}
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Supercell's support pages about the season: new cards, events and changes.</div></div>` : '';
   const balance = U ? `<div class="card">${metaCardHead('Balance changes', '')}
-      <select aria-label="Balance update" onchange="setNewsUpdate(this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:6px">${ups.map(u => `<option value="${u.at}"${u === U ? ' selected' : ''}>${newsDay(u.at)} · ${u.cards.length} card${u.cards.length === 1 ? '' : 's'}</option>`).join('')}</select>
+      <select id="news-update" aria-label="Balance update" onchange="setNewsUpdate(this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:6px">${ups.map(u => `<option value="${u.at}"${u === U ? ' selected' : ''}>${newsDay(u.at)} · ${u.cards.length} card${u.cards.length === 1 ? '' : 's'}${_newsNew.has(u.at) ? ' · new' : ''}</option>`).join('')}</select>
       ${Object.keys(NEWS_KINDS).map(k => { const list = U.cards.filter(c => (NEWS_KINDS[c[1]] ? c[1] : '') === k); return list.length ? `<div style="font-size:13px;font-weight:700;margin-top:12px" class="text-${{ nerf: 'red', buff: 'green' }[k] || 'accent'}">${NEWS_KINDS[k][2]} <span class="text-muted" style="font-weight:400">${list.length}</span></div>${list.map(newsCardRow).join('')}` : ''; }).join('')}
       <a href="${newsLink(U.url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center;text-decoration:none;box-sizing:border-box">Why? Read it on Supercell's site ↗</a>
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Values are for level 11 cards, as Supercell lists them. Tap a card for all its changes.</div></div>` : '';
@@ -8859,7 +8918,27 @@ function metaArchOptions(P) {
 // enough for a direct record ──
 const META_VS_DECKS = 60;
 let _metaVs = [0, 1];
-window.setMetaVs = function(i, v) { _metaVs[i] = +v; redrawMetaList(); };
+window.setMetaVs = function(i, v) { closeTabMenu(); _metaVs[i] = +v; redrawMetaList(); };
+// The two decks chosen from pictures, with a search by cards
+let _vsDecks = [];
+const vsDeckHTML = (d, i) => `<span class="dp-label"><span>${esc(metaDeckLabel(d, i))}</span><span style="font-weight:400;color:var(--muted);white-space:nowrap">`
+  + `${mPct(d.rate, 0)} wins</span></span><span class="fp-minis">${deckMinisHTML(d.cards.map(c => ({ name: c.name, form: c.form })), buildCardArtMap([]))}</span>`;
+function vsListHTML(k, q = '') {
+  const found = deckSearchTest(q);
+  return _vsDecks.map((d, i) => !found({ cards: d.names }) ? '' : `<button role="menuitem" class="deck-pick ${i === _metaVs[k] ? 'active' : ''}"${i === _metaVs[k] ? ' aria-current="true"' : ''}
+      aria-label="${esc(d.names.join(', '))}" onclick="setMetaVs(${k},${i})">${vsDeckHTML(d, i)}</button>`).join('')
+    || '<div class="empty-msg">None of these decks has those cards.</div>';
+}
+window.openVsPick = function(k) {
+  openPopMenu(document.querySelector('.meta-sticky'), `<div class="cpk-search"><input type="search" placeholder="🔍 Cards, e.g. Hog Rider, Log" aria-label="Search decks by their cards" autocomplete="off"
+      oninput="searchVsPick(${k},this.value)" onkeydown="if(event.key==='Enter')this.blur()"></div><div class="vs-list">${vsListHTML(k)}</div>`, 'deck-pick-menu vs-menu');
+};
+window.searchVsPick = function(k, q) {
+  const list = document.querySelector('.vs-list');
+  if (!list) return;
+  list.innerHTML = vsListHTML(k, q);
+  list.parentElement.scrollTop = 0;
+};
 const metaDeckLabel = (d, i) => {
   const head = d.names.find(n => META_WIN_CONS.includes(n)) || d.names[0];
   return `#${i + 1} ${head} · ${d.names.filter(n => n !== head && !META_WIN_CONS.includes(n)).slice(0, 3).join(', ')}`;
@@ -8872,7 +8951,8 @@ function metaVersusHTML(P) {
   if (!C) return `<div class="card">${head}${_metaCounters?.error ? `<div class="error-msg">${esc(_metaCounters.error)}</div>` : '<div class="spinner"></div>'}</div>`;
   _metaVs = _metaVs.map(i => Math.min(i, decks.length - 1));
   const [A, B] = _metaVs.map(i => decks[i]);
-  const pick = k => `<select onchange="setMetaVs(${k}, this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:6px;text-align:left">${decks.map((d, i) => `<option value="${i}"${_metaVs[k] === i ? ' selected' : ''}>${esc(metaDeckLabel(d, i))}</option>`).join('')}</select>`;
+  _vsDecks = decks;
+  const pick = k => `<button class="deck-pick" onclick="openVsPick(${k})" aria-haspopup="menu" title="Choose another deck">${vsDeckHTML(decks[_metaVs[k]], _metaVs[k]).replace(' wins</span>', ' wins ▾</span>')}</button>`;
   // A deck's games and wins against each card of the other deck (by card id, any form)
   const against = (x, y) => {
     const e = C.decks[x.key];
@@ -11354,13 +11434,13 @@ if (_savedTag) {
     _startup = loadPlayer(_savedTag);  // nothing cached to show — just load it
   }
 }
-_startup.then(() => { takeStartScreen(); takeSharedDeck(); takeLinkParams(); maybeSync(); });
+_startup.then(() => { takeStartScreen(); takeSharedDeck(); takeLinkParams(); maybeSync(); checkNews(); });
 
 // Android keeps an installed app alive in the background, so reopening it usually
 // resumes this page rather than reloading it. Refresh on foreground too, otherwise
 // "open the app" would only refresh on a genuine cold start.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && isInstalledApp()) autoRefreshProfile();
+  if (document.visibilityState === 'visible' && isInstalledApp()) { autoRefreshProfile(); checkNews(); }
 });
 renderSavedAccounts();
 
