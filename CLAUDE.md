@@ -492,3 +492,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 93. Battle Log: each day starts with a clear bar (day, wins / losses, trophies)
 94. Battle Log: the day bar stays in view while scrolling; tap it to jump to another day
 95. Badges and clan members: search and a filter panel (profile and modal); decks as pictures in Deck Upgrade's pickers; the clan tag box behind a 🔍 once a clan is shown
+96. Clan box as compact as the profile header (`clanHeaderHTML()`, Clan screen and modal's Clan tab): two lines of facts, the clan's text on one line (tap for all), the tag behind the name

@@ -164,6 +164,11 @@
   /* Profile header + tab bar stay pinned while the tab content scrolls (#content scrolls) */
   .ph-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); margin-top: -16px; padding-top: 16px; }
   .ph-sticky .ph-head { margin-bottom: 10px; }
+  .clan-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+  .clan-head > img { width: 38px; height: 46px; object-fit: contain; flex-shrink: 0; }
+  /* The clan's text: one line, tap for the rest */
+  .clan-about { margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .clan-about.open { white-space: normal; overflow-wrap: anywhere; }
   /* A profile's tabs: only the open one shows, filling the row; tapping it opens
      the grid with all tabs. The other buttons stay in the page: the grid and
      swiping read their names and order. */
@@ -390,9 +395,6 @@
   .ach-info { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
 
   /* ── Clan ── */
-  .clan-header { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
-  .clan-name { font-family: 'Rajdhani', sans-serif; font-size: 26px; font-weight: 700; }
-  .clan-desc { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
   .member-item { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; }
   .member-name { font-weight: 600; font-size: 14px; }
   .member-role { font-size: 11px; color: var(--muted); text-transform: capitalize; }
@@ -1614,7 +1616,7 @@ function toggleAccountsMenu(ev) {
   if (opening) _accountsEditMode = false;  // always start in normal mode
   // Drop down just below the profile header — wherever it is, since it stays
   // pinned while scrolling — however tall its info line wraps
-  const head = document.querySelector('.ph-head');
+  const head = document.querySelector('#player-result .ph-head');
   if (opening && head) {
     const r = head.getBoundingClientRect();
     Object.assign(wrap.style, { position: 'fixed', top: (r.bottom + 4) + 'px', left: r.left + 'px' });
@@ -10664,30 +10666,22 @@ function renderClan(data) {
 // Badge, name, score, trophies, requirements and description — the Clan screen
 // and the profile modal's Clan tab
 function clanHeaderHTML(data) {
-  const typeMap = { open:'Open', inviteOnly:'Invite Only', closed:'Closed' };
+  const type = { open: 'Open', inviteOnly: 'Invite only', closed: 'Closed' }[data.type] || data.type || '';
   const badge = clanBadgeUrl(data.badgeId);
-  const loc = data.location ? `${data.location.isCountry ? countryFlag(data.location.countryCode) + ' ' : '🌍 '}${esc(data.location.name)}` : '';
+  const loc = data.location ? `${data.location.isCountry ? countryFlag(data.location.countryCode) : '🌍'} ${esc(data.location.name)}` : '';
+  const sub = [`👥 ${data.members} / 50`, `<span title="Clan war trophies">⚔️ ${fmtNum(data.clanWarTrophies)}</span>`, `📦 ${fmtNum(data.donationsPerWeek)} a week`,
+    `🏅 ${fmtNum(data.requiredTrophies)} needed`, esc(type), loc].filter(Boolean).map(t => `<span style="white-space:nowrap">${t}</span>`).join(' · ');
   return `
-    <div class="clan-header">
-      <div style="display:flex;align-items:center;gap:12px">
-        ${badge ? `<img src="${badge}" alt="" style="width:52px;height:62px;object-fit:contain;flex-shrink:0">` : ''}
-        <div>
-          <div class="clan-name name-link" onclick="linkMenu(event,'clan','${esc(data.tag)}')" title="Copy a link to this clan">${esc(data.name)}<span class="ph-caret">▾</span></div>
-          <div class="player-tag">${data.tag}</div>
-          ${loc ? `<div style="font-size:13px;color:var(--muted);margin-top:2px">${loc}</div>` : ''}
+    <div class="ph-head clan-head">
+      ${badge ? `<img src="${badge}" alt="">` : ''}
+      <div style="flex:1;min-width:0">
+        <div class="flex-between" style="gap:10px">
+          <button class="ph-name" onclick="linkMenu(event,'clan','${esc(data.tag)}')" title="Clan tag and link"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
+          <span title="Clan score" style="color:var(--accent);font-weight:700;font-size:15px;flex-shrink:0">🏆 ${fmtNum(data.clanScore)}</span>
         </div>
+        <div class="ph-sub">${sub}</div>
+        ${data.description ? `<div class="clan-about" role="button" tabindex="0" onclick="this.classList.toggle('open')" title="Tap to read it all">${esc(data.description)}</div>` : ''}
       </div>
-      <div style="display:flex;gap:16px;margin-top:12px;flex-wrap:wrap;font-size:13px">
-        <span title="Clan Score">🏆 <strong style="color:var(--accent)">${fmtNum(data.clanScore)}</strong></span>
-        <span title="Clan War Trophies">⚔️ <strong style="color:var(--accent)">${fmtNum(data.clanWarTrophies)}</strong></span>
-      </div>
-      <div style="display:flex;gap:12px;margin-top:8px;font-size:13px;color:var(--muted);flex-wrap:wrap">
-        <span>👥 ${data.members} / 50</span>
-        <span>🏅 ${fmtNum(data.requiredTrophies)} req.</span>
-        <span>${typeMap[data.type]||data.type||''}</span>
-      </div>
-      <div style="font-size:13px;color:var(--muted);margin-top:6px">📦 ${fmtNum(data.donationsPerWeek)} donations / week</div>
-      ${data.description ? `<div class="clan-desc">${esc(data.description)}</div>` : ''}
     </div>`;
 }
 
