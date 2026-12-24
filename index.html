@@ -294,14 +294,10 @@
   .dropdown-item .rarity-tag { font-size: 11px; color: var(--muted); }
 
   /* ── Player / Clan lookup ── */
-  .lookup-header { background: linear-gradient(135deg, var(--surface) 0%, var(--surface2) 100%); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
-  .player-name { font-family: 'Rajdhani', sans-serif; font-size: 26px; font-weight: 700; }
   .ph-head { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
   .ph-name { background: none; border: none; padding: 0; color: var(--text); font-family: 'Rajdhani', sans-serif; font-size: 22px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; }
   .ph-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .link-pop { position: fixed; z-index: 1000; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; width: 220px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
-  .name-link { cursor: pointer; }
-  .name-link .ph-caret { font-size: 13px; color: var(--muted); margin-left: 4px; }
   .ph-caret { font-size: 12px; color: var(--muted); }
   .ph-icon { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 50%; width: 30px; height: 30px; cursor: pointer; font-size: 14px; line-height: 1; flex-shrink: 0; }
   .ph-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
@@ -344,8 +340,6 @@
   .mu-sub { font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 2px; }
   .meta-more-btn { display: block; width: 100%; margin-top: 8px; background: none; border: none; border-top: 1px solid var(--border); padding: 7px 0 0; color: var(--blue); font-family: 'Inter', sans-serif; font-size: 12px; text-align: left; cursor: pointer; }
   .acct-chip { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 16px; padding: 6px 12px; font-size: 13px; font-family: 'Inter', sans-serif; cursor: pointer; }
-  .player-tag { color: var(--muted); font-size: 13px; font-family: monospace; }
-  .trophies { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
 
   /* ── Card grid ── */
   .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px; }
@@ -2118,12 +2112,12 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
     recordCoPlayers(window._currentProfile?.data?.tag, battles);
     if (!fromHistory) recordHistory(data, battles);
     body.innerHTML = `
-      <div class="lookup-header" style="margin-bottom:12px">
-        <div class="player-name name-link" onclick="linkMenu(event,'player','${esc(_friendData.tag)}')" title="Copy a link to this profile">${esc(_friendData.name)}<span class="ph-caret">▾</span></div>
-        <div class="player-tag">${_friendData.tag}</div>
-        <div class="trophies">🏆 <span style="color:var(--accent);font-weight:700">${fmtNum(_friendData.trophies)}</span></div>
-        ${polHeaderLine(_friendData)}
-        ${_friendData.clan ? `<div style="font-size:13px;color:var(--muted);margin-top:4px">🛡 ${esc(_friendData.clan.name)}</div>` : ''}
+      <div class="ph-head">
+        <div class="flex-between" style="gap:10px">
+          <button class="ph-name" onclick="linkMenu(event,'player','${esc(data.tag)}')" title="Player tag and link"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
+          <span style="color:var(--accent);font-weight:700;font-size:15px;flex-shrink:0">🏆 ${fmtNum(data.trophies)}</span>
+        </div>
+        <div class="ph-sub">${profileFactsHTML(data, data.clan ? `🛡 ${esc(data.clan.name)}` : '')}</div>
       </div>
       <div class="tab-row ftab-sticky">
       <div class="tab-bar" onclick="openTabMenu(this,'f')">
@@ -3075,17 +3069,6 @@ function polLeagueText(r) {
   const detail = polLeagueDetail(r);
   return detail ? `${polLeagueName(r)} · ${detail}` : polLeagueName(r);
 }
-function polHeaderLine(data) {
-  // current is usually empty mid-season; fall back to last, then best
-  const r = data.currentPathOfLegendSeasonResult
-        || data.lastPathOfLegendSeasonResult
-        || data.bestPathOfLegendSeasonResult;
-  if (!r || !r.leagueNumber) return '';
-  const isCurrent = !!(data.currentPathOfLegendSeasonResult && data.currentPathOfLegendSeasonResult.leagueNumber);
-  const prefix = isCurrent ? 'Ranked' : 'Ranked (best)';
-  return `<div style="font-size:13px;color:var(--muted);margin-top:2px">⚔️ ${prefix}: <span style="color:var(--text)">${polLeagueText(r)}</span></div>`;
-}
-
 const MT_LEAGUES = {
   1:'Bronze III', 2:'Bronze II', 3:'Bronze I',
   4:'Silver III', 5:'Silver II', 6:'Silver I',
@@ -3111,6 +3094,23 @@ function mergeTacticsHeaderLine(data) {
   return `<div style="font-size:13px;color:var(--muted);margin-top:2px">🧩 ${prefix}: <span style="color:var(--text)">${detail}</span></div>`;
 }
 
+// The small line under the name: King Tower, collection level, ranked and Merge
+// Tactics league — the profile's header and the modal's (which adds the clan)
+function profileFactsHTML(data, extra = '') {
+  const { king, cl } = profileLevels(data);
+  const pol = data.currentPathOfLegendSeasonResult?.leagueNumber ? data.currentPathOfLegendSeasonResult
+            : data.lastPathOfLegendSeasonResult?.leagueNumber ? data.lastPathOfLegendSeasonResult
+            : data.bestPathOfLegendSeasonResult;
+  const mt = data.currentMergeTacticsSeasonResult || data.lastMergeTacticsSeasonResult || data.bestMergeTacticsSeasonResult;
+  return [
+    `👑 King ${king}`,
+    `📊 CL ${fmtNum(cl)}`,
+    pol?.leagueNumber ? `⚔️ ${polLeagueName(pol)}${isUltimateLeague(pol.leagueNumber) && pol.rank ? ` #${fmtNum(pol.rank)}` : ''}` : '',
+    mt?.leagueNumber && MT_LEAGUES[mt.leagueNumber] ? `🧩 ${MT_LEAGUES[mt.leagueNumber]}` : '',
+    extra
+  ].filter(Boolean).map(t => `<span style="white-space:nowrap">${t}</span>`).join(' · ');
+}
+
 function renderProfile(data, battles) {
   const el = document.getElementById('player-result');
 
@@ -3119,20 +3119,8 @@ function renderProfile(data, battles) {
   const li = data.leagueStatistics;
   const league = li ? (leagueEmoji[Math.min((li.currentSeason.trophies||0) / 500 | 0, 12)] || '') : '';
 
-  const { king: _king, cl: _profileCL } = profileLevels(data);
-
   showLookupStart(false);
   // One compact block, the same on every tab: the name opens the Accounts menu
-  const pol = data.currentPathOfLegendSeasonResult?.leagueNumber ? data.currentPathOfLegendSeasonResult
-            : data.lastPathOfLegendSeasonResult?.leagueNumber ? data.lastPathOfLegendSeasonResult
-            : data.bestPathOfLegendSeasonResult;
-  const mt = data.currentMergeTacticsSeasonResult || data.lastMergeTacticsSeasonResult || data.bestMergeTacticsSeasonResult;
-  const sub = [
-    `👑 King ${_king}`,
-    `📊 CL ${fmtNum(_profileCL)}`,
-    pol?.leagueNumber ? `⚔️ ${polLeagueName(pol)}${isUltimateLeague(pol.leagueNumber) && pol.rank ? ` #${fmtNum(pol.rank)}` : ''}` : '',
-    mt?.leagueNumber && MT_LEAGUES[mt.leagueNumber] ? `🧩 ${MT_LEAGUES[mt.leagueNumber]}` : ''
-  ].filter(Boolean).map(t => `<span style="white-space:nowrap">${t}</span>`).join(' · ');
   el.innerHTML = `
     <div class="ph-sticky">
     <div class="ph-head">
@@ -3143,7 +3131,7 @@ function renderProfile(data, battles) {
           <button class="ph-icon" onclick="loadPlayer(localStorage.getItem('cr_player_tag'))" title="Refresh">🔄</button>
         </div>
       </div>
-      <div class="ph-sub">${sub}<span id="ph-updated" class="ph-updated"></span></div>
+      <div class="ph-sub">${profileFactsHTML(data)}<span id="ph-updated" class="ph-updated"></span></div>
     </div>
 
     <div class="tab-row">
