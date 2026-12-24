@@ -558,7 +558,7 @@ const WAR_DAYS = 28, WAR_EVERY = 72 * HOUR, WAR_DECKS = 500, BOAT_DAYS = 56;
 const WAR_MIN = 5, BOAT_MIN = 3;
 // News and balance changes from Supercell's site (news.js), served at /news; the
 // stored row and its backup are only written when something changed
-const NEWS_EVERY = 6 * HOUR;
+const NEWS_EVERY = 24 * HOUR;
 async function computeNews(env, now) {
   const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'news'`).first();
   const { news, more } = await readNews(JSON.parse(old?.v || 'null'));
