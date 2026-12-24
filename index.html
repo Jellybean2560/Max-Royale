@@ -205,6 +205,14 @@
   .fp-deck .fp-minis { display: flex; gap: 2px; min-width: 0; }
   .fp-deck .fp-minis img { width: 27px; height: 33px; object-fit: contain; }
   .fp-deck .fp-n { flex-shrink: 0; font-size: 12px; white-space: nowrap; }
+  .deck-pick { display: block; width: 100%; padding: 8px 12px; margin-bottom: 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+  .deck-pick .dp-label { display: flex; justify-content: space-between; gap: 6px; }
+  .deck-pick .dp-label > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deck-pick .fp-minis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
+  .deck-pick .fp-minis img { width: 100%; aspect-ratio: 5 / 6; object-fit: contain; }
+  .tab-menu.deck-pick-menu { grid-template-columns: 1fr; }
+  .tab-menu.deck-pick-menu button { display: block; text-align: left; padding: 8px 12px; margin: 0; }
+  .tab-menu.deck-pick-menu button.active { background: var(--surface3); color: var(--text); border-color: var(--accent); }
   .filter-panel .fp-foot { display: flex; gap: 8px; margin-top: 14px; }
   /* A long list of decks scrolls behind the panel's buttons */
   .battle-panel .fp-foot { position: sticky; bottom: -14px; background: var(--surface); margin: 8px 0 -14px; padding: 8px 0 14px; }
@@ -507,13 +515,16 @@
 
     <!-- ═══════════════ CLAN LOOKUP ═══════════════ -->
     <div id="screen-clan" class="screen">
-      <h2 style="margin-bottom:12px" id="clan-title">🛡 Clan Lookup</h2>
+      <div class="flex-between" style="margin-bottom:12px;min-height:36px">
+        <h2 id="clan-title">🛡 Clan</h2>
+        <button class="ph-icon" id="clan-find" style="display:none" onclick="toggleClanSearch()" title="Look up another clan" aria-label="Look up another clan">🔍</button>
+      </div>
       <div class="seg" id="clan-seg">
         <button class="active" onclick="setClanView('clan')">Clan</button>
         <button onclick="setClanView('tourn')">Tournament</button>
       </div>
       <div id="clan-view">
-      <div class="card">
+      <div class="card" id="clan-search">
         <div class="field" style="margin-bottom:0">
           <label>Clan Tag</label>
           <div class="flex-row">
@@ -878,6 +889,88 @@ function cardListTop(scope, list = 'card') {
   if (!tools?.offsetHeight || !line) return;
   const over = line.getBoundingClientRect().top - tools.getBoundingClientRect().bottom;
   if (over < 0) document.getElementById(scope === 'f' ? 'friend-modal' : 'content').scrollTop += over;
+}
+
+// ── Search row + filter panel for a plain list: Badges (profile 'p' / modal 'f')
+// and clan members (Clan screen 'c' / modal 'f'). LISTS[kind] says what's in it:
+//   none()            its filters, all off, and the first sort
+//   groups(scope)     [label, type, { value: label }, columns] per filter
+//   sorts             { value: label }
+//   filter(scope, f)  the items left; draw(scope, items, f) their HTML
+//   word, all(items)  "badge"; the count line with nothing filtered
+const LISTS = {}, _lists = {};
+function listState(kind, scope, tag) {
+  const k = `${kind}-${scope}`, cur = _lists[k];
+  // Another player or clan: start over, the sort stays
+  if (!cur || (tag && cur.tag !== tag)) _lists[k] = { ...LISTS[kind].none(), q: '', ...(cur ? { sort: cur.sort } : {}), tag };
+  return _lists[k];
+}
+const listItems = (kind, scope, change = {}) => LISTS[kind].filter(scope, { ...listState(kind, scope), ...change });
+const listFiltersOn = (kind, scope) => LISTS[kind].groups(scope).map(([, type, opts]) => listState(kind, scope)[type] && opts[listState(kind, scope)[type]]).filter(Boolean);
+const listBtnText = (kind, scope) => { const on = listFiltersOn(kind, scope); return `${on.length === 1 ? on[0] : on.length ? `Filters · ${on.length}` : 'Filters'} ▾`; };
+const listWord = (kind, n) => `${fmtNum(n)} ${LISTS[kind].word}${n === 1 ? '' : 's'}`;
+const listToolsHTML = (kind, scope, placeholder) => `
+    <div class="card-tools" id="${scope}-${kind}-tools">
+      <input type="search" id="${scope}-${kind}-search" placeholder="${placeholder}" aria-label="${placeholder}" value="${esc(listState(kind, scope).q)}" autocomplete="off"
+        oninput="setListSearch('${kind}','${scope}',this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+      <button id="${scope}-${kind}-filters" onclick="openListFilters('${kind}','${scope}')" aria-haspopup="menu">Filters ▾</button>
+    </div>
+    <div class="card-count" id="${scope}-${kind}-count"></div>`;
+// The list, the count line and the button's text: the search box keeps focus
+function redrawList(kind, scope, toTop = false) {
+  const el = document.getElementById(`${scope}-${kind}-list`), btn = document.getElementById(`${scope}-${kind}-filters`);
+  if (!el || !btn) return;
+  const L = LISTS[kind], st = listState(kind, scope), items = listItems(kind, scope), on = listFiltersOn(kind, scope), q = st.q.trim();
+  el.innerHTML = items.length ? L.draw(scope, items, st)
+    : `<div class="empty-msg">${q && !on.length ? `No ${L.word} called “${esc(q)}”.` : `No ${L.word}s for these filters.`}</div>`;
+  btn.innerHTML = listBtnText(kind, scope);
+  btn.classList.toggle('on', on.length > 0);
+  const sorted = st.sort !== L.none().sort && `sorted by ${L.sorts[st.sort].toLowerCase()}`, some = on.length || q;
+  document.getElementById(`${scope}-${kind}-count`).innerHTML = `<span>${[...(q ? [`“${esc(q)}”`] : []), ...on,
+    some ? `<b style="color:var(--text)">${fmtNum(items.length)}</b> ${L.word}${items.length === 1 ? '' : 's'}` : L.all(items), sorted].filter(Boolean).join(' · ')}</span>${
+    some ? `<button onclick="clearList('${kind}','${scope}')">✕ Clear</button>` : ''}`;
+  if (toTop) cardListTop(scope, kind);
+}
+function listPanelHTML(kind, scope) {
+  const L = LISTS[kind], st = listState(kind, scope);
+  const chip = (type, val, label) => `<button class="${st[type] === val ? 'active' : ''}" onclick="pickListFilter('${kind}','${scope}','${type}','${val}')">${label}</button>`;
+  return `${L.groups(scope).map(([label, type, opts, cols]) => `<div class="fp-label">${label}</div>
+    <div class="fp-chips ${cols === 2 ? 'two' : ''}">${['', ...Object.keys(opts).filter(Boolean)].map(v => chip(type, v, `${opts[v]} (${listItems(kind, scope, { [type]: v }).length})`)).join('')}</div>`).join('')}
+    <div class="fp-label">Sort by</div>
+    <div class="fp-chips ${Object.keys(L.sorts).length === 2 ? 'two' : ''}">${Object.entries(L.sorts).map(([v, l]) => chip('sort', v, l)).join('')}</div>
+    <div class="fp-foot">
+      <button onclick="clearList('${kind}','${scope}')">Reset</button>
+      <button class="active" onclick="closeTabMenu()">Show ${listWord(kind, listItems(kind, scope).length)}</button>
+    </div>`;
+}
+function redrawListPanel(kind, scope) {
+  const panel = document.querySelector('.list-panel');
+  if (panel) panel.innerHTML = listPanelHTML(kind, scope);
+}
+window.openListFilters = function(kind, scope) {
+  document.activeElement?.blur?.();
+  openPopMenu(document.getElementById(`${scope}-${kind}-tools`), listPanelHTML(kind, scope), 'filter-panel battle-panel list-panel');
+};
+window.pickListFilter = function(kind, scope, type, val) {
+  const st = listState(kind, scope);
+  st[type] = st[type] === val && type !== 'sort' ? '' : val;  // tapping it again turns it off
+  redrawList(kind, scope, true);
+  redrawListPanel(kind, scope);
+};
+window.setListSearch = function(kind, scope, v) { listState(kind, scope).q = v; redrawList(kind, scope, true); };
+window.clearList = function(kind, scope) {
+  Object.assign(listState(kind, scope), LISTS[kind].none(), { q: '' });
+  const box = document.getElementById(`${scope}-${kind}-search`);
+  if (box) box.value = '';
+  redrawList(kind, scope, true);
+  redrawListPanel(kind, scope);
+};
+// Redraws around a search box someone is typing in: carry on in the new one
+function keepTyping(draw) {
+  const a = document.activeElement, box = a?.type === 'search' ? a : null, { id, value, selectionStart } = box || {};
+  draw();
+  const now = box && !box.isConnected && document.getElementById(id);
+  if (now) { now.value = value; now.focus({ preventScroll: true }); now.setSelectionRange(selectionStart, selectionStart); }
 }
 
 // Adds the derived fields the card rows and every sort need: display level, maxed
@@ -2087,7 +2180,7 @@ function hideFriendModal() {
 // ── Clan tab: the player's clan, its members (tap one to open them) and a way
 // into the Clan screen for River Race and war history. Fetched on first open;
 // kept while you move between members of the same clan.
-let _fClan = null, _fClanSort = 'trophies';
+let _fClan = null;
 // No Clan tab when it would only repeat a clan you're already looking at: your
 // own clan, the clan on the Clan screen you opened them from, or the clan of the
 // profile you came from (a member tapped in its Clan tab).
@@ -2114,19 +2207,14 @@ async function friendClanTab() {
     recordClan(data);
     if (_friendData !== d || _fTab !== 'clan') return;  // moved on meanwhile
   }
+  listState('member', 'f', _fClan.tag);
   pane.innerHTML = `
     ${clanHeaderHTML(_fClan)}
     <button class="btn btn-secondary" style="width:100%;margin-bottom:12px" onclick="openClanScreen('${esc(_fClan.tag)}')">🛡 River Race &amp; War History →</button>
-    <select onchange="setFriendClanSort(this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:10px">
-      ${CLAN_SORTS.map(([v, l]) => `<option value="${v}"${_fClanSort === v ? ' selected' : ''}>Sort: ${l}</option>`).join('')}
-    </select>
-    <div id="f-clan-members">${memberRowsHTML(_fClan.memberList || [], _fClanSort, d.tag)}</div>`;
+    ${listToolsHTML('member', 'f', 'Search a member')}
+    <div id="f-member-list"></div>`;
+  redrawList('member', 'f');
 }
-window.setFriendClanSort = function(v) {
-  _fClanSort = v;
-  const el = document.getElementById('f-clan-members');
-  if (el && _fClan && _friendData) el.innerHTML = memberRowsHTML(_fClan.memberList || [], v, _friendData.tag);
-};
 window.openClanScreen = function(tag) {
   closeFriendModal();
   document.getElementById('clan-tag').value = tag;
@@ -2303,13 +2391,13 @@ window.setCompareFilter = function(v) {
 // Friend modal filter state (self-contained so it never touches the main profile)
 let _fCardStatus = 'all', _fCardRarity = 'all', _fCardLevel = 'all', _fCardSort = DEFAULT_CARD_SORT, _fCardSearch = '', _fCardSearchText = '';
 let _fEvoFilter = 'all', _fHeroFilter = 'all';
-let _fBadgeFilter = 'all', _fBadgeEntries = [], _fBadgeSort = 'progress';
+let _fBadgeEntries = [];
 // Like the profile's: the modal's list filters stay while its profile is shown
 // (switching tabs and back keeps them) and start over for each profile opened
 function resetFriendFilters() {
   _fCardStatus = 'all'; _fCardRarity = 'all'; _fCardLevel = 'all'; _fCardSort = DEFAULT_CARD_SORT; _fCardSearch = ''; _fCardSearchText = '';
   _fEvoFilter = 'all'; _fHeroFilter = 'all';
-  _fBadgeFilter = 'all'; _fBadgeSort = 'progress';
+  delete _lists['badge-f']; delete _lists['member-f'];
   if (_battleState.f) _battleState.f.fl = null;
   if (_deckState.f) _deckState.f.fl = null;
 }
@@ -2342,27 +2430,11 @@ function friendTab(name) {
 function friendBadgesShell(data) {
   _fBadgeEntries = buildBadgeEntries(data.badges);
   if (!_fBadgeEntries.length) return '<div class="empty-msg">No badge data available from the API.</div>';
-  return `
-    ${badgeFilterBarHTML('f-badge-filter', 'friendSetBadge', _fBadgeFilter)}
-    ${badgeSortHTML('friendSetBadgeSort', _fBadgeSort)}
-    <div id="f-badge-count" style="font-size:13px;color:var(--muted);margin-bottom:12px"></div>
-    <div id="f-badge-grid"></div>`;
+  listState('badge', 'f', data.tag);
+  return `${listToolsHTML('badge', 'f', 'Search a badge or card')}
+    <div id="f-badge-list"></div>`;
 }
-window.friendSetBadgeSort = function(v) { _fBadgeSort = v; friendRenderBadges(); };
-window.friendSetBadge = function(val) {
-  _fBadgeFilter = val;
-  document.querySelectorAll('#f-badge-filter .filter-btn').forEach(b =>
-    b.classList.toggle('active', b.getAttribute('onclick').includes(`'${val}'`)));
-  friendRenderBadges();
-};
-function friendRenderBadges() {
-  const container = document.getElementById('f-badge-grid');
-  if (!container) return;
-  const list = filterSortBadges(_fBadgeEntries, _fBadgeFilter, _fBadgeSort);
-  const countEl = document.getElementById('f-badge-count');
-  if (countEl) countEl.textContent = badgeCountText(list, _fBadgeFilter);
-  container.innerHTML = badgeTilesHTML(list);
-}
+function friendRenderBadges() { redrawList('badge', 'f'); }
 
 // ── Friend Cards (mirrors main Cards tab) ──
 function friendCardsShell(data) {
@@ -2918,7 +2990,7 @@ function syncClanToProfile(data, { fromCache = false } = {}) {
   if (shown && shown !== _profileClanTag) return;
   _profileClanTag = data.clan?.tag || '';
   input.value = _profileClanTag;
-  if (!_profileClanTag) { document.getElementById('clan-result').innerHTML = ''; return; }
+  if (!_profileClanTag) { document.getElementById('clan-result').innerHTML = ''; updateClanSearch(); return; }
   if (!fromCache) { loadClan(); return; }
   const cached = loadClanCache(_profileClanTag);
   if (cached) { _clanShownAt = cached.savedAt || 0; renderClan(cached.data); }
@@ -2929,14 +3001,12 @@ function syncClanToProfile(data, { fromCache = false } = {}) {
 function renderProfilePreservingView(data, battles) {
   const activeTab = document.querySelector('.tab-btn[data-tab].active')?.dataset.tab;
   const sc = document.getElementById('content'), y = sc.scrollTop;
-  // Typing in a tab's search box when a background refresh lands: carry on in the new one
-  const typing = document.activeElement?.type === 'search' && document.activeElement.closest('#player-result') ? document.activeElement : null;
-  const { id, value, selectionStart } = typing || {};
-  renderProfile(data, battles);
-  if (activeTab) switchTab(activeTab);
-  sc.scrollTop = y;
-  const box = typing && document.getElementById(id);
-  if (box) { box.value = value; box.focus({ preventScroll: true }); box.setSelectionRange(selectionStart, selectionStart); }
+  // A background refresh can land while someone types in a tab's search box
+  keepTyping(() => {
+    renderProfile(data, battles);
+    if (activeTab) switchTab(activeTab);
+    sc.scrollTop = y;
+  });
   updateJumps();  // no scroll event when it ends up where it was
 }
 
@@ -3523,10 +3593,6 @@ function renderDeckUpgradeScreen() {
   if (deck2v2 && setKey(deck2v2.map(c => c.name)) !== setKey(current[0]?.cards || []))
     current.push({ cards: deck2v2.map(c => c.name), current: '2v2' });
   const decks = [...current, ...tracked];
-  const deckLabel = (d, i) => d.current
-    ? `🃏 Current ${d.current} deck (${d.cards.slice(0,3).map(esc).join(', ')}…)`
-    : `Deck #${i + 1 - current.length} · ${d.wins}W ${d.losses}L (${d.cards.slice(0,3).map(esc).join(', ')}…)`;
-
   const targetSel = `
     <select onchange="setDeckUpTarget(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center">
       <option value="16" ${_deckUpTarget===16?'selected':''}>to Lv 16</option>
@@ -3535,7 +3601,7 @@ function renderDeckUpgradeScreen() {
     </select>`;
 
   const modeBar = `
-    <div class="filter-bar fit" style="margin-bottom:12px">
+    <div class="filter-bar fit" id="deckup-modes" style="margin-bottom:12px">
       <button class="filter-btn ${_deckUpMode==='recent'?'active':''}" onclick="setDeckUpMode('recent')">Recent</button>
       <button class="filter-btn ${_deckUpMode==='custom'?'active':''}" onclick="setDeckUpMode('custom')">Custom</button>
       <button class="filter-btn ${_deckUpMode==='saved'?'active':''}" onclick="setDeckUpMode('saved')">⭐ Saved (${loadSavedDecks().length})</button>
@@ -3549,9 +3615,7 @@ function renderDeckUpgradeScreen() {
     } else {
       if (_deckUpSelectedDeckIdx >= decks.length) _deckUpSelectedDeckIdx = 0;
       body = `
-        <select onchange="setDeckUpRecent(this.value)" style="width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:8px 14px;font-size:13px;margin-bottom:12px;appearance:none;-webkit-appearance:none;text-align:center">
-          ${decks.map((d,i) => `<option value="${i}" ${i===_deckUpSelectedDeckIdx?'selected':''}>${deckLabel(d, i)}</option>`).join('')}
-        </select>`;
+        ${deckPickBtnHTML(deckCompareOptions(data, battles, decks, false), _deckUpSelectedDeckIdx, 'recent', battles)}`;
       const deck = decks[_deckUpSelectedDeckIdx];
       const names = new Set(deck.cards);
       const deckCards = data.cards.filter(c => names.has(c.name));
@@ -3589,7 +3653,22 @@ window.setDeckUpMode = function(m) { _deckUpMode = m; renderDeckUpgradeScreen();
 // and saved decks — with elixir, archetype, your record, your levels and the gold
 // to bring each to the target, and top players' record with the exact deck ──
 let _deckCmp = [0, 1];
-function deckCompareOptions(data, battles, decks) {
+// The button that shows the deck chosen, and the menu to choose from: decks as
+// pictures instead of card names cut short. slot: 'recent', or 0 / 1 in Compare
+let _deckPick = { opts: [], art: {} };
+function deckPickBtnHTML(opts, cur, slot, battles) {
+  _deckPick = { opts, art: buildCardArtMap(battles) };
+  const o = opts[cur];
+  return `<button class="deck-pick" onclick="openDeckPick('${slot}',${cur})" aria-haspopup="menu" title="Choose another deck">
+      <span class="dp-label"><span>${esc(o.label)}</span><span>▾</span></span>${slot === 'recent' ? `<span class="fp-minis">${deckMinisHTML(o.cards, _deckPick.art)}</span>` : ''}</button>`;
+}
+window.openDeckPick = function(slot, cur) {
+  const { opts, art } = _deckPick;
+  openPopMenu(document.getElementById('deckup-modes'), opts.map((o, i) => `<button role="menuitem" class="deck-pick ${i === cur ? 'active' : ''}"${i === cur ? ' aria-current="true"' : ''}
+      aria-label="${esc(`${o.label}: ${o.cards.map(c => c.name).join(', ')}`)}" onclick="closeTabMenu();${slot === 'recent' ? `setDeckUpRecent(${i})` : `setDeckCmp(${slot},${i})`}">
+      <span class="dp-label"><span>${esc(o.label)}</span></span><span class="fp-minis">${deckMinisHTML(o.cards, art)}</span></button>`).join(''), 'deck-pick-menu');
+};
+function deckCompareOptions(data, battles, decks, saved = true) {
   const out = [];
   const formsOf = d => {
     if (d.variants) return d.variants;
@@ -3601,7 +3680,7 @@ function deckCompareOptions(data, battles, decks) {
     const v = formsOf(d);
     out.push({ label: d.current ? `🃏 Current ${d.current} deck` : `Deck #${i + 1 - decks.filter(x => x.current).length} · ${d.wins}W ${d.losses}L`, cards: deckSlotNames(d.cards, v).map(n => ({ name: n, form: v[n] || '' })) });
   });
-  loadSavedDecks().forEach(d => out.push({ label: `⭐ ${d.from || 'Saved deck'}`, cards: d.cards }));
+  if (saved) loadSavedDecks().forEach(d => out.push({ label: `⭐ ${d.from || 'Saved deck'}`, cards: d.cards }));
   return out;
 }
 function deckCompareHTML(data, battles, decks, tracked) {
@@ -3630,8 +3709,7 @@ function deckCompareHTML(data, battles, decks, tracked) {
       wincons: META_WIN_CONS.filter(w => names.includes(w)), avgLv: levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : null,
       locked: names.filter(n => !owned[n]), gold, mine, exact };
   });
-  const sel = k => `<select onchange="setDeckCmp(${k}, this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:8px">
-      ${opts.map((o, i) => `<option value="${i}"${i === _deckCmp[k] ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`;
+  const sel = k => deckPickBtnHTML(opts, _deckCmp[k], k, battles);
   const shared = info[0].names.filter(n => info[1].names.includes(n));
   // One row: label, then each deck's value; better marks the side that wins (1 = higher is better, -1 = lower)
   const row = (label, vals, nums, better) => {
@@ -6332,9 +6410,9 @@ function humanizeBadgeName(name) {
 
 function renderBadgesPane(data) {
   _badgesData = data.badges || [];
-  _badgeFilter = 'all';
-  _badgeSort = 'progress';
-  return `<div id="badges-grid"><div class="spinner"></div></div>`;
+  listState('badge', 'p', data.tag);
+  return `<div id="badges-grid">${listToolsHTML('badge', 'p', 'Search a badge or card')}
+    <div id="p-badge-list"><div class="spinner"></div></div></div>`;
 }
 
 // Card mastery badges are always named `Mastery<InternalName>`, where the internal
@@ -6391,16 +6469,7 @@ function _masteryCardFor(badgeName) {
   return allCards.find(c => _normBadgeKey(c.name) === key) || null;
 }
 
-let _badgeFilter = 'all', _badgeSort = 'progress';
 let _badgeEntries = [];
-window.setBadgeSort = function(v) { _badgeSort = v; _renderBadgeCards(); };
-
-function setBadgeFilter(val) {
-  _badgeFilter = val;
-  document.querySelectorAll('#badge-filter-bar .filter-btn').forEach(b =>
-    b.classList.toggle('active', b.getAttribute('onclick').includes(`'${val}'`)));
-  _renderBadgeCards();
-}
 
 // Builds the full badge list for a player: their earned badges plus a locked entry
 // for every card mastery not yet started. Shared by the profile tab and the friend
@@ -6467,30 +6536,25 @@ function badgeNextShare(x) {
   if (x.isMastery) return x.masteryTotal ? x.masteryDone / x.masteryTotal : -1;
   return x.target ? Math.min(x.progress / x.target, 1) : -1;
 }
-const BADGE_SORT_LABELS = { progress: 'Most progress', next: 'Closest to next level' };
-function filterSortBadges(entries, filter, sort = 'progress') {
-  let list = entries;
-  if (filter === 'mastery') list = list.filter(b => b.isMastery);
-  if (filter === 'other')   list = list.filter(b => !b.isMastery);
-  return [...list].sort(sort === 'next' ? (a, b) => (badgeNextShare(b) - badgeNextShare(a)) || _badgeCompare(a, b) : _badgeCompare);
-}
-function badgeSortHTML(setter, active) {
-  return `<select onchange="${setter}(this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:12px">
-      ${Object.entries(BADGE_SORT_LABELS).map(([v, l]) => `<option value="${v}"${active === v ? ' selected' : ''}>Sort: ${l}</option>`).join('')}
-    </select>`;
-}
-
-function badgeCountText(list, filter) {
-  const earnedCount = list.filter(b => b.earned).length;
-  return filter === 'other' ? `${earnedCount} badges` : `${earnedCount} / ${list.length} unlocked`;
-}
-
-function badgeFilterBarHTML(barId, setter, active) {
-  return `<div class="filter-bar" id="${barId}" style="margin-bottom:12px">
-      ${[['all','All'],['mastery','Card Mastery'],['other','Other']].map(([v,label]) =>
-        `<button class="filter-btn ${active===v?'active':''}" onclick="${setter}('${v}')">${label}</button>`).join('')}
-    </div>`;
-}
+LISTS.badge = {
+  word: 'badge',
+  none: () => ({ kind: '', status: '', sort: 'progress' }),
+  sorts: { progress: 'Most progress', next: 'Closest to next level' },
+  groups: () => [
+    ['Progress', 'status', { '': 'All', max: 'Maxed', going: 'In progress', none: 'Not started' }, 2],
+    ['Kind', 'kind', { '': 'All', mastery: 'Card Mastery', other: 'Other' }],
+  ],
+  filter(scope, f) {
+    const text = f.q.toLowerCase().trim();
+    return (scope === 'f' ? _fBadgeEntries : _badgeEntries)
+      .filter(b => (!f.kind || b.isMastery === (f.kind === 'mastery'))
+        && (!f.status || (f.status === 'max' ? b.atMax : f.status === 'none' ? !b.earned : b.earned && !b.atMax))
+        && (!text || humanizeBadgeName(b.name).toLowerCase().includes(text) || b.name.toLowerCase().includes(text)))
+      .sort(f.sort === 'next' ? (a, b) => (badgeNextShare(b) - badgeNextShare(a)) || _badgeCompare(a, b) : _badgeCompare);
+  },
+  draw: (scope, list) => badgeTilesHTML(list),
+  all: list => `${list.filter(b => b.earned).length} / ${list.length} unlocked · ${list.filter(b => b.atMax).length} maxed`,
+};
 
 async function loadBadgesGrid() {
   const grid = document.getElementById('badges-grid');
@@ -6500,22 +6564,7 @@ async function loadBadgesGrid() {
   _badgeEntries = buildBadgeEntries(_badgesData);
 
   if (!_badgeEntries.length) { grid.innerHTML = '<div class="empty-msg">No badge data available from the API.</div>'; return; }
-
-  grid.innerHTML = `
-    ${badgeFilterBarHTML('badge-filter-bar', 'setBadgeFilter', _badgeFilter)}
-    ${badgeSortHTML('setBadgeSort', _badgeSort)}
-    <div id="badge-count" style="font-size:13px;color:var(--muted);margin-bottom:12px"></div>
-    <div id="badge-cards-grid"></div>`;
-  _renderBadgeCards();
-}
-
-function _renderBadgeCards() {
-  const container = document.getElementById('badge-cards-grid');
-  if (!container) return;
-  const list = filterSortBadges(_badgeEntries, _badgeFilter, _badgeSort);
-  const countEl = document.getElementById('badge-count');
-  if (countEl) countEl.textContent = badgeCountText(list, _badgeFilter);
-  container.innerHTML = badgeTilesHTML(list);
+  redrawList('badge', 'p');
 }
 
 // Badge icons whose asset is missing from Supercell's CDN: try the card art we
@@ -6643,6 +6692,11 @@ function deckTileHTML(name, variant, art, cls) {
     : `<span class="deck-tile-text">${esc(name)}</span>`;
   return `<div class="${cls} deck-tile${vCls}" data-card="${esc(name)}" title="${esc(title)}">${body}${tag}</div>`;
 }
+// A deck as a row of small pictures, for lists to pick one from. cards: [{ name, form }]
+const deckMinisHTML = (cards, art) => cards.map(c => {
+  const a = art[c.name] || {}, src = (c.form && a[c.form]) || a.medium || '';
+  return src ? `<img src="${src}" alt=""${src !== a.medium && a.medium ? ` data-fallback="${a.medium}"` : ''} onerror="deckImgFallback(this)">` : '';
+}).join('');
 window.deckImgFallback = function(el) {
   const alt = el.getAttribute('data-fallback');
   if (alt) { el.removeAttribute('data-fallback'); el.src = alt; return; }
@@ -6772,11 +6826,9 @@ function battleFilterPanelHTML(scope) {
   const modes = [...new Set(battles.map(battleModeLabel))];
   const art = buildCardArtMap(battles), decks = {};
   battles.forEach(b => ownDecks(scope, b).forEach(cards => { decks[deckKeyOf(cards)] = decks[deckKeyOf(cards)] || cards; }));
-  const mini = c => { const a = art[c.name] || {}, v = cardVariant(c), src = (v && a[v]) || a.medium || '';
-    return src ? `<img src="${src}" alt=""${src !== a.medium && a.medium ? ` data-fallback="${a.medium}"` : ''} onerror="deckImgFallback(this)">` : ''; };
   const deckRows = Object.entries(decks).map(([key, cards]) => ({ key, cards, n: count({ deck: key }) })).sort((a, b) => b.n - a.n)
     .map(d => `<button class="fp-deck ${fl.deck === d.key ? 'active' : ''}" data-v="${esc(d.key)}" onclick="pickBattleFilter('${scope}','deck',this.dataset.v)" aria-label="${esc(d.cards.map(c => c.name).join(', '))}: ${d.n}">
-        <span class="fp-minis">${d.cards.map(mini).join('')}</span><span class="fp-n">${d.n} battle${d.n === 1 ? '' : 's'}</span></button>`).join('');
+        <span class="fp-minis">${deckMinisHTML(d.cards.map(c => ({ name: c.name, form: cardVariant(c) })), art)}</span><span class="fp-n">${d.n} battle${d.n === 1 ? '' : 's'}</span></button>`).join('');
   return `<div class="fp-label">Result</div>
     <div class="fp-chips">${Object.entries(BATTLE_RESULTS).map(([v, l]) => chip('result', v, l)).join('')}</div>
     <div class="fp-label">Game mode</div>
@@ -10313,14 +10365,25 @@ let _clanTag = '', _clanTab = 'members', _warSort = 'today';
 // minute so flipping between tabs doesn't refetch.
 const _clanWar = {};
 const CLAN_WAR_TTL_MS = 60 * 1000;
-let _clanSort = 'trophies';
-let _clanAway = 0;  // Members filter: only those away this many days (0 = all)
+
 
 let _loadClanSeq = 0;
 // When the clan on screen was fetched: the cached clan shown at startup can be
 // days old in a browser tab, which made Last Seen (and the away marks) wrong
 let _clanShownAt = 0;
 const CLAN_MAX_AGE_MS = 10 * 60 * 1000;
+// The tag box: always there with no clan on screen, else behind the 🔍 in the title
+let _clanSearchOpen = false;
+function updateClanSearch() {
+  const shown = !!document.getElementById('clan-tabs');
+  document.getElementById('clan-search').style.display = _clanSearchOpen || !shown ? '' : 'none';
+  document.getElementById('clan-find').style.display = shown && _clanView === 'clan' ? '' : 'none';
+}
+window.toggleClanSearch = function() {
+  _clanSearchOpen = !_clanSearchOpen;
+  updateClanSearch();
+  if (_clanSearchOpen) { document.getElementById('content').scrollTop = 0; document.getElementById('clan-tag').select(); }
+};
 async function loadClan() {
   const input = document.getElementById('clan-tag');
   const tag = normalizeTag(input.value);
@@ -10333,11 +10396,13 @@ async function loadClan() {
     const data = await apiGet('/clans/' + encodeURIComponent(tag));
     if (seq !== _loadClanSeq) return;
     _clanShownAt = Date.now();
+    _clanSearchOpen = false;
     renderClan(data);
     saveClanCache(tag, data);
   } catch(e) {
     if (seq !== _loadClanSeq) return;
     el.innerHTML = `<div class="error-msg">${esc(lookupErrorText(e, 'clan', tag))}</div>`;
+    updateClanSearch();
   }
 }
 
@@ -10350,7 +10415,8 @@ window.setClanView = function(v) {
   document.querySelectorAll('#clan-seg button').forEach((b, i) => b.classList.toggle('active', (i === 1) === (v === 'tourn')));
   document.getElementById('clan-view').style.display = v === 'clan' ? '' : 'none';
   document.getElementById('tourn-view').style.display = v === 'tourn' ? '' : 'none';
-  document.getElementById('clan-title').textContent = v === 'tourn' ? '🏆 Tournament Lookup' : '🛡 Clan Lookup';
+  document.getElementById('clan-title').textContent = v === 'tourn' ? '🏆 Tournament' : '🛡 Clan';
+  updateClanSearch();
 };
 const TOURN_TAG_RE = /^#?[0289PYLQGRJCUV]{5,12}$/i;
 window.searchTournament = async function() {
@@ -10459,7 +10525,7 @@ async function refreshClanIfStale() {
     if (seq !== _loadClanSeq || data.tag !== _clanTag) return;
     _clanShownAt = Date.now();
     const sc = document.getElementById('content'), y = sc.scrollTop;
-    renderClan(data);
+    keepTyping(() => renderClan(data));
     saveClanCache(tag, data);
     if (currentScreen === 'clan') sc.scrollTop = y;
   } catch(e) {}
@@ -10581,7 +10647,7 @@ function loadClanCache(tag) {
 
 function renderClan(data) {
   _clanMembers = data.memberList || [];
-  if (data.tag !== _clanTag) { _clanTag = data.tag; _clanTab = 'members'; _clanAway = 0; _partAll = false; _clanLogAll = _clanDonAll = false; }
+  if (data.tag !== _clanTag) { _clanTag = data.tag; _clanTab = 'members'; _partAll = false; _clanLogAll = _clanDonAll = false; }
   document.getElementById('clan-result').innerHTML = `
     ${clanHeaderHTML(data)}
     <div id="clan-tools">${clanToolsHTML()}</div>
@@ -10591,6 +10657,7 @@ function renderClan(data) {
       <button class="tab-btn" data-ctab="history" onclick="clanTab('history')">War History</button>
     </div>
     <div id="clan-pane"></div>`;
+  updateClanSearch();
   clanTab(_clanTab);
 }
 
@@ -10624,7 +10691,6 @@ function clanHeaderHTML(data) {
     </div>`;
 }
 
-const CLAN_SORTS = [['trophies','Trophies'],['donations','Donations'],['lastseen','Last Seen']];
 const CLAN_SELECT_STYLE = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
 
 window.clanTab = async function(name) {
@@ -10635,18 +10701,13 @@ window.clanTab = async function(name) {
   const pane = document.getElementById('clan-pane');
   if (!pane) return;
   if (name === 'members') {
+    listState('member', 'c', _clanTag);
     pane.innerHTML = `
       <div id="clan-log">${clanLogHTML(_clanTag, 'changes')}</div>
-      ${clanTools().inactive ? '<div id="clan-away-bar"></div>' : ''}
-      <div style="margin-bottom:10px">
-        <select id="clan-sort-select" onchange="setClanSort(this.value)" style="${CLAN_SELECT_STYLE}">
-          ${CLAN_SORTS.map(([v,l]) =>
-            `<option value="${v}"${_clanSort===v?' selected':''}>Sort: ${l}</option>`).join('')}
-        </select>
-      </div>
-      <div id="clan-members-list"></div>
+      ${listToolsHTML('member', 'c', 'Search a member')}
+      <div id="c-member-list"></div>
       <div id="clan-don" style="margin-top:12px">${clanLogHTML(_clanTag, 'don')}</div>`;
-    renderMembers(_clanMembers);
+    redrawList('member', 'c');
     return;
   }
   const tag = _clanTag;
@@ -10709,7 +10770,7 @@ window.setClanTool = function(k, on) {
   const t = clanTools();
   t[k] = on;
   try { localStorage.setItem(CLAN_TOOLS_KEY, JSON.stringify(t)); } catch(e) {}
-  if (k === 'inactive' || k === 'awayAfter') _clanAway = 0;
+  if (k === 'inactive' || k === 'awayAfter') listState('member', 'c').away = '';
   const el = document.getElementById('clan-tools');
   if (el) el.innerHTML = clanToolsHTML();
   clanTab(_clanTab);
@@ -10795,12 +10856,27 @@ window.setPartAll = function() { _partAll = true; redrawWarHistory(); };
 const awayDays = m => m.lastSeen ? (Date.now() - parseApiTime(m.lastSeen).getTime()) / 864e5 : 0;
 // All, then the user's threshold and two longer steps (7 → 7+ / 14+ / 28+ days)
 const awayFilters = n => [[0, 'All'], [n, `${n}+ day${n > 1 ? 's' : ''} away`], [n * 2, `${n * 2}+ days`], [n * 4, `${n * 4}+ days`]];
-function clanAwayBarHTML() {
-  return `<div class="filter-bar" style="margin-bottom:10px">
-    ${awayFilters(awayAfter()).map(([d, l]) => `<button class="filter-btn ${_clanAway === d ? 'active' : ''}" onclick="setClanAway(${d})">${l} (${d ? _clanMembers.filter(m => awayDays(m) >= d).length : _clanMembers.length})</button>`).join('')}
-  </div>`;
-}
-window.setClanAway = function(d) { _clanAway = d; renderMembers(_clanMembers); };
+const MEMBER_ROLES = { leader: 'Leader', coLeader: 'Co-leaders', elder: 'Elders', member: 'Members' };
+LISTS.member = {
+  word: 'member',
+  none: () => ({ role: '', away: '', sort: 'trophies' }),
+  sorts: { trophies: 'Trophies', donations: 'Donations', lastseen: 'Last seen' },
+  members: scope => (scope === 'f' ? _fClan?.memberList : _clanMembers) || [],
+  groups(scope) {
+    const there = new Set(this.members(scope).map(m => m.role));
+    const out = [['Role', 'role', { '': 'Everyone', ...Object.fromEntries(Object.entries(MEMBER_ROLES).filter(([r]) => there.has(r))) }]];
+    // The Inactive members clan tool, Clan screen only
+    if (scope === 'c' && clanTools().inactive) out.push(['Away for', 'away', Object.fromEntries(awayFilters(awayAfter()).map(([d, l]) => [d || '', d ? l : 'Everyone'])), 2]);
+    return out;
+  },
+  filter(scope, f) {
+    const text = f.q.toLowerCase().trim(), tag = normalizeTag(f.q);
+    return this.members(scope).filter(m => (!f.role || m.role === f.role) && (!f.away || awayDays(m) >= +f.away)
+      && (!text || (m.name || '').toLowerCase().includes(text) || (text.startsWith('#') && m.tag.startsWith(tag))));
+  },
+  draw: (scope, list, f) => memberRowsHTML(list, f.sort, scope === 'f' ? _friendData?.tag : '', scope === 'c' && !!clanTools().inactive),
+  all: list => listWord('member', list.length),
+};
 
 async function loadClanWar(tag) {
   const c = _clanWar[tag];
@@ -11090,19 +11166,6 @@ function warHistoryHTML(log, tag) {
   }).join('');
 }
 
-window.setClanSort = function(by) {
-  _clanSort = by;
-  renderMembers(_clanMembers);
-};
-
-function renderMembers(members) {
-  const list = document.getElementById('clan-members-list');
-  const bar = document.getElementById('clan-away-bar');  // there when the Inactive members tool is on
-  if (bar) bar.innerHTML = clanAwayBarHTML();
-  const shown = bar && _clanAway ? members.filter(m => awayDays(m) >= _clanAway) : members;
-  if (list) list.innerHTML = shown.length ? memberRowsHTML(shown, _clanSort, '', !!bar)
-    : `<div class="empty-msg">Nobody has been away ${_clanAway}+ days.</div>`;
-}
 // highlightTag: the player whose profile this list was opened from; markAway
 // tags members not seen for 3+ days (the Inactive members clan tool)
 function memberRowsHTML(members, sort, highlightTag = '', markAway = false) {
