@@ -87,7 +87,13 @@ The friend/clan-member modal has the same tab set (`data-ftab`): Overview, Compa
 
 **Battle Log filters:** the same search row and filter panel for the Battle Log, profile and modal (`battleViewHTML()`, state in `_battleState[scope].fl`). The search finds a card on either side or any player but the log's owner; a full card name finds only that card; suggestions under it (`drawBattleSugg()`) are marked card / player, and a tapped one is kept as `pick` (a player by tag). The panel (`battleFilterPanelHTML()`) has result (incl. 3-crown wins: no duels or boats), game mode and the owner's decks (`ownDecks()`: a duel has one per round), each with how many battles it would leave given the other filters. The count line (`battleCountHTML()`) gives the record of what's shown. Filters stay while it's the same player (refresh included); the modal's start over per profile opened. A filter change redraws only the list (`redrawBattles()`), so the search box keeps focus; `renderProfilePreservingView()` puts focus back in a tab's search box after a background refresh.
 
-**Badges and clan members** share one search row + filter panel: `LISTS.badge` (profile `p`, modal `f`: maxed / in progress / not started, Card Mastery / Other, sort) and `LISTS.member` (Clan screen `c`, modal's Clan tab `f`: role, away with the Inactive members tool, sort). State per list in `_lists`, kept for the same player / clan; a new list needs a `LISTS` entry, `listToolsHTML()` and a `<scope>-<kind>-list` element. `keepTyping(draw)` keeps the keyboard when a refresh redraws around a search box.
+**Evolutions, Heroes, Badges and clan members** share one search row + filter panel: `LISTS.evo` / `LISTS.hero` (both from `collectList()`, scopes `p` / `f`: unlocked / locked, rarity, sort incl. card level), `LISTS.badge` (profile `p`, modal `f`: maxed / in progress / not started, Card Mastery / Other, sort) and `LISTS.member` (Clan screen `c`, modal's Clan tab `f`: role, away with the Inactive members tool, sort). State per list in `_lists`, kept for the same player / clan; a new list needs a `LISTS` entry, `listToolsHTML()` and a `<scope>-<kind>-list` element. `keepTyping(draw)` keeps the keyboard when a refresh redraws around a search box.
+
+**Card picker:** anywhere one card is chosen from many (Meta's Counters, Card pairs and Card trends through `metaCardSelect()`, a card goal) use `cardPickBtnHTML()`, not a `<select>`: a button with the card's picture opens a searchable grid.
+
+**Friends screen:** a pinned search (name, clan or `#tag`, `friendMatches()`) sits outside `#friends-list`, which is redrawn while friends refresh; What's new and the suggestions are hidden while searching. The tag box is behind the ➕ in the title once a friend is saved (`updateFriendTools()`); a message from `showFriendMsg()` opens it.
+
+**Saved decks** can be named (`d.name`, max 40 characters, tap the title; empty goes back to where it came from) and searched by name or cards (`savedDecksFound()`); removing a named deck asks first (`confirmUnsave()`). Compare's card levels have a search and a rarity filter; a search covers every card, whoever is ahead.
 
 **Clan tag box:** hidden while a clan is on screen, opened by the 🔍 in the title (`updateClanSearch()` / `toggleClanSearch()`); always there without one or after a failed lookup.
 
@@ -144,8 +150,8 @@ The friend/clan-member modal has the same tab set (`data-ftab`): Overview, Compa
 | `syncClanToProfile(data, opts)` | Clan screen follows the loaded profile's clan unless the user looked up another one |
 | `polLeagueName(r)` / `polLeagueDetail(r)` / `polLeagueText(r)` | Path of Legends season result → league name, rank/trophies |
 | `renderCardsPane(data)` / `renderCards()` | Card collection pane; `renderCards()` re-renders on filter/sort change |
-| `renderEvolutionsPane()` / `loadEvolutionsGrid()` | Evolutions tab (lazy-loaded on tab click) |
-| `renderHeroesPane()` / `loadHeroesGrid()` | Heroes tab (lazy) |
+| `collectShell(kind, scope, data)` / `loadCollect(kind, scope)` | Evolutions (`evo`) and Heroes (`hero`) tabs, profile and modal, lazy; `setListOnly()` opens one with a single filter (Overview numbers) |
+| `cardPickBtnHTML(key, opts)` / `openCardPick(key)` | A card chosen from pictures with a search box |
 | `renderTowerTroopsPane(data)` / `loadTowerTroopsGrid()` | Tower troops tab (lazy) |
 | `renderBadgesPane(data)` / `loadBadgesGrid()` | Badges tab (lazy); builds earned + locked-mastery entries |
 | `_masteryCardFor(badgeName)` | Maps a `Mastery<InternalName>` badge to its catalog card |
@@ -235,7 +241,7 @@ The friend/clan-member modal has the same tab set (`data-ftab`): Overview, Compa
 | `cr_events_v1` | `{ at, titles: { eventTag: title } }` — event names seen, newest 100 |
 | `cr_boat_v1` | Per-tag boat attacks (`recordBoat()` in `recordHistory`): `{ since, at, seen: [battleTime] (300), decks: { deckKeyOf key: [attacks, won, towers destroyed, attacks on an untouched boat, those won] }, wk: { war week start ms: [attacks, won, towers] } (26 weeks), wseen: [battleTime] (the weeks' own seen list, 300) }`; tags kept by `pruneHistoryTags()`; in the backup and sync |
 | `cr_goals_v1` | Per-tag goals: `[{ type, target, card?, from, at }]` |
-| `cr_saved_decks` | Saved decks: `[{ key, cards: [{ name, form }], from, at }]`, newest first |
+| `cr_saved_decks` | Saved decks: `[{ key, cards: [{ name, form }], from, at, name? }]`, newest first (`name`: the user's own) |
 | `cr_sync` | Sync between phones: `{ code, at (last sync), v (the copy's version), h: { key: hash synced last }, err, tried }` |
 | `cr_budget_gold` | The Gold Budget amount last typed |
 | `cr_leaderboards_cache` | `{ items: [{ id, name }], savedAt }` — newest board per game mode |
@@ -502,3 +508,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 98. Meta's views as one full-width button with a grid, plus swiping, like the profile's tabs; dragging along a chart no longer counts as a swipe
 99. Collector: stats and `/top` over whole days and after the night's archive (about half the reads, so 2–3 stats updates a day instead of one), war decks every 3 days
 100. Meta → News: Supercell's posts, What's New pages and balance changes (collector `/news`); a card's balance history on its page; the Balance update card uses the real update dates
+101. Card picker with pictures and search (Meta → Stats, card goals); Friends: search and the tag box behind ➕; saved decks can be named and searched; Evolutions and Heroes with search, filters, sort and card levels (profile and modal); search and rarity in Compare's card levels

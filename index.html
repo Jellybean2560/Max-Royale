@@ -218,6 +218,20 @@
   .tab-menu.deck-pick-menu { grid-template-columns: 1fr; }
   .tab-menu.deck-pick-menu button { display: block; text-align: left; padding: 8px 12px; margin: 0; }
   .tab-menu.deck-pick-menu button.active { background: var(--surface3); color: var(--text); border-color: var(--accent); }
+  /* A card chosen from pictures: the button, and its menu with a search box on top */
+  .card-pick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+  .card-pick img { width: 30px; height: 36px; object-fit: contain; flex-shrink: 0; }
+  .card-pick > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-pick .cpk-note { font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+  .tab-menu.card-pick-menu { display: block; padding: 0 10px 10px; }
+  .cpk-search { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 10px 0; }
+  .cpk-search input { width: 100%; box-sizing: border-box; border-radius: 20px; padding: 8px 14px; font-size: 14px; }
+  .cpk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .tab-menu .cpk-grid button { padding: 6px 2px; gap: 2px; font-size: 11px; justify-content: flex-start; }
+  .tab-menu .cpk-grid button.active { background: var(--surface3); color: var(--text); border-color: var(--accent); }
+  .cpk-grid img { width: 44px; height: 53px; object-fit: contain; }
+  .cpk-grid .cpk-name { max-width: 100%; overflow-wrap: anywhere; }
+  .cpk-grid .cpk-note { font-size: 11px; font-weight: 400; color: var(--muted); }
   .filter-panel .fp-foot { display: flex; gap: 8px; margin-top: 14px; }
   /* A long list of decks scrolls behind the panel's buttons */
   .battle-panel .fp-foot { position: sticky; bottom: -14px; background: var(--surface); margin: 8px 0 -14px; padding: 8px 0 14px; }
@@ -555,8 +569,11 @@
 
     <!-- ═══════════════ FRIENDS ═══════════════ -->
     <div id="screen-friends" class="screen">
-      <h2 style="margin-bottom:16px">👥 Friends</h2>
-      <div class="card">
+      <div class="flex-between" style="margin-bottom:12px;min-height:36px">
+        <h2>👥 Friends</h2>
+        <button class="ph-icon" id="friend-add-btn" onclick="toggleFriendAdd()" title="Add a friend" aria-label="Add a friend">➕</button>
+      </div>
+      <div class="card" id="friend-add">
         <div class="field" style="margin-bottom:0">
           <label>Add Friend (Player Tag)</label>
           <div class="flex-row">
@@ -565,6 +582,12 @@
           </div>
           <div id="friend-msg" style="display:none;font-size:12px;margin-top:6px"></div>
         </div>
+      </div>
+      <div id="friend-tools">
+        <div class="card-tools">
+          <input type="search" id="friend-search" placeholder="🔍 Search a friend or clan…" aria-label="Search a friend or clan" autocomplete="off" oninput="setFriendSearch(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+        </div>
+        <div class="card-count" id="friend-count" style="display:none"></div>
       </div>
       <div id="friends-list"></div>
     </div>
@@ -922,7 +945,7 @@ function redrawList(kind, scope, toTop = false) {
   btn.classList.toggle('on', on.length > 0);
   const sorted = st.sort !== L.none().sort && `sorted by ${L.sorts[st.sort].toLowerCase()}`, some = on.length || q;
   document.getElementById(`${scope}-${kind}-count`).innerHTML = `<span>${[...(q ? [`“${esc(q)}”`] : []), ...on,
-    some ? `<b style="color:var(--text)">${fmtNum(items.length)}</b> ${L.word}${items.length === 1 ? '' : 's'}` : L.all(items), sorted].filter(Boolean).join(' · ')}</span>${
+    some ? `<b style="color:var(--text)">${fmtNum(items.length)}</b> ${L.word}${items.length === 1 ? '' : 's'}` : L.all(items, scope), sorted].filter(Boolean).join(' · ')}</span>${
     some ? `<button onclick="clearList('${kind}','${scope}')">✕ Clear</button>` : ''}`;
   if (toTop) cardListTop(scope, kind);
 }
@@ -932,7 +955,7 @@ function listPanelHTML(kind, scope) {
   return `${L.groups(scope).map(([label, type, opts, cols]) => `<div class="fp-label">${label}</div>
     <div class="fp-chips ${cols === 2 ? 'two' : ''}">${['', ...Object.keys(opts).filter(Boolean)].map(v => chip(type, v, `${opts[v]} (${listItems(kind, scope, { [type]: v }).length})`)).join('')}</div>`).join('')}
     <div class="fp-label">Sort by</div>
-    <div class="fp-chips ${Object.keys(L.sorts).length === 2 ? 'two' : ''}">${Object.entries(L.sorts).map(([v, l]) => chip('sort', v, l)).join('')}</div>
+    <div class="fp-chips ${Object.keys(L.sorts).length % 3 ? 'two' : ''}">${Object.entries(L.sorts).map(([v, l]) => chip('sort', v, l)).join('')}</div>
     <div class="fp-foot">
       <button onclick="clearList('${kind}','${scope}')">Reset</button>
       <button class="active" onclick="closeTabMenu()">Show ${listWord(kind, listItems(kind, scope).length)}</button>
@@ -1144,6 +1167,34 @@ function openPopMenu(under, html, cls = '') {
   // popping it never steps back through the modal's profiles.
   history.pushState({ ...history.state, tabMenu: true }, '');
 }
+// A card chosen from pictures with a search box, instead of a long list of names.
+// opts: { items: [{ id, name, img, note }], sel, under: () => the element to open
+// under, pick(id) }, kept per key while the button is on screen
+const _cardPicks = {};
+function cardPickBtnHTML(key, opts, style = '') {
+  _cardPicks[key] = opts;
+  const c = opts.items.find(x => x.id === opts.sel);
+  return `<button class="card-pick" style="${style}" onclick="openCardPick('${key}')" aria-haspopup="menu" title="Choose another card">
+      ${c?.img ? `<img src="${c.img}" alt="">` : ''}<span>${c ? esc(c.name) : 'Choose a card'}</span>${c?.note ? `<span class="cpk-note">${c.note}</span>` : ''}<span>▾</span></button>`;
+}
+function cardPickGridHTML(key, q = '') {
+  const { items, sel } = _cardPicks[key], t = q.toLowerCase().trim();
+  const list = items.filter(c => !t || c.name.toLowerCase().includes(t));
+  return list.map(c => `<button role="menuitem" class="${c.id === sel ? 'active' : ''}"${c.id === sel ? ' aria-current="true"' : ''} onclick="pickCard('${key}',${c.id})">
+      ${c.img ? `<img src="${c.img}" alt="" loading="lazy" decoding="async">` : ''}<span class="cpk-name">${esc(c.name)}</span>${c.note ? `<span class="cpk-note">${c.note}</span>` : ''}</button>`).join('')
+    || `<div class="empty-msg" style="grid-column:1 / -1">No card here called “${esc(q.trim())}”.</div>`;
+}
+window.openCardPick = function(key) {
+  openPopMenu(_cardPicks[key].under(), `<div class="cpk-search"><input type="search" placeholder="🔍 Search card…" aria-label="Search card" autocomplete="off"
+      oninput="searchCardPick('${key}',this.value)" onkeydown="if(event.key==='Enter')this.blur()"></div><div class="cpk-grid">${cardPickGridHTML(key)}</div>`, 'card-pick-menu');
+};
+window.searchCardPick = function(key, q) {
+  const grid = document.querySelector('.cpk-grid');
+  if (!grid) return;
+  grid.innerHTML = cardPickGridHTML(key, q);
+  grid.parentElement.scrollTop = 0;
+};
+window.pickCard = function(key, id) { closeTabMenu(); _cardPicks[key].pick(id); };
 function removeTabMenu() { if (_tabMenu) { _tabMenu.remove(); _tabMenu = null; } }
 function closeTabMenu() {
   if (!_tabMenu) return;
@@ -1226,8 +1277,8 @@ function switchTab(name) {
   // document click listener used to do this, which meant a programmatic tab switch
   // (auto-refresh restoring the active tab) left the grid empty.
   if (name === 'cards') renderCards();
-  if (name === 'evolutions') loadEvolutionsGrid();
-  if (name === 'heroes') loadHeroesGrid();
+  if (name === 'evolutions') loadCollect('evo', 'p');
+  if (name === 'heroes') loadCollect('hero', 'p');
   if (name === 'towerTroops') loadTowerTroopsGrid();
   if (name === 'badges') loadBadgesGrid();
   updateJumps();
@@ -2044,6 +2095,8 @@ async function addFriend() {
     localStorage.setItem('cr_friends', JSON.stringify(list));
     document.getElementById('friend-tag').value = '';
     showFriendMsg('', false);
+    _friendAddOpen = false;
+    clearFriendSearch(false);  // or the new friend could be left out of the list
     renderFriends();
   } catch(e) {
     showFriendMsg(lookupErrorText(e, 'player', tag), true);
@@ -2052,6 +2105,7 @@ async function addFriend() {
 function showFriendMsg(text, isError) {
   const msg = document.getElementById('friend-msg');
   if (!msg) return;
+  if (text && !_friendAddOpen) { _friendAddOpen = true; updateFriendTools(); }  // the message is in the tag box
   msg.textContent = text;
   msg.style.display = text ? 'block' : 'none';
   msg.style.color = isError ? 'var(--red)' : 'var(--muted)';
@@ -2219,6 +2273,7 @@ window.openClanScreen = function(tag) {
 
 // ── Compare: the loaded profile next to the friend / clan member ──
 const canCompare = d => { const me = window._currentProfile?.data; return !!(me && d && me.tag !== d.tag); };
+let _cmpQ = '', _cmpRarity = 'all', _cmpBefore = 'them';  // _cmpBefore: the button to go back to after a search
 let _cmpFilter = 'them', _cmpTarget = MAX_LEVEL;
 function compareHTML(me, them) {
   const a = profileLevels(me), b = profileLevels(them);
@@ -2257,11 +2312,11 @@ function compareHTML(me, them) {
     <div class="card">
       <h3 style="margin-bottom:6px">🃏 Card Levels</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${esc(them.name)} is ahead on ${counts.them} card${counts.them === 1 ? '' : 's'}, you on ${counts.me}; ${counts.same} level.</div>
-      <div class="filter-bar fit" id="f-cmp-bar" style="margin-bottom:8px">
-        <button class="filter-btn active" data-v="them" onclick="setCompareFilter('them')">They're ahead (${counts.them})</button>
-        <button class="filter-btn" data-v="me" onclick="setCompareFilter('me')">You're ahead (${counts.me})</button>
-        <button class="filter-btn" data-v="all" onclick="setCompareFilter('all')">All</button>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:8px">
+        <input type="search" id="f-cmp-search" placeholder="🔍 Search card…" aria-label="Search card" autocomplete="off" style="min-width:0;border-radius:20px;padding:8px 14px;font-size:14px" oninput="setCompareSearch(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+        <select aria-label="Rarity" onchange="setCompareRarity(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer">${cardRarityOptionsHTML('all')}</select>
       </div>
+      <div class="filter-bar fit" id="f-cmp-bar" style="margin-bottom:8px">${compareBarHTML(me, them)}</div>
       <div id="f-cmp-list">${compareCardListHTML(me, them)}</div>
     </div>`;
 }
@@ -2362,12 +2417,20 @@ function compareCardRows(me, them) {
     .filter(r => r.me || r.them)
     .map(r => ({ ...r, diff: r.them - r.me }));
 }
+// The rows the search and the rarity leave
+const compareRowsShown = (me, them) => compareCardRows(me, them).filter(r => (_cmpRarity === 'all' || (r.c.rarity || 'common').toLowerCase() === _cmpRarity)
+  && r.c.name.toLowerCase().includes(_cmpQ.toLowerCase().trim()));
+function compareBarHTML(me, them) {
+  const rows = compareRowsShown(me, them), n = f => rows.filter(f).length;
+  return [['them', "They're ahead", n(r => r.diff > 0)], ['me', "You're ahead", n(r => r.diff < 0)], ['all', 'All', rows.length]]
+    .map(([v, l, k]) => `<button class="filter-btn ${_cmpFilter === v ? 'active' : ''}" onclick="setCompareFilter('${v}')">${l} (${k})</button>`).join('');
+}
 function compareCardListHTML(me, them) {
-  let rows = compareCardRows(me, them);
+  let rows = compareRowsShown(me, them);
   if (_cmpFilter === 'them') rows = rows.filter(r => r.diff > 0).sort((x, y) => y.diff - x.diff || x.c.name.localeCompare(y.c.name));
   else if (_cmpFilter === 'me') rows = rows.filter(r => r.diff < 0).sort((x, y) => x.diff - y.diff || x.c.name.localeCompare(y.c.name));
   else rows.sort((x, y) => y.diff - x.diff || x.c.name.localeCompare(y.c.name));
-  if (!rows.length) return '<div class="empty-msg">No cards here.</div>';
+  if (!rows.length) return `<div class="empty-msg">${_cmpQ.trim() ? `No card here called “${esc(_cmpQ.trim())}”.` : 'No cards here.'}</div>`;
   const lv = (v, other) => `<span class="${v > other ? 'cmp-win' : ''}">${v ? 'Lv ' + v : '—'}</span>`;
   return `<div class="cmp-row cmp-card cmp-head"><span></span><span></span><span>You</span><span>Them</span></div>`
     + rows.map(r => `<div class="cmp-row cmp-card">
@@ -2376,23 +2439,33 @@ function compareCardListHTML(me, them) {
       ${lv(r.me, r.them)}${lv(r.them, r.me)}
     </div>`).join('');
 }
-window.setCompareFilter = function(v) {
-  _cmpFilter = v;
-  document.querySelectorAll('#f-cmp-bar button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
+function redrawCompareCards() {
   const el = document.getElementById('f-cmp-list');
-  if (el && _friendData && canCompare(_friendData)) el.innerHTML = compareCardListHTML(window._currentProfile.data, _friendData);
+  if (!el || !_friendData || !canCompare(_friendData)) return;
+  document.getElementById('f-cmp-bar').innerHTML = compareBarHTML(window._currentProfile.data, _friendData);
+  el.innerHTML = compareCardListHTML(window._currentProfile.data, _friendData);
+}
+window.setCompareRarity = function(v) { _cmpRarity = v; redrawCompareCards(); };
+// A search looks through every card, whoever is ahead on it
+window.setCompareSearch = function(v) {
+  if (v.trim() && !_cmpQ.trim()) { _cmpBefore = _cmpFilter; _cmpFilter = 'all'; }
+  if (!v.trim() && _cmpQ.trim()) _cmpFilter = _cmpBefore;
+  _cmpQ = v;
+  redrawCompareCards();
+};
+window.setCompareFilter = function(v) {
+  _cmpFilter = _cmpBefore = v;
+  redrawCompareCards();
 };
 
 // Friend modal filter state (self-contained so it never touches the main profile)
 let _fCardStatus = 'all', _fCardRarity = 'all', _fCardLevel = 'all', _fCardSort = DEFAULT_CARD_SORT, _fCardSearch = '', _fCardSearchText = '';
-let _fEvoFilter = 'all', _fHeroFilter = 'all';
 let _fBadgeEntries = [];
 // Like the profile's: the modal's list filters stay while its profile is shown
 // (switching tabs and back keeps them) and start over for each profile opened
 function resetFriendFilters() {
   _fCardStatus = 'all'; _fCardRarity = 'all'; _fCardLevel = 'all'; _fCardSort = DEFAULT_CARD_SORT; _fCardSearch = ''; _fCardSearchText = '';
-  _fEvoFilter = 'all'; _fHeroFilter = 'all';
-  delete _lists['badge-f']; delete _lists['member-f'];
+  for (const k of ['badge', 'member', 'evo', 'hero']) delete _lists[`${k}-f`];
   if (_battleState.f) _battleState.f.fl = null;
   if (_deckState.f) _deckState.f.fl = null;
 }
@@ -2407,10 +2480,10 @@ function friendTab(name) {
   revealTab(document.querySelector(`#friend-modal-body .tab-btn[data-ftab="${name}"]`));
   const pane = document.getElementById('friend-pane');
   if (name === 'overview')    pane.innerHTML = renderOverview(d, _friendBattles, 'f');
-  if (name === 'compare')   { _cmpFilter = 'them'; _cmpTarget = MAX_LEVEL; pane.innerHTML = compareHTML(window._currentProfile.data, d); }
+  if (name === 'compare')   { _cmpFilter = 'them'; _cmpQ = ''; _cmpRarity = 'all'; _cmpTarget = MAX_LEVEL; pane.innerHTML = compareHTML(window._currentProfile.data, d); }
   if (name === 'cards')     { pane.innerHTML = friendCardsShell(d); friendRenderCards(); }
-  if (name === 'evolutions'){ pane.innerHTML = friendCollectShell('evolution'); friendRenderCollect('evolution'); }
-  if (name === 'heroes')    { pane.innerHTML = friendCollectShell('hero');      friendRenderCollect('hero'); }
+  if (name === 'evolutions'){ pane.innerHTML = collectShell('evo', 'f', d); loadCollect('evo', 'f'); }
+  if (name === 'heroes')    { pane.innerHTML = collectShell('hero', 'f', d); loadCollect('hero', 'f'); }
   if (name === 'towerTroops') pane.innerHTML = friendTroopHTML(d);
   if (name === 'badges')    { pane.innerHTML = friendBadgesShell(d); friendRenderBadges(); }
   if (name === 'decks')       pane.innerHTML = renderDeckBuilder(_friendBattles, d, 'f');
@@ -2493,53 +2566,6 @@ function friendRenderCards() {
       ` : ''}
     </div>`;
   }).join('');
-}
-
-// ── Friend Evolutions / Heroes (mirrors main, with All/Unlocked/Locked chips) ──
-function friendCollectShell(kind) {
-  const setFn = kind === 'evolution' ? 'friendSetEvo' : 'friendSetHero';
-  const barId = kind === 'evolution' ? 'f-evo-filter' : 'f-hero-filter';
-  const cur = kind === 'evolution' ? _fEvoFilter : _fHeroFilter;
-  return `
-    <div id="f-collect-count" style="font-size:13px;color:var(--muted);margin-bottom:8px"></div>
-    <div class="filter-bar" id="${barId}">
-      ${[['all', 'All'], ['unlocked', 'Unlocked'], ['locked', 'Locked']]
-        .map(([v, l]) => `<button class="filter-btn${cur === v ? ' active' : ''}" onclick="${setFn}('${v}')">${l}</button>`).join('')}
-    </div>
-    <div id="f-collect-grid"></div>`;
-}
-window.friendSetEvo = function(v) { _fEvoFilter = v;
-  document.querySelectorAll('#f-evo-filter .filter-btn').forEach(b => b.classList.toggle('active', b.getAttribute('onclick').includes(`'${v}'`)));
-  friendRenderCollect('evolution');
-};
-window.friendSetHero = function(v) { _fHeroFilter = v;
-  document.querySelectorAll('#f-hero-filter .filter-btn').forEach(b => b.classList.toggle('active', b.getAttribute('onclick').includes(`'${v}'`)));
-  friendRenderCollect('hero');
-};
-function friendRenderCollect(kind) {
-  const grid = document.getElementById('f-collect-grid'); if (!grid || !_friendData) return;
-  const isEvo = kind === 'evolution';
-  const catalog = allCards.filter(isEvo ? hasEvoForm : hasHeroForm);
-  const pm = {}; (_friendData.cards||[]).forEach(c => pm[c.id] = c);
-  const owns = c => isEvo ? ownsEvo(pm[c.id]) : ownsHero(pm[c.id]);
-  const color = isEvo ? 'var(--blue)' : 'var(--purple)', label = isEvo ? '⚡ Evolved' : '🦸 Hero', noun = isEvo ? 'evolutions' : 'hero forms';
-  const imgOf = c => isEvo ? evoImg(c) : heroImg(c);
-  const filter = isEvo ? _fEvoFilter : _fHeroFilter;
-  const ownedCount = catalog.filter(owns).length;
-  const countEl = document.getElementById('f-collect-count');
-  if (countEl) countEl.textContent = `${ownedCount} / ${catalog.length} ${noun} unlocked`;
-  let list = catalog;
-  if (filter === 'unlocked') list = catalog.filter(owns);
-  if (filter === 'locked')   list = catalog.filter(c => !owns(c));
-  if (!list.length) { grid.innerHTML = '<div class="empty-msg">No cards match this filter.</div>'; return; }
-  grid.innerHTML = `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
-    ${list.map(c => { const has = owns(c);
-      return `<div data-card="${esc(c.name)}" style="display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:8px;padding:8px 4px;border:1px solid ${has?color:'transparent'};${has?'':'opacity:0.35;filter:grayscale(1)'}">
-        <img src="${imgOf(c)}" alt="${esc(c.name)}" style="width:60px;height:auto;display:block;margin:0 auto" loading="lazy" decoding="async" onerror="cardImgFallback(this)" onload="if(this.naturalWidth<4)cardImgFallback(this)">
-        <span style="font-size:10px;text-align:center;color:var(--text);line-height:1.2;min-height:24px;display:flex;align-items:center;justify-content:center">${esc(c.name)}</span>
-        <span style="font-size:9px;color:${color};font-weight:600;min-height:11px">${has?label:''}</span>
-      </div>`; }).join('')}
-  </div>`;
 }
 
 // ── Friend Tower Troops (mirrors main tower layout) ──
@@ -2661,10 +2687,43 @@ function h2hLine(tag, coPlayers) {
   const parts = [h.vs && `<span title="Friendly battles against them">⚔️ ${wl(h.vs)}</span>`, h.tm && `<span title="2v2 together">🤝 ${wl(h.tm)}</span>`].filter(Boolean);
   return `<div style="font-size:11px;color:var(--muted);margin-top:2px">${parts.join(' · ')}</div>`;
 }
+// The tag box: there while no friend is saved, else behind the ➕ in the title. The
+// search row sits outside the list, which is redrawn while friends refresh
+let _friendAddOpen = false, _friendQuery = '';
+function updateFriendTools(found) {
+  const n = getFriends().length, q = _friendQuery.trim(), line = document.getElementById('friend-count');
+  document.getElementById('friend-add').style.display = _friendAddOpen || !n ? '' : 'none';
+  document.getElementById('friend-add-btn').style.display = n ? '' : 'none';
+  document.getElementById('friend-tools').style.display = n ? '' : 'none';
+  if (found == null) return;
+  line.style.display = q ? '' : 'none';
+  line.innerHTML = q ? `<span>“${esc(q)}” · <b style="color:var(--text)">${found}</b> of ${n} friend${n === 1 ? '' : 's'}</span><button onclick="clearFriendSearch()">✕ Clear</button>` : '';
+}
+window.toggleFriendAdd = function() {
+  _friendAddOpen = !_friendAddOpen;
+  if (!_friendAddOpen) showFriendMsg('', false);
+  updateFriendTools();
+  if (_friendAddOpen) { document.getElementById('content').scrollTop = 0; document.getElementById('friend-tag').focus(); }
+};
+window.setFriendSearch = function(v) {
+  _friendQuery = v;
+  _renderFriendsList();
+  document.getElementById('content').scrollTop = Math.min(document.getElementById('content').scrollTop, document.getElementById('friend-tools').offsetTop);
+};
+window.clearFriendSearch = function(draw = true) {
+  _friendQuery = '';
+  document.getElementById('friend-search').value = '';
+  if (draw) _renderFriendsList();
+};
+function friendMatches(list) {
+  const t = _friendQuery.toLowerCase().trim();
+  return !t ? list : list.filter(f => (f.name || '').toLowerCase().includes(t) || (f.clan || '').toLowerCase().includes(t) || (t.startsWith('#') && f.tag.startsWith(normalizeTag(t))));
+}
 function _renderFriendsList() {
   const wrap = document.getElementById('friends-list');
   if (!wrap) return;
-  const list = getFriends();
+  const list = getFriends(), found = friendMatches(list), searching = !!_friendQuery.trim();
+  updateFriendTools(found.length);
   if (!list.length) {
     wrap.innerHTML = `<div class="empty-msg">No friends saved yet. Add a player tag above (up to ${MAX_FRIENDS}).</div>` + suggestedFriendsHTML();
     return;
@@ -2685,7 +2744,7 @@ function _renderFriendsList() {
     </div>`;
   const DAY = 24 * 60 * 60 * 1000;
   const myTag = window._currentProfile?.data?.tag, coPlayers = myTag ? loadCoPlayers(myTag) : null;
-  const rows = sortedFriends(list).map(f => {
+  const rows = sortedFriends(found).map(f => {
     const active = f.lastBattle && Date.now() - parseApiTime(f.lastBattle) < DAY;
     return `
     <div ${_friendsEditMode ? '' : `onclick="viewFriend('${f.tag}')"`} style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px;cursor:${_friendsEditMode?'default':'pointer'}">
@@ -2704,7 +2763,9 @@ function _renderFriendsList() {
       </div>
     </div>`;
   }).join('');
-  wrap.innerHTML = friendsFeedHTML(list) + header + rows + suggestedFriendsHTML();
+  // While searching only the friends found: What's new and the suggestions step aside
+  wrap.innerHTML = searching ? header + (rows || `<div class="empty-msg">No friend or clan called “${esc(_friendQuery.trim())}”.</div>`)
+    : friendsFeedHTML(list) + header + rows + suggestedFriendsHTML();
 }
 
 // ── What's new: friends' changes over the last FEED_DAYS, read from the Progress
@@ -3153,8 +3214,8 @@ function renderProfile(data, battles) {
 
     <div id="tab-overview" class="tab-pane active">${renderOverview(data, battles)}</div>
     <div id="tab-cards" class="tab-pane" style="display:none">${renderCardsPane(data)}</div>
-    <div id="tab-evolutions" class="tab-pane" style="display:none">${renderEvolutionsPane(data.cards || [])}</div>
-    <div id="tab-heroes" class="tab-pane" style="display:none">${renderHeroesPane(data.cards || [])}</div>
+    <div id="tab-evolutions" class="tab-pane" style="display:none">${renderCollectPane('evo', data)}</div>
+    <div id="tab-heroes" class="tab-pane" style="display:none">${renderCollectPane('hero', data)}</div>
     <div id="tab-towerTroops" class="tab-pane" style="display:none">${renderTowerTroopsPane(data)}</div>
     <div id="tab-battles" class="tab-pane" style="display:none">${renderBattles(battles, data)}</div>
     <div id="tab-badges" class="tab-pane" style="display:none">${renderBadgesPane(data)}</div>
@@ -3669,7 +3730,7 @@ function deckCompareOptions(data, battles, decks, saved = true) {
     const v = formsOf(d);
     out.push({ label: d.current ? `🃏 Current ${d.current} deck` : `Deck #${i + 1 - decks.filter(x => x.current).length} · ${d.wins}W ${d.losses}L`, cards: deckSlotNames(d.cards, v).map(n => ({ name: n, form: v[n] || '' })) });
   });
-  if (saved) loadSavedDecks().forEach(d => out.push({ label: `⭐ ${d.from || 'Saved deck'}`, cards: d.cards }));
+  if (saved) loadSavedDecks().forEach(d => out.push({ label: `⭐ ${savedDeckTitle(d)}`, cards: d.cards }));
   return out;
 }
 function deckCompareHTML(data, battles, decks, tracked) {
@@ -5079,7 +5140,8 @@ function saveGoals(tag, list) {
 }
 const _goalsState = {};
 function goalsHTML(data, scope) {
-  _goalsState[scope] = { data, adding: _goalsState[scope]?.data?.tag === data.tag && _goalsState[scope].adding, type: _goalsState[scope]?.type || 'pol' };
+  _goalsState[scope] = { data, adding: _goalsState[scope]?.data?.tag === data.tag && _goalsState[scope].adding, type: _goalsState[scope]?.type || 'pol',
+    card: _goalsState[scope]?.data?.tag === data.tag ? _goalsState[scope].card : null };
   return `<div class="card" id="${scope}-goals">${goalsCardBody(scope)}</div>`;
 }
 function goalPace(data, g) {
@@ -5132,15 +5194,13 @@ function goalsCardBody(scope) {
       <div style="font-size:11px;color:var(--muted)">${note}</div>
     </div>`;
   }).join('');
-  const cards = [...(data.cards || [])].sort((a, b) => a.name.localeCompare(b.name));
   const form = adding ? `
     <div style="margin-top:10px;display:grid;gap:8px">
       <select id="${scope}-goal-type" onchange="setGoalType('${scope}', this.value)" style="${CLAN_SELECT_STYLE}">
         ${Object.entries(GOAL_TYPES).filter(([k, T]) => k === type || !T.max || k === 'card' || (T.get(data, {}) ?? 0) < T.max).map(([k, T]) => `<option value="${k}"${k === type ? ' selected' : ''}>${T.icon} ${T.label}</option>`).join('')}
       </select>
-      ${type === 'card' ? `<select id="${scope}-goal-card" onchange="setGoalCard('${scope}')" style="${CLAN_SELECT_STYLE}">
-        ${cards.filter(c => cardDisplayLevel(c) < MAX_LEVEL).map(c => `<option value="${c.id}">${esc(c.name)} · Lv ${cardDisplayLevel(c)}</option>`).join('')}
-      </select>` : ''}
+      ${type === 'card' ? cardPickBtnHTML(`${scope}-goal`, { sel: goalPickCard(scope)?.id, under: () => jumpPin(`${scope}-account`) || document.getElementById(`${scope}-goals`), pick: id => setGoalCard(scope, id),
+        items: goalCards(data).map(c => ({ id: c.id, name: c.name, img: c.iconUrls?.medium || '', note: `Lv ${cardDisplayLevel(c)}` })) }) : ''}
       <div class="flex-row">
         <input type="number" id="${scope}-goal-target" inputmode="numeric" placeholder="Target" value="${goalSuggestion(data, type, scope)}" style="flex:1" onkeydown="if(event.key==='Enter')addGoal('${scope}')">
         <button class="btn btn-primary" onclick="addGoal('${scope}')">Add</button>
@@ -5151,11 +5211,13 @@ function goalsCardBody(scope) {
     ${rows || (adding ? '' : `<div style="font-size:12px;color:var(--muted);margin-top:6px">Set a target — a rating, King Tower or collection level, a card's level — and track what's left${scope === 'p' ? '' : ' for this player'}.</div>`)}
     ${form}`;
 }
+// The cards a level goal can be set for, and the one chosen (the first until then)
+const goalCards = data => (data.cards || []).filter(c => cardDisplayLevel(c) < MAX_LEVEL).sort((a, b) => a.name.localeCompare(b.name));
+const goalPickCard = scope => { const { data, card } = _goalsState[scope], list = goalCards(data); return list.find(c => c.id === card) || list[0]; };
 // A round next step above the current value
 function goalSuggestion(data, type, scope) {
   if (type === 'card') {
-    const id = document.getElementById(`${scope}-goal-card`)?.value;
-    const c = id ? goalCard(data, id) : [...(data.cards || [])].sort((a, b) => a.name.localeCompare(b.name)).find(c => cardDisplayLevel(c) < MAX_LEVEL);
+    const c = goalPickCard(scope);
     return c ? Math.min(MAX_LEVEL, cardDisplayLevel(c) + 1) : '';
   }
   const now = GOAL_TYPES[type].get(data, {});
@@ -5166,16 +5228,13 @@ function goalSuggestion(data, type, scope) {
 const redrawGoals = scope => { const el = document.getElementById(`${scope}-goals`); if (el) el.innerHTML = goalsCardBody(scope); };
 window.toggleGoalForm = function(scope) { const st = _goalsState[scope]; if (!st) return; st.adding = !st.adding; redrawGoals(scope); };
 window.setGoalType = function(scope, v) { const st = _goalsState[scope]; if (!st) return; st.type = v; redrawGoals(scope); };
-window.setGoalCard = function(scope) {
-  const st = _goalsState[scope], input = document.getElementById(`${scope}-goal-target`);
-  if (st && input) input.value = goalSuggestion(st.data, 'card', scope);
-};
+window.setGoalCard = function(scope, id) { const st = _goalsState[scope]; if (!st) return; st.card = id; redrawGoals(scope); };
 window.addGoal = function(scope) {
   const st = _goalsState[scope]; if (!st) return;
   const T = GOAL_TYPES[st.type], msg = document.getElementById(`${scope}-goal-msg`);
   const target = parseInt(document.getElementById(`${scope}-goal-target`)?.value, 10);
   const g = { type: st.type, target, at: Date.now() };
-  if (st.type === 'card') g.card = +document.getElementById(`${scope}-goal-card`)?.value;
+  if (st.type === 'card') g.card = goalPickCard(scope)?.id;
   const now = T.get(st.data, g);
   const say = t => { if (msg) msg.textContent = t; };
   if (!target || target < 1) return say('Enter a target.');
@@ -5904,13 +5963,13 @@ window.setBudgetFocus = function(scope, v) {
 
 // Overview numbers open the list they count: "Upgradable now 54" → the Cards tab
 // filtered to exactly those 54 (no leftover rarity or search filter).
+const COLLECT_KIND = { evolutions: 'evo', heroes: 'hero' };
 window.ovGo = function(scope, tab, filter = '') {
   if (scope === 'f') {
     resetFriendFilters();  // a clean list, so the count matches
     friendTab(tab);
     if (tab === 'cards' && filter) friendSetCard(filter, 'status');
-    if (tab === 'evolutions' && filter) friendSetEvo(filter);
-    if (tab === 'heroes' && filter) friendSetHero(filter);
+    if (COLLECT_KIND[tab]) setListOnly(COLLECT_KIND[tab], 'f', { status: filter });
     return;
   }
   if (tab === 'cards') {
@@ -5921,12 +5980,8 @@ window.ovGo = function(scope, tab, filter = '') {
     setCardFilter(filter || 'all', 'status');
     return;
   }
-  if (tab === 'evolutions') _evoFilter = filter || 'all';
-  if (tab === 'heroes') _heroFilter = filter || 'all';
   switchTab(tab);
-  // Already built? Apply now; otherwise loadEvolutionsGrid / loadHeroesGrid will
-  if (tab === 'evolutions') setEvoFilter(_evoFilter);
-  if (tab === 'heroes') setHeroFilter(_heroFilter);
+  if (COLLECT_KIND[tab]) setListOnly(COLLECT_KIND[tab], 'p', { status: filter });
 };
 
 // ── Cards pane ──
@@ -6130,124 +6185,69 @@ function cardImgFallback(el) {
   d.style.cssText = 'width:60px;height:72px;background:var(--surface3);border-radius:6px;margin:0 auto;flex-shrink:0';
   el.replaceWith(d);
 }
-let _evoPlayerCards = [];
-let _evoCatalog = [];
-let _evoHasEvolution = null;
-let _evoFilter = 'all';
-
-function renderEvolutionsPane(playerCards) {
-  _evoPlayerCards = playerCards;
-  _evoFilter = 'all';
-  return `<div id="evolutions-grid"><div class="spinner"></div></div>`;
+// Evolutions and Heroes, profile ('p') and modal ('f'): one list each, with the
+// same search row and filter panel as Badges
+let _collectCards = [];  // the loaded profile's cards
+function collectList(word, has, owns, img, color, label) {
+  const player = scope => Object.fromEntries(((scope === 'f' ? _friendData?.cards : _collectCards) || []).map(c => [c.id, c]));
+  const level = c => c ? toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level) : 0;
+  const rarity = c => (c.rarity || 'common').toLowerCase();
+  return {
+    word, has,
+    none: () => ({ status: '', rarity: '', sort: 'game' }),
+    sorts: { game: 'Standard', high: 'Level ↓', low: 'Level ↑', name: 'Name' },
+    groups: () => {
+      const there = new Set(allCards.filter(has).map(rarity));
+      return [['Show', 'status', { '': 'All', unlocked: 'Unlocked', locked: 'Locked' }],
+        ['Rarity', 'rarity', { '': 'All', ...Object.fromEntries(CARD_RARITY_OPTIONS.filter(([r]) => there.has(r))) }]];
+    },
+    filter(scope, f) {
+      const mine = player(scope), t = f.q.toLowerCase().trim(), lv = c => level(mine[c.id]);
+      const list = allCards.filter(c => has(c) && (!f.status || owns(mine[c.id]) === (f.status === 'unlocked')) && (!f.rarity || rarity(c) === f.rarity) && (!t || c.name.toLowerCase().includes(t)));
+      if (f.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
+      // Cards not unlocked (no level) always last
+      if (f.sort === 'high' || f.sort === 'low') list.sort((a, b) => !lv(a) - !lv(b) || (f.sort === 'high' ? lv(b) - lv(a) : lv(a) - lv(b)) || a.name.localeCompare(b.name));
+      return list;
+    },
+    draw(scope, list) {
+      const mine = player(scope);
+      return `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+    ${list.map(c => { const on = owns(mine[c.id]), lv = level(mine[c.id]);
+      return `<div data-card="${esc(c.name)}" style="display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:8px;padding:8px 4px;border:1px solid ${on ? color : 'transparent'}">
+        <img src="${img(c)}" alt="${esc(c.name)}" style="width:60px;height:auto;display:block;margin:0 auto;${on ? '' : 'opacity:0.35;filter:grayscale(1)'}" loading="lazy" decoding="async" onerror="cardImgFallback(this)" onload="if(this.naturalWidth<4)cardImgFallback(this)">
+        <span style="font-size:10px;text-align:center;color:var(${on ? '--text' : '--muted'});line-height:1.2;min-height:24px;display:flex;align-items:center;justify-content:center">${esc(c.name)}</span>
+        <span style="font-size:10px;color:var(--muted)">${lv ? `Lv ${lv}` : 'No card yet'}</span>
+        <span style="font-size:9px;color:${color};font-weight:600;min-height:11px">${on ? label : ''}</span>
+      </div>`; }).join('')}
+  </div>`;
+    },
+    // Nothing filtered: the list is all of them, whoever's it is
+    all: (list, scope) => { const mine = player(scope); return `${list.filter(c => owns(mine[c.id])).length} / ${list.length} ${word}s unlocked`; },
+  };
 }
-
-async function loadEvolutionsGrid() {
-  const grid = document.getElementById('evolutions-grid');
-  if (!grid || !grid.querySelector('.spinner')) return;
+LISTS.evo  = collectList('evolution', hasEvoForm, c => !!ownsEvo(c), c => evoImg(c), 'var(--blue)', '⚡ Evolved');
+LISTS.hero = collectList('hero form', hasHeroForm, c => !!ownsHero(c), c => heroImg(c), 'var(--purple)', '🦸 Hero');
+const collectShell = (kind, scope, data) => {
+  listState(kind, scope, data.tag);
+  return `${listToolsHTML(kind, scope, kind === 'evo' ? 'Search an evolution' : 'Search a hero')}
+    <div id="${scope}-${kind}-list"><div class="spinner"></div></div>`;
+};
+const renderCollectPane = (kind, data) => { _collectCards = data.cards || []; return collectShell(kind, 'p', data); };
+async function loadCollect(kind, scope) {
+  const list = () => document.getElementById(`${scope}-${kind}-list`);
+  if (!list()?.querySelector('.spinner')) return;
   try {
     await maybeLoadCards();
-    _evoCatalog = allCards.filter(hasEvoForm);
-    if (!_evoCatalog.length) { grid.innerHTML = '<div class="empty-msg">No evolution data available.</div>'; return; }
-    const playerCardMap = {};
-    _evoPlayerCards.forEach(c => { playerCardMap[c.id] = c; });
-    _evoHasEvolution = c => ownsEvo(playerCardMap[c.id]);
-    const ownedCount = _evoCatalog.filter(_evoHasEvolution).length;
-    grid.innerHTML = `
-      <div style="font-size:13px;color:var(--muted);margin-bottom:8px">${ownedCount} / ${_evoCatalog.length} evolutions unlocked</div>
-      <div class="filter-bar" id="evo-filter-bar" style="margin-bottom:12px">
-        <button class="filter-btn active" onclick="setEvoFilter('all')">All</button>
-        <button class="filter-btn" onclick="setEvoFilter('unlocked')">Unlocked</button>
-        <button class="filter-btn" onclick="setEvoFilter('locked')">Locked</button>
-      </div>
-      <div id="evo-cards-grid"></div>`;
-    setEvoFilter(_evoFilter);
-  } catch(e) { grid.innerHTML = `<div class="error-msg">${e.message}</div>`; }
+    if (allCards.some(LISTS[kind].has)) redrawList(kind, scope);
+    else if (list()) list().innerHTML = `<div class="empty-msg">No ${LISTS[kind].word} data available.</div>`;
+  } catch(e) { if (list()) list().innerHTML = `<div class="error-msg">${esc(e.message)}</div>`; }
 }
-
-function setEvoFilter(val) {
-  _evoFilter = val;
-  document.querySelectorAll('#evo-filter-bar .filter-btn').forEach(b =>
-    b.classList.toggle('active', b.getAttribute('onclick').includes(`'${val}'`)));
-  _renderEvoCards();
-}
-
-function _renderEvoCards() {
-  const container = document.getElementById('evo-cards-grid');
-  if (!container || !_evoCatalog.length) return;
-  let cards = _evoCatalog;
-  if (_evoFilter === 'unlocked') cards = cards.filter(_evoHasEvolution);
-  if (_evoFilter === 'locked')   cards = cards.filter(c => !_evoHasEvolution(c));
-  if (!cards.length) { container.innerHTML = '<div class="empty-msg">No cards match this filter.</div>'; return; }
-  container.innerHTML = `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
-    ${cards.map(c => {
-      const hasEvo = _evoHasEvolution(c);
-      return `<div data-card="${esc(c.name)}" style="display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:8px;padding:8px 4px;border:1px solid ${hasEvo ? 'var(--blue)' : 'transparent'};${hasEvo ? '' : 'opacity:0.35;filter:grayscale(1)'}">
-        <img src="${evoImg(c)}" alt="${esc(c.name)}" style="width:60px;height:auto;display:block;margin:0 auto" loading="lazy" decoding="async" onerror="cardImgFallback(this)" onload="if(this.naturalWidth<4)cardImgFallback(this)">
-        <span style="font-size:10px;text-align:center;color:var(--text);line-height:1.2;min-height:24px;display:flex;align-items:center;justify-content:center">${esc(c.name)}</span>
-        <span style="font-size:9px;color:var(--blue);font-weight:600;min-height:11px">${hasEvo ? '⚡ Evolved' : ''}</span>
-      </div>`;
-    }).join('')}
-  </div>`;
-}
-
-// ── Heroes pane ──
-let _heroPlayerCards = [];
-let _heroCatalog = [];
-let _heroMap = {};
-let _heroFilter = 'all';
-
-function renderHeroesPane(playerCards) {
-  _heroPlayerCards = playerCards;
-  _heroFilter = 'all';
-  return `<div id="heroes-grid"><div class="spinner"></div></div>`;
-}
-
-async function loadHeroesGrid() {
-  const grid = document.getElementById('heroes-grid');
-  if (!grid || !grid.querySelector('.spinner')) return;
-  try {
-    await maybeLoadCards();
-    _heroCatalog = allCards.filter(hasHeroForm);
-    if (!_heroCatalog.length) { grid.innerHTML = '<div class="empty-msg">No hero data available.</div>'; return; }
-    _heroMap = {};
-    _heroPlayerCards.forEach(c => { _heroMap[c.id] = ownsHero(c); });
-    const ownedCount = _heroCatalog.filter(c => _heroMap[c.id]).length;
-    grid.innerHTML = `
-      <div style="font-size:13px;color:var(--muted);margin-bottom:8px">${ownedCount} / ${_heroCatalog.length} hero forms unlocked</div>
-      <div class="filter-bar" id="hero-filter-bar" style="margin-bottom:12px">
-        <button class="filter-btn active" onclick="setHeroFilter('all')">All</button>
-        <button class="filter-btn" onclick="setHeroFilter('unlocked')">Unlocked</button>
-        <button class="filter-btn" onclick="setHeroFilter('locked')">Locked</button>
-      </div>
-      <div id="hero-cards-grid"></div>`;
-    setHeroFilter(_heroFilter);
-  } catch(e) { grid.innerHTML = `<div class="error-msg">${e.message}</div>`; }
-}
-
-function setHeroFilter(val) {
-  _heroFilter = val;
-  document.querySelectorAll('#hero-filter-bar .filter-btn').forEach(b =>
-    b.classList.toggle('active', b.getAttribute('onclick').includes(`'${val}'`)));
-  _renderHeroCards();
-}
-
-function _renderHeroCards() {
-  const container = document.getElementById('hero-cards-grid');
-  if (!container || !_heroCatalog.length) return;
-  let cards = _heroCatalog;
-  if (_heroFilter === 'unlocked') cards = cards.filter(c =>  _heroMap[c.id]);
-  if (_heroFilter === 'locked')   cards = cards.filter(c => !_heroMap[c.id]);
-  if (!cards.length) { container.innerHTML = '<div class="empty-msg">No cards match this filter.</div>'; return; }
-  container.innerHTML = `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
-    ${cards.map(c => {
-      const hasHero = !!_heroMap[c.id];
-      return `<div data-card="${esc(c.name)}" style="display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:8px;padding:8px 4px;border:1px solid ${hasHero ? 'var(--purple)' : 'transparent'};${hasHero ? '' : 'opacity:0.35;filter:grayscale(1)'}">
-        <img src="${heroImg(c)}" alt="${esc(c.name)}" style="width:60px;height:auto;display:block;margin:0 auto" loading="lazy" decoding="async" onerror="cardImgFallback(this)" onload="if(this.naturalWidth<4)cardImgFallback(this)">
-        <span style="font-size:10px;text-align:center;color:var(--text);line-height:1.2;min-height:24px;display:flex;align-items:center;justify-content:center">${esc(c.name)}</span>
-        <span style="font-size:9px;color:var(--purple);font-weight:600;min-height:11px">${hasHero ? '🦸 Hero' : ''}</span>
-      </div>`;
-    }).join('')}
-  </div>`;
+// One filter only, everything else off: an Overview number opens what it counts
+function setListOnly(kind, scope, filter) {
+  const st = listState(kind, scope), box = document.getElementById(`${scope}-${kind}-search`);
+  Object.assign(st, LISTS[kind].none(), { q: '', sort: st.sort }, filter);
+  if (box) box.value = '';
+  if (allCards.length) redrawList(kind, scope);
 }
 
 // ── Tower Troops pane ──
@@ -7467,6 +7467,7 @@ function starBtnHTML(cards, from) {
 window.toggleSavedDeck = function(key) {
   let list = loadSavedDecks();
   const on = list.some(d => d.key === key);
+  if (on && !confirmUnsave(list.find(d => d.key === key))) return;
   if (on) list = list.filter(d => d.key !== key);
   else {
     const e = _starDecks.get(key);
@@ -7484,20 +7485,46 @@ window.toggleSavedDeck = function(key) {
   });
   if (currentScreen === 'deckup' && _deckUpMode === 'saved') renderDeckUpgradeScreen();
 };
+// Your own name for it, else where it came from
+const savedDeckTitle = d => d.name || d.from || 'Saved deck';
+// Removing a deck you named loses the name too
+const confirmUnsave = d => !d?.name || confirm(`Remove “${d.name}” from your saved decks?`);
+let _savedQuery = '', _savedNaming = '';  // _savedNaming: key of the deck being named
+// By your name for it, or by its cards like the Decks tab's search
+function savedDecksFound() {
+  const list = loadSavedDecks(), t = _savedQuery.toLowerCase().trim();
+  if (!t) return list;
+  const hasCards = deckSearchTest(_savedQuery);
+  return list.filter(d => (d.name || '').toLowerCase().includes(t) || hasCards({ cards: d.cards.map(c => c.name) }));
+}
 function savedDecksHTML() {
-  const list = loadSavedDecks();
-  if (!list.length) return '<div class="empty-msg">No saved decks yet. Tap ☆ on a deck in the Decks tab or on the Meta screen to keep it here.</div>';
+  if (!loadSavedDecks().length) return '<div class="empty-msg">No saved decks yet. Tap ☆ on a deck in the Decks tab or on the Meta screen to keep it here.</div>';
+  return `<div class="card-tools">
+      <input type="search" id="saved-search" placeholder="🔍 A name, or cards: Hog Rider, Log" aria-label="Search saved decks by name or cards" value="${esc(_savedQuery)}" autocomplete="off" oninput="setSavedSearch(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+    </div>
+    <div id="saved-list">${savedListHTML()}</div>`;
+}
+function savedListHTML() {
+  const list = savedDecksFound(), all = loadSavedDecks().length, q = _savedQuery.trim();
   const art = buildCardArtMap([]);
   const owned = new Set((window._currentProfile?.data?.cards || []).map(c => c.name));
-  return list.map(d => {
+  const count = q ? `<div class="card-count"><span>“${esc(q)}” · <b style="color:var(--text)">${list.length}</b> of ${all} deck${all === 1 ? '' : 's'}</span><button onclick="clearSavedSearch()">✕ Clear</button></div>` : '';
+  if (!list.length) return `${count}<div class="empty-msg">No saved deck with that name or those cards.</div>`;
+  return count + list.map(d => {
     const names = d.cards.map(c => c.name);
     const costs = names.map(n => allCards.find(c => c.name === n)?.elixirCost).filter(x => x != null);
     const missing = owned.size ? names.filter(n => !owned.has(n)) : [];
+    const facts = [d.name && esc(d.from || ''), costs.length === 8 && `<span class="text-blue" style="font-weight:700">💧 ${(costs.reduce((a, b) => a + b, 0) / 8).toFixed(1)}</span>`,
+      `saved ${new Date(d.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ');
+    const title = d.key === _savedNaming ? `<div class="flex-row" style="margin-bottom:6px">
+        <input type="text" id="saved-name" maxlength="40" value="${esc(d.name || '')}" placeholder="Name, e.g. War deck 2" aria-label="Name for this deck" autocomplete="off" style="flex:1;min-width:0;padding:8px 12px;font-size:14px" onkeydown="if(event.key==='Enter')saveDeckName();if(event.key==='Escape')nameSavedDeck('')">
+        <button class="btn btn-primary btn-sm" onclick="saveDeckName()">Save</button>
+        <button class="btn btn-secondary btn-sm" title="Cancel" aria-label="Cancel" onclick="nameSavedDeck('')">✕</button>
+      </div>` : `<button data-key="${esc(d.key)}" onclick="nameSavedDeck(this.dataset.key)" title="Name this deck" style="display:flex;align-items:center;gap:8px;max-width:100%;min-height:32px;padding:0;background:none;border:none;color:var(--text);font-family:'Inter',sans-serif;font-size:15px;font-weight:600;cursor:pointer;text-align:left">
+        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(savedDeckTitle(d))}</span><span style="font-size:13px;flex-shrink:0">✏️</span></button>`;
     return `<div class="deck-item">
-      <div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);margin-bottom:6px">
-        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.from || '')}</span>
-        <span style="white-space:nowrap">${costs.length === 8 ? `<span class="text-blue" style="font-weight:700">💧 ${(costs.reduce((a, b) => a + b, 0) / 8).toFixed(1)}</span> · ` : ''}saved ${new Date(d.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
-      </div>
+      ${title}
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">${facts}</div>
       <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px">${d.cards.map(c => deckTileHTML(c.name, c.form, art[c.name], 'deck-list-tile')).join('')}</div>
       ${missing.length ? `<div style="font-size:11px;color:var(--red);margin-top:6px">Not unlocked: ${missing.map(esc).join(', ')}</div>` : ''}
       <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px">
@@ -7508,8 +7535,32 @@ function savedDecksHTML() {
     </div>`;
   }).join('');
 }
+// Only the list: the search box keeps focus
+function redrawSaved() { const el = document.getElementById('saved-list'); if (el) el.innerHTML = savedListHTML(); }
+window.setSavedSearch = function(v) { _savedQuery = v; _savedNaming = ''; redrawSaved(); };
+window.clearSavedSearch = function() {
+  _savedQuery = '';
+  const box = document.getElementById('saved-search');
+  if (box) box.value = '';
+  redrawSaved();
+};
+window.nameSavedDeck = function(key) {
+  _savedNaming = key;
+  redrawSaved();
+  const box = document.getElementById('saved-name');
+  if (box) { box.focus(); box.select(); }
+};
+// An empty name goes back to where the deck came from
+window.saveDeckName = function() {
+  const list = loadSavedDecks(), d = list.find(d => d.key === _savedNaming), name = document.getElementById('saved-name')?.value.trim();
+  if (d) { if (name) d.name = name; else delete d.name; storeSavedDecks(list); }
+  nameSavedDeck('');
+};
 window.removeSavedDeck = function(key) {
-  storeSavedDecks(loadSavedDecks().filter(d => d.key !== key));
+  const list = loadSavedDecks();
+  if (!confirmUnsave(list.find(d => d.key === key))) return;
+  storeSavedDecks(list.filter(d => d.key !== key));
+  if (!loadSavedDecks().length) _savedQuery = '';
   renderDeckUpgradeScreen();
 };
 
@@ -9071,9 +9122,9 @@ function metaTroopsHTML(P) {
 
 // A card picker for the Stats cards: cards in 0.5%+ of decks, most used first
 const metaCardChoices = totals => totals.filter(t => t.share >= META_ROW_MIN).sort((a, b) => b.share - a.share);
-const metaCardSelect = (choices, sel, fn) => `<select onchange="${fn}(+this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:8px">
-    ${choices.map(t => `<option value="${t.id}"${t.id === sel ? ' selected' : ''}>${esc(t.name)} · ${mPct(t.share)}</option>`).join('')}
-  </select>`;
+const metaCardSelect = (choices, sel, fn) => cardPickBtnHTML(fn, {
+    items: choices.map(t => ({ id: t.id, name: t.name, img: allCards.find(c => c.id === t.id)?.iconUrls?.medium || '', note: mPct(t.share) })),
+    sel, under: () => document.querySelector('.meta-sticky'), pick: id => window[fn](id) }, 'margin-bottom:8px');
 // A card row with a figure and a win rate on the right
 const metaRateRow = (c, mid, rate) => `<div class="mu-row" data-card="${esc(c.name)}">
     ${c.card?.iconUrls?.medium ? `<img src="${c.card.iconUrls.medium}" alt="" loading="lazy" decoding="async">` : ''}
@@ -9462,9 +9513,7 @@ function metaTrendsHTML(P, totals) {
   const range = `<div class="seg" style="margin-bottom:8px">
         ${[['recent', 'Last 2 months'], ['all', 'All time']].map(([v, l]) => `<button class="${_metaTrendRange === v ? 'active' : ''}" onclick="setMetaTrendRange('${v}')">${l}</button>`).join('')}
       </div>`;
-  const picker = `<select onchange="setMetaTrend(+this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:8px">
-        ${choices.map(t => `<option value="${t.id}"${t.id === _metaTrendId ? ' selected' : ''}>${esc(t.name)} · ${mPct(t.share)}</option>`).join('')}
-      </select>`;
+  const picker = metaCardSelect(choices, _metaTrendId, 'setMetaTrend');
   const modeSeg = `<div class="seg" style="margin-bottom:8px">
         ${[['share', 'Share of decks'], ['win', 'Win rate']].map(([v, l]) => `<button class="${mode === v ? 'active' : ''}" onclick="setMetaTrendMode('${v}')">${l}</button>`).join('')}
       </div>`;
