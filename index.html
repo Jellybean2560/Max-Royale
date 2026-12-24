@@ -2002,7 +2002,8 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
     // head-to-head record — a failure there shouldn't stop the profile opening.
     const [data, battles] = (fromHistory && _modalProfiles[tag]) || await Promise.all([
       apiGet('/players/' + encodeURIComponent(tag)),
-      apiGet('/players/' + encodeURIComponent(tag) + '/battlelog').catch(() => [])
+      apiGet('/players/' + encodeURIComponent(tag) + '/battlelog').catch(() => []),
+      loadEventTitles()
     ]);
     if (seq !== _friendSeq) return;
     _modalProfiles[tag] = [data, battles];
@@ -2141,7 +2142,7 @@ function compareHTML(me, them) {
     [`Level ${MAX_LEVEL} Cards`, maxed(me), maxed(them)],
     ['Evolutions', a.evos, b.evos],
     ['Heroes', a.heroes, b.heroes],
-    ['Path of Legends', pol(me)?.leagueNumber || 0, pol(them)?.leagueNumber || 0, (v, d) => v ? polLeagueName(pol(d)) : '—'],
+    ['Ranked', pol(me)?.leagueNumber || 0, pol(them)?.leagueNumber || 0, (v, d) => v ? polLeagueName(pol(d)) : '—'],
     ['Wins', me.wins, them.wins],
     ['Win Rate', winRate(me), winRate(them), v => v + '%'],
     ['3-Crown Wins', me.threeCrownWins, them.threeCrownWins],
@@ -2848,7 +2849,8 @@ async function loadPlayer(tagOverride, opts = {}) {
     const [data, battles] = await Promise.all([
       apiGet('/players/' + encodeURIComponent(tag)),
       apiGet('/players/' + encodeURIComponent(tag) + '/battlelog').catch(() => []),
-      maybeLoadCards()
+      maybeLoadCards(),
+      loadEventTitles()
     ]);
     if (seq !== _loadPlayerSeq) return;
     _profileRefreshing = false;
@@ -3324,6 +3326,13 @@ function buildDeckMapFromBattles(battles, playerTag, { persist = true } = {}) {
     const team = (playerTag && (b.team||[]).find(p => p.tag === playerTag)) || (b.team||[])[0] || {};
     const d = (team.cards||[]).length === 8 && history.decks[deckKeyOf(team.cards)];
     if (d && b.battleTime && (!d.last || b.battleTime > d.last)) { d.last = b.battleTime; changed = true; }
+    // Counted under a vaguer mode name (see MODE_RENAMES)? Put the right one in its place.
+    // A deck may well have been on both Trophy Roads, so that one stays
+    const now = battleModeLabel(b), old = savedModeName(gameModeName(b));
+    if (d?.modes && old !== now && d.modes.some(m => savedModeName(m) === old)) {
+      const kept = old === 'Trophy Road' ? d.modes : d.modes.filter(m => savedModeName(m) !== old);
+      if (kept.length !== d.modes.length || !kept.includes(now)) { d.modes = kept.includes(now) ? kept : [...kept, now]; changed = true; }
+    }
   });
 
   if (changed && persist) {
@@ -3337,7 +3346,7 @@ function buildDeckMapFromBattles(battles, playerTag, { persist = true } = {}) {
     deckMap[key] = {
       key, cards: d.cards, variants: d.variants || {}, wins: d.wins, losses: d.losses, draws: d.draws,
       // Saved as labels; some were raw names before they got an override
-      modes: [...new Set((d.modes || []).map(m => GAME_MODE_OVERRIDES[m] || m))], last: d.last || '',
+      modes: [...new Set((d.modes || []).map(savedModeName))], last: d.last || '',
       elixir: d.elixirCount ? [d.elixirSum / d.elixirCount] : []
     };
   });
@@ -4255,7 +4264,7 @@ function renderDropRates() {
 // series of its own. Points are [time ms, value], oldest first.
 const TROPHY_HISTORY_KEY = 'cr_trophy_history_v1';
 const TROPHY_POINTS_MAX = 1000;
-const TROPHY_SERIES = { road: 'Trophies', pol: 'Path of Legends' };
+const TROPHY_SERIES = { road: 'Trophies', pol: 'Ranked' };
 const TROPHY_RANGES = { 7: '7 days', 30: '30 days', all: 'All' };
 // 1v1 Trophy Road: type 'trail' (the API's coarse type for most matchmade modes,
 // 2v2 included) with a Ladder game mode; older logs used type 'PvP'
@@ -4622,11 +4631,11 @@ function progressCardBody(scope) {
     || (base.league != null && cur.league != null && cur.league < base.league);
   if (newSeason) {
     const r = data.lastPathOfLegendSeasonResult;
-    rows.push(ovRow('Path of Legends', `New season${r?.leagueNumber ? ` <span class="text-muted">· last one ended in ${esc(polLeagueName(r))}${r.rank ? ` #${fmtNum(r.rank)}` : ''}${r.trophies ? ` · ⚔️ ${fmtNum(r.trophies)}` : ''}</span>` : ''}`));
+    rows.push(ovRow('Ranked', `New season${r?.leagueNumber ? ` <span class="text-muted">· last one ended in ${esc(polLeagueName(r))}${r.rank ? ` #${fmtNum(r.rank)}` : ''}${r.trophies ? ` · ⚔️ ${fmtNum(r.trophies)}` : ''}</span>` : ''}`));
   } else {
     if (base.league != null && cur.league != null && cur.league !== base.league)
       rows.push(ovRow('League', `${polLeagueName({ leagueNumber: base.league })} → <b>${polLeagueName({ leagueNumber: cur.league })}</b>`));
-    if (base.pol != null && cur.pol != null && cur.pol !== base.pol) rows.push(ovRow('Path of Legends', `${sign(cur.pol - base.pol)} <span class="text-muted">· ⚔️ ${fmtNum(cur.pol)}</span>`));
+    if (base.pol != null && cur.pol != null && cur.pol !== base.pol) rows.push(ovRow('Ranked', `${sign(cur.pol - base.pol)} <span class="text-muted">· ⚔️ ${fmtNum(cur.pol)}</span>`));
   }
   if (gold) rows.push(ovRow('Gold on Upgrades', `<span class="text-accent" style="font-weight:700">≈ ${fmtNum(gold)} 💰</span>`));
   const played = (cur.battles || 0) - (base.battles || 0), won = (cur.wins || 0) - (base.wins || 0);
@@ -4849,7 +4858,7 @@ function seasonCardBody(scope) {
   const rec = r => `${wldText(r)} · <span class="${rateCls(wldRate(r))}">${Math.round(wldRate(r) * 100)}%</span>`;
   const games = s.g[0] + s.g[1] + s.g[2], ranked = s.r[0] + s.r[1] + s.r[2];
   const rows = [ovRow('Battles', rec(s.g))];
-  if (ranked) rows.push(ovRow('Path of Legends', rec(s.r)));
+  if (ranked) rows.push(ovRow('Ranked', rec(s.r)));
   if (s.peak) rows.push(ovRow('Peak rating', `⚔️ ${fmtNum(s.peak)}`, 'text-accent'));
   // The finish: the API's last season result once this one has ended
   const lastRes = data.lastPathOfLegendSeasonResult, curRes = data.currentPathOfLegendSeasonResult;
@@ -5252,13 +5261,13 @@ const rateCls = r => r < 0.45 ? 'text-red' : r > 0.55 ? 'text-green' : '';
 function levelAdvantageHTML(data, battles, scope) {
   const lv = matchupEntry(data, battles).lv;
   const head = `<div style="${OV_SECTION_STYLE}">Level Advantage <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)">· ${lv?.n || 0} battle${lv?.n === 1 ? '' : 's'}</span></div>`;
-  if (!lv || lv.n < 3) return head + `<div style="font-size:12px;color:var(--muted)">Needs a few Trophy Road or Path of Legends battles — it fills in as ${scope === 'p' ? 'you play' : 'they play'}.</div>`;
+  if (!lv || lv.n < 3) return head + `<div style="font-size:12px;color:var(--muted)">Needs a few Trophy Road or Ranked battles — it fills in as ${scope === 'p' ? 'you play' : 'they play'}.</div>`;
   const avg = lv.sum / lv.n, abs = Math.abs(avg), who = scope === 'p' ? 'Your' : 'Their';
   const rows = [['ahead', '⬆️ Higher levels'], ['even', '⚖️ About even'], ['behind', '⬇️ Lower levels']].filter(([k]) => lv[k].some(Boolean));
   return head
     + `<div style="font-size:12px;margin-bottom:4px">${who} cards are on average <b class="${avg >= LEVEL_EVEN ? 'text-green' : avg <= -LEVEL_EVEN ? 'text-red' : ''}">${abs < 0.05 ? 'level with' : `${abs.toFixed(1)} level${abs.toFixed(1) === '1.0' ? '' : 's'} ${avg > 0 ? 'above' : 'below'}`}</b> the opponent's.</div>`
     + rows.map(([k, label]) => ovRow(label, `${wldText(lv[k])} · <span class="${rateCls(wldRate(lv[k]))}">${Math.round(wldRate(lv[k]) * 100)}%</span>`)).join('')
-    + `<div style="font-size:11px;color:var(--muted);margin-top:6px">Average card level of both decks · within ${LEVEL_EVEN} counts as even · Trophy Road and Path of Legends only</div>`;
+    + `<div style="font-size:11px;color:var(--muted);margin-top:6px">Average card level of both decks · within ${LEVEL_EVEN} counts as even · Trophy Road and Ranked only</div>`;
 }
 
 // ── Record per archetype: the opponent-card tally read for the win conditions
@@ -5548,7 +5557,7 @@ function battleStatsHTML(data, battles, scope = 'p') {
     ['momentum', '🔥', 'Momentum', momentumHTML(battles, scope)],
     ['boat', '⛵', 'Boat attacks', boatRecordHTML(data, battles, scope)],
     ['times', '🌙', 'Best play times', playTimesHTML(data, battles, scope)],
-    ['pol', '🏅', 'Path of Legends', pol.length ? `<div style="${OV_SECTION_STYLE}">Path of Legends</div>
+    ['pol', '🏅', 'Ranked', pol.length ? `<div style="${OV_SECTION_STYLE}">Ranked</div>
       ${pol.map(([label, r]) => { const detail = polLeagueDetail(r);
         return ovRow(label, `<div style="text-align:right">${polLeagueName(r)}${detail ? `<div style="font-size:11px;font-weight:400;color:var(--muted)">${detail}</div>` : ''}</div>`); }).join('')}` : ''],
     ['road', '🏆', 'Old Trophy Road', best || data.legacyTrophyRoadHighScore ? `<div style="${OV_SECTION_STYLE}">Old Trophy Road</div>
@@ -7013,8 +7022,8 @@ const _deckState = {};
 
 const DECK_MODE_LABELS = {
   trail: 'Trophy Road',
-  PvP: 'Ladder',
-  pathOfLegend: 'Path of Legends',
+  PvP: 'Trophy Road',
+  pathOfLegend: 'Ranked',
   boatBattle: 'Boat Battle',
   riverRacePvP: 'Clan War',
   riverRaceDuel: 'Clan War Duel',
@@ -7041,9 +7050,9 @@ function deckModeLabel(m) {
 // name). GAME_MODE_OVERRIDES rephrases a few to friendlier in-app wording.
 const GAME_MODE_OVERRIDES = {
   Ladder: 'Trophy Road',
-  Ranked1v1: 'Path of Legends',
-  Ranked1v1_GoldRush: 'Path of Legends (Gold Rush)',
-  Ranked1v1_CrownRush: 'Path of Legends (Crown Rush)',
+  Ranked1v1: 'Ranked',
+  Ranked1v1_GoldRush: 'Ranked (Gold Rush)',
+  Ranked1v1_CrownRush: 'Ranked (Crown Rush)',
   TeamVsTeam: 'Classic 2v2',
   // No English name in the official map
   CW_Battle_1v1: 'Clan War',
@@ -7051,14 +7060,17 @@ const GAME_MODE_OVERRIDES = {
   Ladder_GemRush: 'Gem Rush',
   GemRush_Tournament: 'Gem Rush',
   TeamVsTeamLadder_GemRush: '2v2 Gem Rush',
+  BotBattle: 'Bot Battle',
+  CardRelease: 'Card Release',
 };
 const GAME_MODE_NAMES = {'BlindDeck':'Blind Deck Challenge','DoubleElixir':'Double Elixir Battle','HeroChallenge_draft':'Heroes Challenge','DraftMode':'Draft Battle','Ladder':'Ladder','Friendly':'1v1 Battle','Training':'Training','Tournament':'Normal Battle','Challenge':'Normal Battle','DoubleElixir_Friendly':'Double Elixir Battle','DraftModeInsane':'Double Elixir Draft','TeamVsTeam':'2v2 Battle','RetroRoyale':'Retro Royale Challenge','CardRelease':'CardRelease','CardReleaseDraft':'Draft Battle','PvE':'Puzzle Royale','TvE':'Clan vs Enemy','PvE_Boss':'Puzzle Royale','PvE_Tutorial':'Puzzle Royale','TeamVsTeamDraft':'2v2 Draft Battle','TeamVsTeamLadder':'2v2 Battle','Overtime_Tournament':'Sudden Death Battle','GoldRush_Tournament':'Gold Rush','TeamVsTeamChallenge':'2v2 Challenge','TripleElixir_Tournament':'Triple Elixir Battle','RampUpElixir_Tournament':'Ramp Up Battle','TeamVsTeamCrowns':'2v2 Battle','TeamVsTeamDraftChallenge':'2v2 Draft Battle','Overtime_Friendly':'Sudden Death Battle','TripleElixir_Friendly':'Triple Elixir Battle','RampUpElixir_Friendly':'Ramp Up Battle','TeamVsTeam_DoubleElixir_Friendly':'2v2 Double Elixir','TeamVsTeam_DoubleElixir_Tournament':'2v2 Double Elixir','TeamVsTeam_Overtime_Friendly':'2v2 Sudden Death','TeamVsTeam_Overtime_Tournament':'2v2 Sudden Death','TeamVsTeam_RampUpElixir_Friendly':'2v2 Ramp Up','TeamVsTeam_RampUpElixir_Tournament':'2v2 Ramp Up','TeamVsTeam_DraftModeInsane_Friendly':'2v2 Double Elixir Draft','PickMode':'Mega Draft Challenge','TeamVsTeamLadder_GoldRush':'Gold Rush','Ladder_GoldRush':'Gold Rush','Touchdown':'Touchdown','TeamVsTeamLadder_GemRush':'TeamVsTeamLadder_GemRush','Ladder_GemRush':'Ladder_GemRush','GemRush_Tournament':'GemRush_Tournament','TeamVsTeam_Touchdown':'2v2 Touchdown','Touchdown_Draft':'Touchdown Draft','TeamVsTeam_Touchdown_Draft':'2v2 Touchdown Draft','MirrorDeck':'Mirror Battle','TeamVsTeam_MirrorDeck':'2v2 Mirror Battle','Friendly_FixedDeckOrder':'1v1 Fixed Deck Battle','TeamVsTeam_FixedDeckOrder':'2v2 Fixed Deck Battle','MirrorDeck_H':'Mirror Battle','TeamVsTeam_MirrorDeck_H':'2v2 Mirror Battle','KingOfTheHill':'King of the Hill','ModernRoyale':'Modern Royale','Overtime_Ladder':'Sudden Death Battle','DoubleElixir_Ladder':'Double Elixir Battle','TripleElixir_Ladder':'Triple Elixir Battle','NOTINUSE1':'2v2 Double Elixir','NOTINUSE2':'2v2 Double Elixir','Showdown_Friendly':'1v1 Showdown','Showdown_Ladder':'1v1 Showdown','TeamVsTeam_DoubleElixir_Ladder':'2v2 Double Elixir','TeamVsTeam_Overtime_Ladder':'2v2 Sudden Death','CaptureTower_Friendly':'Capture Tower','RampUpElixir_Ladder':'Ramp Up Battle','Rage_Friendly':'Rage Battle','MirrorDeck_CW':'Mirror Battle','Rage_Ladder':'Rage Battle','LavaFloor_Friendly':'Lava Floor Battle','Event_NewArena1':'Arena 1 Deckbuilding Challenge','Event_NewArena2':'Arena 2 Deckbuilding Challenge','Event_NewArena3':'Arena 3 Deckbuilding Challenge','Event_NewArena4':'Arena 4 Deckbuilding Challenge','Event_NewArena5':'Arena 5 Deckbuilding Challenge','Event_NewArena6':'Arena 6 Deckbuilding Challenge','Event_NewArena7':'Arena 7 Deckbuilding Challenge','Event_NewArena8':'Arena 8 Deckbuilding Challenge','Event_NewArena9':'Arena 9 Deckbuilding Challenge','Event_NewArena10':'Arena 10 Deckbuilding Challenge','Event_NewArena11':'Arena 11 Deckbuilding Challenge','Rage_Tournament':'Rage Battle','ClassicDecks_Friendly':'Classic Decks Battle','TeamVsTeam_Rage_Ladder':'2v2 Rage Mode','ThreeVsThree':'3v3','ThreeVsThreeHeist':'3v3 Heist','Heist_Friendly':'Heist','Heist_Draft':'Heist Draft','Event_Shocktober':'Shocktober Challenge','HeroChallenge1v1':'Heroes Challenge','TeamVsTeam_TripleElixir_Ladder':'Triple Elixir Battle','Heist_Tournament':'Heist','SpawnPigsMode_Friendly':'Hog Race','ClanWarMiniCollection_Friendly':'Clan War Deck Mode','ClassicDecks_Helsinki2016':'Classic Decks: Helsinki 2016','ClassicDecks_KingsCup1':"Classic Decks: King's Cup 1",'ClanWarMiniCollection_Ladder':'Clan War Deck Mode','ClanWarMiniCollection_Tournament':'Clan War Deck Mode','Boosts_Friendly':'Random Boosts','Snowball_bombardment':'Snowball bombardment','RampUpElixirSpawnPigsMode_Friendly':'Hog Race','DraftSpawnPigsMode_Friendly':'Hog Race','RampUpElixirSpawnPigsMode_Tournament':'Hog Race','EventDeckrSpawnPigsMode_Tournament':'Hog Race','RampUpElixirEventDeckSpawnPigsMode_Friendly':'Hog Race','RampUpElixirDraftSpawnPigsMode_Friendly':'Hog Race','TeamVsTeamSpellSupportDraft':'2v2 Draft Battle','RampFatigue':'Ramp Up Fatigue Mode','TestBuff':'Snowball bombardment','HeroChallenge_draft2':'Heroes Challenge','HeroChallenge_draft3':'Heroes Challenge','ElixirCollectorCapture_Friendly':'1v1 Battle','CaptureTheEgg_Friendly':'1v1 Battle','DoubleDeck_Friendly':'Mega Deck','DoubleDeck_Tournament':'Mega Deck','RampUpElixirRageJacksMode_Tournament':'Lumberjack Rush','EventDeck_Rage_SpawnJacks_Friendly':'Lumberjack Rage Rush','Draft_Rage_SpawnJacks_Friendly':'Lumberjack Rage Draft','ElixirCollectorCapture_Tournament':'Elixir Capture','CaptureTheEgg_Tournament':'Dragon Hunt','Obstacles_Friendly':'1v1 Battle','Mega_Boss_PVE':'1v1 Battle','CaptureTheFish_Friendly':'1v1 Battle','RockyBoat_Friendly':'1v1 Battle','BlindDeck_FloodHounds':'Take To The Skies','Neutral_Fisherman':'1v1 Battle','ClassicDecks2_Friendly':'Classic Decks Battle','Heist_Ladder':'Heist','RampUpElixirSpawnWBsMode_Tournament':'Wall Breaker Party','RampUpElixirSpawnWBsMode_Ladder':'Wall Breaker Party','RampUpElixirSpawnWBsMode_Draft':'Wall Breaker Party Draft','RampUpElixirSpawnWBsMode_2v2_Tournament':'2v2 Wall Breaker Party','RampUpElixirSpawnWBsMode_2v2_Draft':'2v2 Wall Breaker Party Draft','RampUpElixirSpawnWBsMode_2v2_Ladder':'2v2 Wall Breaker Party','RampUpElixirSpawnWBsMode_Friendly':'Wall Breaker Party','NeutralFisherman_Friendly':'Wild Fisherman Battle','NeutralFisherman_Tournament':'Wild Fisherman Battle','NeutralFisherman_Ladder':'Wild Fisherman Battle','NeutralFisherman_Draft':'Wild Fisherman Draft','NeutralFisherman_Draft_2v2':'2v2 Wild Fisherman Draft','NeutralFisherman_Ladder_2v2':'2v2 Wild Fisherman Battle','NeutralFisherman_Tournament_2v2':'2v2 Wild Fisherman Battle','NeutralFisherman_Friendly_2v2':'2v2 Wild Fisherman Battle','CaptureTheFish_Tournament':"Fisherman's Catch",'BlindDeck_FloodHounds_2v2':'Take To The Skies','EventDeck_LegsAndSpells':'Legendary Party','RampUpElixirSpawnGuardsMode_Tournament':'Grave Guards','RampUpElixirSpawnGuardsMode_Ladder':'Grave Guards','RampUpElixirSpawnGuardsMode_Draft':'Grave Guards Draft','RampUpElixirSpawnGuardsMode_2v2_Tournament':'2v2 Grave Guards','RampUpElixirSpawnGuardsMode_2v2_Draft':'2v2 Grave Guards Draft','RampUpElixirSpawnGuardsMode_2v2_Ladder':'2v2 Grave Guards','RampUpElixirSpawnGuardsMode_Friendly':'Grave Guards','SpawnGuardsMode_Tournament':'Grave Guards','SpawnGuardsMode_Ladder':'Grave Guards','SpawnGuardsMode_Draft':'Grave Guards Draft','SpawnGuardsMode_2v2_Tournament':'2v2 Grave Guards','SpawnGuardsMode_2v2_Draft':'2v2 Grave Guards Draft','SpawnGuardsMode_2v2_Ladder':'2v2 Grave Guards','SpawnGuardsMode_Friendly':'Grave Guards','SpawnSkeletonsMode_Tournament':'Grave Guards','SpawnSkeletonsMode_Ladder':'Grave Guards','SpawnSkeletonsMode_Draft':'Grave Guards Draft','SpawnSkeletonsMode_2v2_Tournament':'2v2 Grave Guards','SpawnSkeletonsMode_2v2_Draft':'2v2 Grave Guards Draft','SpawnSkeletonsMode_2v2_Ladder':'2v2 Grave Guards','SpawnSkeletonsMode_Friendly':'Grave Guards','NOTINUSE3':'2v2 Double Elixir','RampUpElixirSpawnBanditMode_Tournament':'Bandit Dash!','RampUpElixirSpawnBanditMode_Ladder':'Bandit Dash!','RampUpElixirSpawnBanditMode_Draft':'Bandit Dash!','RampUpElixirSpawnBanditMode_2v2_Tournament':'2v2 Bandit Dash!','RampUpElixirSpawnBanditMode_2v2_Draft':'2v2 Bandit Dash Draft!','RampUpElixirSpawnBanditMode_2v2_Ladder':'2v2 Bandit Dash!','RampUpElixirSpawnBanditMode_Friendly':'Bandit Dash!','RampUpElixirSpawnGhostMode_Tournament':'Ghost Parade','RampUpElixirSpawnGhostMode_Ladder':'Ghost Parade','RampUpElixirSpawnGhostMode_Draft':'Ghost Parade Draft','RampUpElixirSpawnGhostMode_2v2_Tournament':'2v2 Ghost Parade','RampUpElixirSpawnGhostMode_2v2_Draft':'2v2 Ghost Parade Draft','RampUpElixirSpawnGhostMode_2v2_Ladder':'2v2 Ghost Parade','RampUpElixirSpawnGhostMode_Friendly':'Ghost Parade','RampUpElixirSkeletonParty_Friendly':'Grave Guards','RampUpElixirSkeletonParty_Draft':'Grave Guards Draft','RampUpElixirSkeletonParty_2v2':'2v2 Grave Guards','RampUpElixirSkeletonParty_2v2_Tournament':'2v2 Grave Guards','RampUpElixirSkeletonParty_Tournament':'Grave Guards','RampUpElixirSkeletonParty_Ladder':'Grave Guards','LegendaryParty_Blind':'Legendary Party','Draft_Competitive':'Triple Draft','RampUpElixirSpawnPigsMode_Ladder':'Hog Race','RampUpElixirSpawnPigsMode_2v2_Ladder':'Hog Race 2v2','RampUpElixirRageJacksMode_Ladder':'Lumberjack Rush','RampUpElixirRageJacksMode_2v2_Ladder':'Lumberjack Rush 2v2','CrownRush_Tournament':'Crown Rush','TeamVsTeamLadder_CrownRush':'Crown Rush','Ladder_CrownRush':'Crown Rush','Event_ElixirGolemTease':'Meet the Elixir Golem','Touchdown_MegaDeck_Challenge':'Touchdown','Touchdown_MegaDeck_Ladder':'Touchdown','RampUpElixirSpawnRamRiders_2v2_Tournament':'Ram Rider Rush!','RampUpElixirSpawnRamRiders_2v2_Ladder':'Ram Rider Rush!','Blind_LuckyLadies_Friendly':'Lucky Lady Decks!','Event_FirecrackerTease':'Firecracker Training!','RampUpElixirSpawnBalloons_2v2_Tournament':'Balloon Festival','RampUpElixirSpawnBalloons_2v2_Ladder':'Balloon Festival','RampUpElixirSpawnBalloons_Tournament':'Balloon Festival','RampUpElixirSpawnBalloons_Ladder':'Balloon Festival','ElixirCollectorCapture_Ladder':'Elixir Capture','CaptureTheEgg_Ladder':'Dragon Hunt','RampUpElixirDeliveryDrop_Tournament':'Royal Delivery Drop','EventDeck_4orLess_TripleElixir':"SirTag's Cycle Mayhem",'RampUpElixirSpawnEBarbMode_Tournament':'EBarb Rush!','7xElixir_Tournament':"Legendaray's Infinite Elixir",'RampUpElixirSpawnSparkyMode_Tournament':"WithZack's Sparky Shocker",'EventDeck_RoyalBirthday':'Royal Birthday Build-a-Deck!','RampUpElixirDeliveryDrop_Ladder':'Royal Delivery Drop','RampUpElixirSpawnRascals_2v2_Tournament':'Rascal Girl Brawl','RampUpElixirSpawnRascals_2v2_Ladder':'Rascal Girl Brawl','RampUpElixirSpawnRascals_Tournament':'Rascal Girl Brawl','RampUpElixirSpawnRascals_Ladder':'Rascal Girl Brawl','RampUpElixirSpawnEGolems_2v2_Tournament':"Nery's Elixir Extravaganza!",'RampUpElixirSpawnEGolems_2v2_Ladder':"Nery's Elixir Extravaganza!",'RampUpElixirSpawnEGolems_Tournament':"Nery's Elixir Extravaganza!",'RampUpElixirSpawnEGolems_Ladder':"Nery's Elixir Extravaganza!",'RampUpElixirSpawnEGolems_Friendly':"Nery's Elixir Extravaganza!",'RampUpElixirSpawnEBarbMode_Friendly':'EBarb Rush!','7xElixir_Friendly':"Legendaray's Infinite Elixir",'RampUpElixirSpawnSparkyMode_Friendly':"WithZack's Sparky Shocker",'7xElixir_Party':"Legendaray's Infinite Elixir",'RampUpElixirSpawnPrinces_2v2_Tournament':'2v2 Prince Joust','RampUpElixirSpawnPrinces_2v2_Ladder':'2v2 Prince Joust','RampUpElixirSpawnPrinces_Tournament':'Prince Joust','RampUpElixirSpawnPrinces_Ladder':'Prince Joust','RampUpElixirSpawnPrinces_Friendly':'Prince Joust','RampUpElixirSpawnSkeleDrags_2v2_Tournament':'2v2 Skeleton Dragon Invasion','RampUpElixirSpawnSkeleDrags_2v2_Ladder':'2v2 Skeleton Dragon Invasion','RampUpElixirSpawnSkeleDrags_Tournament':'Skeleton Dragon Invasion','RampUpElixirSpawnSkeleDrags_Ladder':'Skeleton Dragon Invasion','RampUpElixirSpawnSkeleDrags_Friendly':'Skeleton Dragon Invasion','RampUpElixirSpawnFirecracker_2v2_Tournament':'2v2 Firecracker Firefight','RampUpElixirSpawnFirecracker_2v2_Ladder':'2v2 Firecracker Firefight','RampUpElixirSpawnFirecracker_Tournament':'Firecracker Firefight','RampUpElixirSpawnFirecracker_Ladder':'Firecracker Firefight','RampUpElixirSpawnFirecracker_Friendly':'Firecracker Firefight','RampUpElixirSpawnHealSpirits_Friendly':'Heal Spirit Sprint','RampUpElixirSpawnHealSpirits_Ladder':'Heal Spirit Sprint','RampUpElixirSpawnHealSpirits_Tournament':'Heal Spirit Sprint','GIANT_Rage_Buff_Tournament':'Stop The Giant!','MirrorDeck_Friendly':'Mirror Battle','GlobalHeal_NoBuildings_Tournament':'The Floor Is Healing!','Archetype_Beatdown_Tournament':'Master the Deck... Beatdown!','Archetype_Bridgespam_Tournament':'Master the Deck... Bridge Spam!','Archetype_Siege_and_Air_Tournament':'Master the Deck... Beatdown!','Archetype_Tower_Damage_Tournament':'Master the Deck... Tower Damage!','Archetype_High_Damage_Tournament':'Master the Deck... High Damage!','7xElixir_Ladder':"Legendaray's Infinite Elixir",'RampUpElixirSpawnSparkyMode_Ladder':"WithZack's Sparky Shocker",'RampUpElixirSpawnEBarbMode_Ladder':'EBarb Rush!','MortarCapture_Ladder':'Capture the Mortar','Duel_1v1_Party':'Duel','ClanWar_BoatBattle':'Boat Battle','CW_Duel_1v1':'Duel','CW_Battle_1v1':'CW_Battle_1v1','CW_BotTrainer_1v1':'CW_BotTrainer_1v1','BotBattle':'BotBattle','RampUpElixirSpawnFireSpirits_Friendly':'Fire Spirit Sprint','RampUpElixirSpawnFireSpirits_Ladder':'Fire Spirit Sprint','RampUpElixirSpawnFireSpirits_Tournament':'Fire Spirit Sprint','RAMRIDER_Rage_Buff_Tournament':'Ram Rager','MortarCapture_Friendly':'Capture the Mortar','MortarCapture_Tournament':'Capture the Mortar','RampUpElixirFireSpiritsParty_Ladder':'Royal Delivery Drop','Electro_Spirit_Tournament':'Electro Spirit Build-a-Deck','MEGAKNIGHT_Rage_Buff_Tournament':'Mega Rage Challenge','Fantasy_Royale_Challenge_2020_Predefined':'CRL World Finals Challenge','RampUpElixirSpawnPigsMode_WithMotherWitch_Tournament':'Hog Race','PEKKA_Invis_Buff_Tournament':'Stealth P.E.K.K.A!','Princess_Tournament':'Princess Build-a-Deck','Prince_Tournament':'Prince Build-a-Deck','RampUpElixirSpawnYetAnotherSkeletons_Tournament':'Totally Normal Game Mode','TeamVsTeam_TripleElixir_Friendly':'Triple Elixir Battle','TeamVsTeam_Rage_Friendly':'2v2 Rage Mode','Event_SkeletonKing_Tease':'Skeleton King is here, mortals!','Event_ArcherQueen_Tease':'Kneel before the Queen!','Event_GoldenKnight_Tease':'The most handsome knight in the Clash Universe has joined the Arena!','Challenge_AllCards_EventDeck':'Normal Battle','DoubleElixir_AllCards_EventDeck':'Double Elixir Battle','TripleElixir_AllCards_EventDeck':'Triple Elixir Battle','Rage_AllCards_EventDeck':'Rage Battle','RampUpElixir_AllCards_EventDeck':'Ramp Up Battle','Overtime_AllCards_EventDeck':'Sudden Death Battle','Event_NewArena12':'Arena 12 Deckbuilding Challenge','Event_NewArena13':'Arena 13 Deckbuilding Challenge','Event_NewArena14':'Arena 14 Deckbuilding Challenge','Event_NewArena15':'Arena 15 Deckbuilding Challenge','Event_SuperLavaHound':'Super Lava Hound Challenge','Event_ValentinesDay_MagicArcher_and_Princess_EventDeck':'Love Conquers All Challenge','Event_RandomElixir_Ladder':'Random Elixir Mode','Boosts_LevelUp_Permanent_Friendly':'Random Boosts','Boosts_Rage_Permanent_Friendly':'Random Boosts','Boosts_Heal_Permanent_Friendly':'Random Boosts','SpawnSpells_Friendly':'Hog Race','Event_MightyMiner_Tease':'So Mighty, so Miner!','Event_MiningTime_MightyMiner_and_Miner_EventDeck':'A Mighty Miner arrives precisely where he means to. Sometimes.','SpawnPoison_Friendly':'Hog Race','Event_SuperWitch':'Super Witch Challenge','GIANTSKELE_Rage_Buff_Tournament':'Giant Skeleton Rage Challenge','Event_GoblinsVsSkeletons':"Gob-arian's Revenge!",'Duel_1v1_Friendly':'Duel','PickBan_1v1_Friendly':'Ban Pick (Duel)','Duel_1v1_Tournament':'Duel','Event_SuperMiniPekka_PancakesSpawn':'Super Mini P.E.K.K.A Challenge','Event_SuperMiniPekka':'Super Mini P.E.K.K.A Challenge','Event_Barbarian_Barrel_Spawn':'Barbarian Barrel Spawn Challenge','Event_BarbarianLauncher':'Barbarian Launcher Challenge','Touchdown_ClanWar':'Touchdown','MirrorDeck_3Elixir':'Random Elixir Mode','Ranked1v1':'Ranked1v1','YetAnotherBat_Tournament':'Totally Normal Game Mode','Event_Monk_Tease':'Monk see, Monk do.','Event_Phoenix_Tease':'What came first, the Phoenix or the egg?','Ranked1v1_GoldRush':'Gold Rush','Ranked1v1_CrownRush':'Crown Rush','SpawnPhoenixMode_Tournament':'Flight of the Phoenixes','Event_Monk_Meta':'Reflect and Deflect','GlobalClone_Friendly':'The Floor Is Clone spell!','Event_SantaHogRider':'Random Boosts','PickMode_Tournament':'Mega Draft Challenge','Event_SuperMagicArcher':'Super Magic Archer Challenge','Event_SuperIceGolemite':'Super Ice Golem Challenge','CommunityBan2023_Tournament':'Normal Battle','CaptureTheSparky_Friendly':'1v1 Battle','GoblinOutbreak_1':'Goblin Outbreak Part 1','GoblinOutbreak_2':'Goblin Outbreak Part 2','GoblinOutbreak_3':'Goblin Outbreak Part 3','GoblinOutbreak_4':'Goblin Outbreak Part 4','Event_GoblinPartyHut':'Party Hut Challenge','Event_GoblinPartyRocket':'Party Rocket Challenge','Event_SuperArcher':'Super Archer Challenge','PickMode_Tournament_GoldRush':'Mega Draft Challenge','PickMode_Tournament_CrownRush':'Mega Draft Challenge','Showdown_AllCards_EventDeck':'1v1 Showdown','Draft_Competitive_SuperCards':'Triple Draft','Event_SuperArcher_SpawnGolem':'Super Archer vs Golem','CaptureTheQueen_Friendly':'1v1 Battle','BattleGround':'Boost Fields','Event_SuperArcher_SpawnGolem_2':'Super Archer vs Golem','Event_SuperHogRider_Terry':'Super Champion Battle','Event_Mega_Monk':'Mega Monk','ClassicDecks_Champion_Friendly':'Classic Decks Battle','Neutral_Rock_Barbarians':'Rock Barbarian','Evo_Firecracker_Challenge':'Firecracker Evolution Challenge','Evo_Barbarian_Challenge':'Barbarians Evolution Challenge','Evo_Skeleton_Challenge':'Skeletons Evolution Challenge','Evo_RoyalGiant_Challenge':'Royal Giant Evolution Challenge','Event_Evo_Barb':'Barbarous Barbarians','Event_Evo_Barb_FC':'Rage and Fire','Event_Evo_Barb_FC_RG':'Triple Threat','Event_Evo_All':'Evolutions Free-for-all','TeamVsTeam_RockArena':'2v2 Battle','Event_DarkElixir_Spawn':'Dark Elixir','Event_Evo_Mortar':'Goblin Delivery','Event_Fixed_Sparky':'Go Sparky, Go!','Event_Evo_Knight':'Knightly Armor','Event_HP_Regen_Tower':'Timeless Towers!','Challenge_AllCards_EventDeck_Evo':'Normal Battle','Overtime_AllCards_EventDeck_Evo':'Sudden Death Battle','Event_Chess_Board':'Chess Royale','Event_Evo_RoyalRecruits':'Royaler Recruits!','Event_Prince_Buff':'Knight on a Horse','Event_RestlessDead':'Restless Dead','Event_MysteryBuff':'Spooky Buffs','Event_TrickOrTreat':'Trick or Treat','Event_GlobalCurse':'Deathly Bacon'};
-function battleModeLabel(b) {
+// The mode's own name, whatever kind of battle it was used in
+function gameModeName(b) {
   const gm = b.gameMode?.name || '';
   if (GAME_MODE_OVERRIDES[gm]) return GAME_MODE_OVERRIDES[gm];
   if (GAME_MODE_NAMES[gm])     return GAME_MODE_NAMES[gm];
   // Heuristics for any mode not in the table
-  if (/Ranked|PathOfLegend/i.test(gm)) return 'Path of Legends';
+  if (/Ranked|PathOfLegend/i.test(gm)) return 'Ranked';
   if (/TeamVsTeam|2v2|Duo/i.test(gm))  return /Friendly/i.test(gm) ? 'Friendly 2v2' : 'Classic 2v2';
   if (/BoatBattle/i.test(gm))          return 'Boat Battle';
   if (/Duel/i.test(gm))                return 'Duel';
@@ -7071,6 +7083,82 @@ function battleModeLabel(b) {
   if (gm) return gm.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
   return deckModeLabel(b.type || '');  // last-resort fallback to the coarse type
 }
+
+// Event names straight from the game: /events lists the running ones, and a battle
+// carries its event's tag. Titles are kept, so battles of an event that just ended
+// (and events newer than this code) still get their name.
+const EVENTS_KEY = 'cr_events_v1', EVENTS_EVERY = 3 * 3600000;
+let _events = null;
+function eventTitles() {
+  if (!_events) {
+    try { _events = JSON.parse(localStorage.getItem(EVENTS_KEY) || 'null'); } catch(e) {}
+    if (!_events?.titles) _events = { at: 0, titles: {} };
+  }
+  return _events;
+}
+// Never fails and never holds a profile up for long
+function loadEventTitles() {
+  if (Date.now() - eventTitles().at < EVENTS_EVERY) return Promise.resolve();
+  const load = apiGet('/events').then(list => {
+    const titles = { ..._events.titles };
+    (Array.isArray(list) ? list : []).forEach(e => { if (e.eventTag && e.title) { delete titles[e.eventTag]; titles[e.eventTag] = String(e.title).trim(); } });
+    _events = { at: Date.now(), titles: Object.fromEntries(Object.entries(titles).slice(-100)) };
+    localStorage.setItem(EVENTS_KEY, JSON.stringify(_events));
+  }).catch(() => {});
+  return Promise.race([load, new Promise(r => setTimeout(r, 2500))]);
+}
+// Events whose title isn't on the device: what the game called them (Dec 2026)
+const EVENT_MODE_NAMES = {
+  Showdown_Friendly: 'Classic 1v1',
+  Crazy_Arena_Legendary: 'Legends of C.H.A.O.S',
+  Chaos_1v1_Draft: 'C.H.A.O.S Draft',
+  Competitive_Multideck: 'Grand Duel',
+};
+const MODE_RULES = { '7xElixir': '7x Elixir', TripleElixir: 'Triple Elixir', DoubleElixir: 'Double Elixir', Overtime: 'Sudden Death', RampUpElixir: 'Ramp Up', Rage: 'Rage' };
+const PLAIN_MODES = /^(Friendly|Tournament|Challenge|Ladder|TeamVsTeam|TeamVsTeamLadder|CW_Battle_1v1)$/;
+// A mode Supercell's map doesn't have, made readable
+const prettyMode = gm => gm.replace(/_(All|NoSet|Friendly|Ladder|Tournament)$/, '').replace(/_?1v1(?=_|$)/, '').replace(/_/g, ' ')
+  .replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\bChaos\b/g, 'C.H.A.O.S').trim();
+// Special rules in a clan war, tournament or friendly battle: "Sudden Death"; '' for a plain one
+function modeRule(b) {
+  const gm = b.gameMode?.name || '';
+  if (!gm || PLAIN_MODES.test(gm)) return '';
+  const rule = gm.match(/^(?:TeamVsTeam_)?([A-Za-z0-9]+)_(?:Friendly|Ladder|Tournament)$/)?.[1];
+  if (MODE_RULES[rule]) return MODE_RULES[rule];
+  if (EVENT_MODE_NAMES[gm] && !GAME_MODE_NAMES[gm]) return EVENT_MODE_NAMES[gm];
+  return (GAME_MODE_OVERRIDES[gm] || GAME_MODE_NAMES[gm] || prettyMode(gm)).replace(/^[12]v[12] | (Battle|Challenge)$/g, '');
+}
+// What a battle was, as the game calls it. The type says what kind it is; the mode
+// alone doesn't: a clan war battle can be played in Overtime_Ladder and a tournament
+// in Showdown_Friendly
+function battleModeLabel(b) {
+  const gm = b.gameMode?.name || '', two = (b.team || []).length === 2;
+  const withRule = kind => { const rule = modeRule(b); return rule ? `${kind} (${rule})` : kind; };
+  switch (b.type) {
+    case 'boatBattle': return 'Boat Battle';
+    case 'riverRacePvP': return withRule('Clan War');
+    case 'riverRaceDuel': return 'Clan War Duel';
+    case 'riverRaceDuelColosseum': return 'Colosseum Duel';
+    case 'pathOfLegend': return GAME_MODE_OVERRIDES[gm] || 'Ranked';
+    case 'PvP': return /^Ladder$/.test(gm) || !gm ? 'Trophy Road' : gameModeName(b);
+    case 'friendly': case 'clanMate': case 'clanMate2v2': case 'casual1v1': case 'casual2v2':
+      return withRule(two ? 'Friendly 2v2' : 'Friendly 1v1');
+  }
+  if (b.type === 'tournament' || b.tournamentTag) return withRule(two ? 'Tournament 2v2' : 'Tournament');
+  // From 14,000 trophies the road goes on as the seasonal one, with type trail
+  const name = eventTitles().titles[b.eventTag] || b.challengeTitle || EVENT_MODE_NAMES[gm]
+    || (b.type === 'trail' && gm === 'Ladder' ? 'Seasonal Trophy Road' : gm === 'Challenge' ? 'Challenge'
+      : GAME_MODE_NAMES[gm] || GAME_MODE_OVERRIDES[gm] || !gm || /Ranked|Challenge|2v2|TeamVsTeam/.test(gm) ? gameModeName(b) : prettyMode(gm));
+  return two && !/2v2/i.test(name) ? `${name} (2v2)` : name;
+}
+// Mode names saved with a deck before Dec 2026, by the mode alone → the name now
+const MODE_RENAMES = {
+  'Path of Legends': 'Ranked', 'Path of Legends (Gold Rush)': 'Ranked (Gold Rush)', 'Path of Legends (Crown Rush)': 'Ranked (Crown Rush)',
+  '1v1 Showdown': 'Classic 1v1', '1v1 Battle': 'Friendly 1v1', 'Normal Battle': 'Tournament or Challenge', Ladder: 'Trophy Road',
+  'Crazy Arena Legendary': 'Legends of C.H.A.O.S', 'Chaos 1v1 Draft': 'C.H.A.O.S Draft', 'Competitive Multideck': 'Grand Duel',
+  "Legendaray's Infinite Elixir": '7x Elixir', 'Sudden Death Battle': 'Sudden Death', 'Ramp Up Battle': 'Ramp Up', 'Triple Elixir Battle': 'Triple Elixir',
+};
+const savedModeName = m => MODE_RENAMES[m] || GAME_MODE_OVERRIDES[m] || m;
 
 // ── Decks tab filters: a card search and a Filters panel, like the Battle Log's.
 // mode: a battle mode it was played in; games: at least so many; days: played in
@@ -7672,7 +7760,7 @@ function drawMeta() {
       <button onclick="toggleMetaInfo()" aria-expanded="${_metaInfoOpen}" id="meta-info-btn"><span>${flag ? `<b style="color:var(--text)">${flag}</b> · ` : ''}${P.season ? `${metaSeasonName(P.season.start)} season · ${fmtNum(P.season.matches)} matches` : `${fmtNum(m.matches)} matches · ${metaStatsTime(m.updated)}`}</span><span id="meta-info-caret">${_metaInfoOpen ? '▴' : '▾'}</span></button>
     </div>
     <div class="card" id="meta-info-more" style="font-size:13px;line-height:1.5;${_metaInfoOpen ? '' : 'display:none'}">
-      Ranked matches of the <b>global top 1,000</b> Path of Legends players, last ${m.window_days} days.
+      Ranked matches of the <b>global top 1,000</b> players, last ${m.window_days} days.
       <div style="margin-top:4px"><b>${fmtNum(m.matches)}</b> matches · stats from ${metaStatsTime(m.updated)}${young ? ` · collecting since ${dateOf(m.started)} (full week from ${dateOf(m.started + m.window_days * 864e5)})` : ''}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:4px">${metaNextText(m)}</div>
       ${metaHealthHTML()}
@@ -7838,7 +7926,7 @@ function metaFilterPanelHTML() {
       + seasons.map(x => opt(x.start, `📅 ${metaSeasonName(x.start)} season${x.end > Date.now() ? ' · so far' : ''}`, _metaPeriod)).join('')) : ''}
     ${v === 'players' ? label('Leaderboard') + sel('board', opt('', '🌍 Global top 1,000', country)
       + (boards.length ? `<optgroup label="Other game modes">${boards.map(l => opt(`lb:${l.id}`, `🎮 ${esc(l.name)}`, country)).join('')}</optgroup>` : '')
-      + `<optgroup label="Countries · Path of Legends">${countries.map(l => opt(l.id, `${countryFlag(l.countryCode)} ${esc(l.name)}`, country)).join('')}</optgroup>`
+      + `<optgroup label="Countries · Ranked">${countries.map(l => opt(l.id, `${countryFlag(l.countryCode)} ${esc(l.name)}`, country)).join('')}</optgroup>`
       + (country && !(country.startsWith('lb:') ? boards : countries).length ? opt(country, metaBoardName(country), country) : '')) : ''}
     ${v === 'cards' ? label('Show') + chips('kind', Object.entries(META_KINDS), _metaKind) : ''}
     ${country ? '' : label('Sort by') + chips('sort', metaSortsFor(v, P), _metaSort[v])}
@@ -9453,7 +9541,7 @@ function metaYourGamesHTML(P, prof, mine, exact) {
       ${row(`💥 Tower damage dealt${hn ? '' : ' <span class="text-muted" style="font-size:11px">(ranked)</span>'}`, hn ? dealt / hn : null, top.dealt, num, true)}
       ${row('🏰 Tower damage taken', hn ? taken / hn : null, top.taken, num, false)}
       ${row('💧 Elixir leaked', ln ? leak / ln : null, top.leak, dec, false)}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">${hn ? `Tower damage from your ${hn} Path of Legends game${hn === 1 ? '' : 's'}` : 'Tower damage needs Path of Legends games — tower HP elsewhere depends on your levels'}.</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px">${hn ? `Tower damage from your ${hn} Ranked game${hn === 1 ? '' : 's'}` : 'Tower damage needs Ranked games — tower HP elsewhere depends on your levels'}.</div>
     </div>`;
 }
 
@@ -10057,12 +10145,12 @@ function metaCountryHTML(id) {
   const loc = mode ? null : (loadLocations() || []).find(l => String(l.id) === id);
   const where = mode ? `🎮 ${esc(mode.name)}` : loc ? `${countryFlag(loc.countryCode)} ${esc(loc.name)}` : 'this country';
   if (!b?.players) {
-    if (b?.error) return `<div class="error-msg">${b.error === 'notfound' ? (mode ? `The ${esc(mode.name)} leaderboard isn't available right now.` : `No Path of Legends leaderboard for ${where} right now.`) : esc(b.error)}</div>`;
+    if (b?.error) return `<div class="error-msg">${b.error === 'notfound' ? (mode ? `The ${esc(mode.name)} leaderboard isn't available right now.` : `No Ranked leaderboard for ${where} right now.`) : esc(b.error)}</div>`;
     loadCountryBoard(id);
     return '<div class="spinner"></div>';
   }
   if (Date.now() - b.savedAt > COUNTRY_BOARD_MAX_AGE) loadCountryBoard(id);
-  if (!b.players.length) return `<div class="empty-msg">${mode ? `Nobody is on the ${esc(mode.name)} leaderboard yet.` : `Nobody from ${where} is on the Path of Legends leaderboard yet.`}</div>`;
+  if (!b.players.length) return `<div class="empty-msg">${mode ? `Nobody is on the ${esc(mode.name)} leaderboard yet.` : `Nobody from ${where} is on the Ranked leaderboard yet.`}</div>`;
   if (!_metaTop) loadMetaTop();  // for global ranks and main decks
   const top = Object.fromEntries((_metaTop?.data?.players || []).map(p => [p[0], p]));
   const mine = new Set(getSavedAccounts().map(a => a.tag));
@@ -10075,7 +10163,7 @@ function metaCountryHTML(id) {
   const shown = list.slice(0, _metaShown);
   return (q || mode ? '' : metaYourRankHTML(b.players, `in ${where}`, `${where}'s top ${fmtNum(b.players.length)}`))
     + (mode ? metaModeRankHTML(b.players, mode) : '')
-    + `<div style="font-size:11px;color:var(--muted);margin:-2px 0 8px">${mode ? `The ${esc(mode.name)} leaderboard` : `${where}'s Path of Legends leaderboard (Ultimate Champion)`}, ${fmtNum(b.players.length)} players · live from the game. 🌍 = global Path of Legends rank${mode ? '' : ', with the main deck for players in its top 1,000'}.</div>`
+    + `<div style="font-size:11px;color:var(--muted);margin:-2px 0 8px">${mode ? `The ${esc(mode.name)} leaderboard` : `${where}'s Ranked leaderboard (Ultimate Champion)`}, ${fmtNum(b.players.length)} players · live from the game. 🌍 = global rank${mode ? '' : ', with the main deck for players in its top 1,000'}.</div>`
     + shown.map(([tag, name, clan, rank, rating]) => {
       const label = mine.has(tag) ? 'You' : friends.has(tag) ? 'Friend' : '';
       // A game-mode board shows no deck: the main deck is the Path of Legends one
@@ -10109,7 +10197,7 @@ function metaYourRankHTML(players, where = 'in the world', board = 'the top 1,00
   const listed = players.find(p => p[0] === d.tag);
   if (listed) return box(`🏅 <b>${esc(d.name)}</b> is <b class="text-accent">#${fmtNum(listed[3])}</b> ${where} with ⚔️ ${fmtNum(listed[4])}.`);
   if (r.leagueNumber !== 7 || !r.trophies)
-    return box(`🏅 <b>${esc(d.name)}</b> is in ${r.leagueNumber ? esc(polLeagueName(r)) : 'no Path of Legends league yet'}. ${board.charAt(0).toUpperCase() + board.slice(1)} starts at ⚔️ <b>${fmtNum(cutoff)}</b> in Ultimate Champion.`);
+    return box(`🏅 <b>${esc(d.name)}</b> is in ${r.leagueNumber ? esc(polLeagueName(r)) : 'no Ranked league yet'}. ${board.charAt(0).toUpperCase() + board.slice(1)} starts at ⚔️ <b>${fmtNum(cutoff)}</b> in Ultimate Champion.`);
   const rank = players.filter(p => p[4] > r.trophies).length + 1;
   return box(rank <= players.length
     ? `🏅 With ⚔️ ${fmtNum(r.trophies)}, <b>${esc(d.name)}</b> would be <b class="text-accent">#${fmtNum(rank)}</b> ${where}.`
