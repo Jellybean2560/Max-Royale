@@ -222,9 +222,8 @@
   /* A long list of decks scrolls behind the panel's buttons */
   .battle-panel .fp-foot { position: sticky; bottom: -14px; background: var(--surface); margin: 8px 0 -14px; padding: 8px 0 14px; }
   .filter-panel .fp-foot button { min-height: 42px; flex: 1; font-weight: 600; }
-  /* Meta: the view buttons (and Stats / You's section button) stay pinned */
+  /* Meta: the view button (and Stats / You's section button) stays pinned */
   .meta-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); padding: 8px 0; margin-bottom: 2px; }
-  .meta-sticky .seg { margin-bottom: 0; }
   .meta-jump { width: 100%; height: 38px; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
   .meta-sticky .card-tools { position: static; padding: 8px 0 0; }
   /* The section button of the Account tab and Battle Stats, pinned like the Cards tab's search */
@@ -1122,8 +1121,8 @@ let _tabMenu = null;
 window.openTabMenu = function(btn, scope) {
   const row = btn.closest('.tab-row');
   openPopMenu(row, [...row.querySelectorAll('.tab-btn')].map(b => {
-    const name = b.dataset.tab || b.dataset.ftab;
-    return gridItemHTML(TAB_ICONS[name], b.textContent, b.classList.contains('active'), `pickTab('${scope}','${name}')`);
+    const name = b.dataset.tab || b.dataset.ftab || b.dataset.mtab;
+    return gridItemHTML(b.dataset.icon, b.textContent, b.classList.contains('active'), `pickTab('${scope}','${name}')`);
   }).join(''));
 };
 const gridItemHTML = (icon, label, on, click) =>
@@ -1153,7 +1152,7 @@ function closeTabMenu() {
 }
 window.pickTab = function(scope, name) {
   closeTabMenu();
-  if (scope === 'f') friendTab(name); else switchTab(name);
+  if (scope === 'f') friendTab(name); else if (scope === 'm') setMetaView(name); else switchTab(name);
 };
 window.addEventListener('popstate', removeTabMenu);
 // Turning the phone closes it; a change in height alone (the keyboard going away
@@ -1200,7 +1199,7 @@ function attachTabSwipe(container, getButtons, activate) {
 function swipeBlocked(el, root) {
   for (let n = el; n && n !== root; n = n.parentElement) {
     if (n.matches?.('.tab-row')) return false;
-    if (n.matches?.('input, textarea, select, .tab-bar:not(.tab-row .tab-bar), .filter-bar')) return true;
+    if (n.matches?.('input, textarea, select, svg[onpointermove], .tab-bar:not(.tab-row .tab-bar), .filter-bar')) return true;
     if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
   }
   return false;
@@ -7810,6 +7809,8 @@ document.addEventListener('focusout', e => {
     if (_metaDrawWaits && currentScreen === 'meta' && document.activeElement?.id !== 'meta-search') drawMeta();
   }, 400);
 });
+// The Meta screen's views: one button and a grid, like a profile's tabs
+const META_VIEWS = [['decks', '🃏', 'Decks'], ['cards', '🎴', 'Cards'], ['stats', '📊', 'Stats'], ['players', '🏆', 'Players'], ['you', '👤', 'You']];
 function drawMeta() {
   const el = document.getElementById('meta-result'), m = _meta?.data;
   if (!el || !m) return;
@@ -7850,8 +7851,10 @@ function drawMeta() {
     </div>
     <div id="meta-top"></div>
     <div class="meta-sticky">
-    <div class="seg">
-      ${[['decks', 'Decks'], ['cards', 'Cards'], ['stats', 'Stats'], ['players', 'Players'], ['you', 'You']].map(([v, l]) => `<button class="${view === v ? 'active' : ''}" style="padding:6px 4px" onclick="setMetaView('${v}')">${l}</button>`).join('')}
+    <div class="tab-row">
+    <div class="tab-bar" onclick="openTabMenu(this,'m')">
+      ${META_VIEWS.map(([v, icon, l]) => `<button class="tab-btn${view === v ? ' active' : ''}" data-mtab="${v}" data-icon="${icon}">${l}</button>`).join('')}
+    </div>
     </div>
     ${tools}
     </div>
@@ -11222,6 +11225,8 @@ renderSavedAccounts();
 
 attachTabSwipe(document.getElementById('player-result'),
   () => [...document.querySelectorAll('#player-result .tab-btn[data-tab]')], b => switchTab(b.dataset.tab));
+attachTabSwipe(document.getElementById('meta-result'),
+  () => [...document.querySelectorAll('#meta-result .tab-btn[data-mtab]')], b => setMetaView(b.dataset.mtab));
 attachTabSwipe(document.getElementById('friend-modal-body'),
   () => [...document.querySelectorAll('#friend-modal-body .tab-btn[data-ftab]')], b => friendTab(b.dataset.ftab));
 
