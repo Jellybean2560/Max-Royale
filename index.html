@@ -7305,6 +7305,7 @@ function _renderDeckList(scope) {
 
   const items = filtered.map(d => {
     const inUse = inUseLabel(d.key);
+    // Decks without a last-played time were last used before the app kept it (20 Oct 2026)
     const total = d.wins + d.losses + d.draws;
     const wr = total ? Math.round(d.wins / total * 100) : 0;
     const avgElixir = d.elixir.length ? (d.elixir.reduce((a,b)=>a+b,0)/d.elixir.length).toFixed(1) : '—';
@@ -7315,14 +7316,16 @@ function _renderDeckList(scope) {
       `<div style="margin-bottom:5px;text-align:center"><div class="${cls}" style="font-size:15px;font-weight:700;line-height:1.1">${val}</div><div style="font-size:10px;color:var(--muted)">${lbl}</div></div>`;
     return `
       <div class="deck-item"${inUse ? ' style="border-color:var(--accent)"' : ''}>
-        ${!d.unplayed || inUse ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:22px;margin-bottom:6px">
-          <span style="display:flex;align-items:center;gap:8px;min-width:0">
-            ${inUse ? `<span class="badge badge-gold" title="1v1: the deck equipped in-game. 2v2: the deck from your latest 2v2 battle.">${inUse}</span>` : ''}
-            ${d.last ? `<span style="font-size:11px;color:var(--muted);white-space:nowrap" title="Last played">🕓 ${formatBattleTime(d.last)}${total ? ` · ${fmtNum(total)} game${total === 1 ? '' : 's'}` : ''}</span>` : ''}
-          </span>
-          ${!d.unplayed ? `<button class="btn btn-secondary btn-sm" title="Delete this deck's history" style="font-size:11px;padding:2px 8px;line-height:1.4" onclick="deleteDeck('${scope}','${esc(d.key)}')">🗑️</button>` : ''}
+        ${!d.unplayed || inUse ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
+          <div style="min-width:0;font-size:11px;line-height:1.6;color:var(--muted)">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px">
+              ${inUse ? `<span class="badge badge-gold" title="1v1: the deck equipped in-game. 2v2: the deck from your latest 2v2 battle.">${inUse}</span>` : ''}
+              ${!d.unplayed ? `<span style="white-space:nowrap" title="Last played">🕓 ${d.last ? formatBattleTime(d.last) : 'Oct 2026 or earlier'} · ${fmtNum(total)} game${total === 1 ? '' : 's'}</span>` : ''}
+            </div>
+            ${d.modes?.length ? `<div class="deck-modes" title="Played in">⚔️ ${d.modes.map(m => `<span style="white-space:nowrap">${esc(m)}</span>`).join(' · ')}</div>` : ''}
+          </div>
+          ${!d.unplayed ? `<button class="btn btn-secondary btn-sm" title="Delete this deck's history" style="font-size:11px;padding:2px 8px;line-height:1.4;flex-shrink:0" onclick="deleteDeck('${scope}','${esc(d.key)}')">🗑️</button>` : ''}
         </div>` : ''}
-        ${d.modes?.length ? `<div class="deck-modes" title="Played in" style="font-size:11px;color:var(--muted);margin:-2px 0 8px">⚔️ ${d.modes.map(m => `<span style="white-space:nowrap">${esc(m)}</span>`).join(' · ')}</div>` : ''}
         <div style="display:flex;gap:12px;align-items:center">
           <div style="flex:1;min-width:0">
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">${cardChips}</div>

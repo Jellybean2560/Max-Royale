@@ -480,3 +480,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 89. Decks tab: search by cards, a filter panel (sort, game mode, games played, last played), the shown decks' record, 20 at a time; Goals moved to the bottom of the Account tab
 90. Decks tab: each deck lists the game modes it was played in; clan war battles are called Clan War instead of the raw mode name
 91. Battle mode names as in the game: by kind of battle with its special rules, event names from `/events`, Seasonal Trophy Road, Ranked instead of Path of Legends; names saved with decks corrected
+92. Decks tab: games and a last-played text on every deck ("Oct 2026 or earlier" where the app didn't keep the time yet), modes beside the delete button instead of under an empty line
