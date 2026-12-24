@@ -8674,7 +8674,7 @@ function metaRisingHTML(P) {
 // (card, nerf / buff / rework / bug fix, the changed values) ──
 const META_NEWS_URL = META_URL.replace(/\/meta$/, '/news'), META_NEWS_CACHE_KEY = 'cr_meta_news_cache';
 const NEWS_SHOWN = 5;
-let _metaNews = null, _metaNewsLoading = false, _newsAll = false, _newsUpdate = 0;
+let _metaNews = null, _metaNewsLoading = false, _newsAll = false, _newsUpdate = '';
 async function loadMetaNews() {
   if (_metaNewsLoading || (_metaNews?.data && Date.now() - _metaNews.savedAt < META_MAX_AGE_MS) || metaWaitRetry(META_NEWS_URL)) return;
   _metaNewsLoading = true;
@@ -8693,7 +8693,7 @@ function readNewsCache() {
 // cr_news_seen is the time of the newest one read; the first time, only those of
 // the last two weeks count as new. Read = its card in Meta → News was on screen ──
 const NEWS_SEEN_KEY = 'cr_news_seen', NEWS_CHECK_MS = 6 * 36e5;
-let _newsJump = false, _newsNew = new Set();  // _newsNew: read just now, still marked in the list
+let _newsJump = false, _newsNew = new Set();  // _newsNew: new when the list was drawn, still marked in it once read
 function newsUnread() {
   readNewsCache();
   const ups = _metaNews?.data?.balance || [];
@@ -8717,7 +8717,7 @@ function checkNews() {
 }
 window.openNews = function() {
   _newsJump = newsUnread().length > 0;  // straight to the balance changes
-  _newsUpdate = 0;
+  _newsUpdate = '';
   _metaView = 'news';
   if (currentScreen !== 'meta') goTo('meta');
   setMetaView('news');
@@ -8730,10 +8730,8 @@ function newsOnScreen() {
   if (_newsJump) { _newsJump = false; jumpTo('meta', 'changes'); }
   if (sec.getBoundingClientRect().top > innerHeight * 0.6) return;
   const unread = newsUnread();
-  _newsNew = new Set(unread.map(u => u.at));
   try { localStorage.setItem(NEWS_SEEN_KEY, Math.max(...unread.map(u => u.at))); } catch(e) {}
   updateNewsIcon();
-  document.querySelectorAll('#news-update option').forEach(o => { if (_newsNew.has(+o.value) && !o.text.endsWith('new')) o.text += ' · new'; });
 }
 document.getElementById('content').addEventListener('scroll', newsOnScreen, { passive: true });
 function metaNews() {
@@ -8759,21 +8757,40 @@ const newsLines = lines => lines.map(l => {
   const m = /^([^:]*:)?(.*?)( → )(.*)$/.exec(l);
   return `<div style="font-size:12px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere">${m ? `${esc(m[1] || '')}${esc(m[2])}${m[3]}<b style="color:var(--text)">${esc(m[4])}</b>` : esc(l)}</div>`;
 }).join('');
-function newsCardRow([name, , lines]) {
+// The balance updates per season, newest first: small fixes often follow the big
+// update a week later, so a season's are shown together. Its updates can also be
+// picked one by one. at: 's' + the season's start, or one update's time
+function newsPicks(ups) {
+  const seasons = new Map();
+  ups.forEach(u => { const s = seasonStartOf(u.at); seasons.set(s, [...(seasons.get(s) || []), u]); });
+  const now = seasonStartOf(Date.now()), out = [];
+  seasons.forEach((list, s) => {
+    const month = new Date(s).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const title = s === now ? 'This season so far' : list.length > 1 ? `${month} season` : newsDay(list[0].at);
+    out.push({ at: 's' + s, title, ups: list });
+    if (list.length > 1) list.forEach(u => out.push({ at: String(u.at), title: `↳ ${newsDay(u.at)}`, ups: [u] }));
+  });
+  return out;
+}
+const newsShort = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+// at: when, for a list of more than one update
+function newsCardRow([name, , lines], at) {
   const x = newsCards(name)[0], troop = !x && (_meta?.data?.troops || []).find(t => t[1] === name);
   const img = x ? (x.form === 'evo' ? evoImg(x.c) : x.form === 'hero' ? heroImg(x.c) : x.c.iconUrls?.medium) : troop?.[2];
   return `<div${x ? ` data-card="${esc(x.c.name)}"` : ''} style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)${x ? ';cursor:pointer' : ''}">
       ${img ? `<img src="${img}" alt="" loading="lazy" decoding="async" style="width:38px;height:46px;object-fit:contain;flex-shrink:0">` : '<span style="width:38px;flex-shrink:0"></span>'}
-      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(name)}</div>${newsLines(lines)}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px"><span style="min-width:0">${esc(name)}</span>${at ? `<span style="flex-shrink:0;font-size:12px;font-weight:400;color:var(--muted)">${newsShort(at)}</span>` : ''}</div>${newsLines(lines)}</div>
     </div>`;
 }
 window.toggleNews = function() { _newsAll = !_newsAll; redrawMetaList(); };
-window.setNewsUpdate = function(at) { _newsUpdate = +at; redrawMetaList(); };
+window.setNewsUpdate = function(at) { _newsUpdate = at; redrawMetaList(); };
 function metaNewsHTML() {
   const d = metaNews();
   if (!d) return _metaNews?.error ? `<div class="error-msg">${esc(_metaNews.error)}</div>` : _metaNews?.data ? '<div class="empty-msg">No news collected yet — check back in a few minutes.</div>' : '<div class="spinner"></div>';
   setTimeout(newsOnScreen, 0);
-  const posts = d.posts.slice(0, _newsAll ? 30 : NEWS_SHOWN), ups = d.balance || [], U = ups.find(u => u.at === _newsUpdate) || ups[0];
+  const posts = d.posts.slice(0, _newsAll ? 30 : NEWS_SHOWN), picks = newsPicks(d.balance || []), U = picks.find(p => p.at === _newsUpdate) || picks[0];
+  newsUnread().forEach(u => _newsNew.add(u.at));
+  const cards = U ? U.ups.flatMap(u => u.cards.map(c => [c, u.at])) : [], several = U?.ups.length > 1;
   const row = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);color:var(--text);text-decoration:none';
   const news = `<div class="card">${metaCardHead('Latest news', '')}
       ${posts.map(p => `<a href="${newsLink(p.url)}" target="_blank" rel="noopener" style="${row}">
@@ -8786,9 +8803,10 @@ function metaNewsHTML() {
       ${d.guides.map(g => `<a href="${newsLink(g.url)}" target="_blank" rel="noopener" style="${row};font-size:14px;min-height:28px"><span style="flex:1;min-width:0">${esc(g.title)}</span><span style="color:var(--muted)">↗</span></a>`).join('')}
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Supercell's support pages about the season: new cards, events and changes.</div></div>` : '';
   const balance = U ? `<div class="card">${metaCardHead('Balance changes', '')}
-      <select id="news-update" aria-label="Balance update" onchange="setNewsUpdate(this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:6px">${ups.map(u => `<option value="${u.at}"${u === U ? ' selected' : ''}>${newsDay(u.at)} · ${u.cards.length} card${u.cards.length === 1 ? '' : 's'}${_newsNew.has(u.at) ? ' · new' : ''}</option>`).join('')}</select>
-      ${Object.keys(NEWS_KINDS).map(k => { const list = U.cards.filter(c => (NEWS_KINDS[c[1]] ? c[1] : '') === k); return list.length ? `<div style="font-size:13px;font-weight:700;margin-top:12px" class="text-${{ nerf: 'red', buff: 'green' }[k] || 'accent'}">${NEWS_KINDS[k][2]} <span class="text-muted" style="font-weight:400">${list.length}</span></div>${list.map(newsCardRow).join('')}` : ''; }).join('')}
-      <a href="${newsLink(U.url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center;text-decoration:none;box-sizing:border-box">Why? Read it on Supercell's site ↗</a>
+      <select id="news-update" aria-label="Balance update" onchange="setNewsUpdate(this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:6px">${picks.map(p => { const n = p.ups.reduce((s, u) => s + u.cards.length, 0); return `<option value="${p.at}"${p === U ? ' selected' : ''}>${p.title} · ${n} change${n === 1 ? '' : 's'}${p.ups.some(u => _newsNew.has(u.at)) ? ' · new' : ''}</option>`; }).join('')}</select>
+      ${U.at[0] === 's' ? `<div style="font-size:12px;color:var(--muted)">${several ? `${U.ups.length} updates` : 'Update'}: ${U.ups.map(u => `${newsShort(u.at)} (${u.cards.length})${_newsNew.has(u.at) ? ' <b class="text-accent">new</b>' : ''}`).join(' · ')}</div>` : ''}
+      ${Object.keys(NEWS_KINDS).map(k => { const list = cards.filter(([c]) => (NEWS_KINDS[c[1]] ? c[1] : '') === k); return list.length ? `<div style="font-size:13px;font-weight:700;margin-top:12px" class="text-${{ nerf: 'red', buff: 'green' }[k] || 'accent'}">${NEWS_KINDS[k][2]} <span class="text-muted" style="font-weight:400">${list.length}</span></div>${list.map(([c, at]) => newsCardRow(c, several ? at : 0)).join('')}` : ''; }).join('')}
+      ${[...new Set(U.ups.map(u => u.url))].map(url => `<a href="${newsLink(url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center;text-decoration:none;box-sizing:border-box">Why? Read it on Supercell's site ↗</a>`).join('')}
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Values are for level 11 cards, as Supercell lists them. Tap a card for all its changes.</div></div>` : '';
   return metaSecsHTML([['news', '📰', 'Latest news', news], ['guides', '✨', "What's New?", guides], ['changes', '⚖️', 'Balance changes', balance]]);
 }
