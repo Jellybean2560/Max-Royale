@@ -2299,6 +2299,7 @@ function resetFriendFilters() {
   _fEvoFilter = 'all'; _fHeroFilter = 'all';
   _fBadgeFilter = 'all'; _fBadgeSort = 'progress';
   if (_battleState.f) _battleState.f.fl = null;
+  if (_deckState.f) _deckState.f.fl = null;
 }
 
 let _fTab = '';
@@ -3962,7 +3963,6 @@ function accountStatsHTML(data, battles, scope = 'p') {
   const days = accountAgeDays(data);
   const secs = [
     ['progress', '🆕', 'Progress', progressHTML(data, scope)],
-    ['goals', '🎯', 'Goals', goalsHTML(data, scope)],
     ['road', '🛣️', `Road to ${MAX_LEVEL}`, roadHTML(data)],
     ['season', '📅', 'Season', seasonRecapHTML(data, battles, scope)],
     ['records', '🏆', 'Records', recordsHTML(data, battles, scope)],
@@ -3994,7 +3994,9 @@ function accountStatsHTML(data, battles, scope = 'p') {
       <div style="${OV_SECTION_STYLE}">Clan Wars</div>
       ${ovRow('Clan Cards Collected', fmtNum(data.clanCardsCollected))}
       ${ovRow('War Day Wins', fmtNum(data.warDayWins))}
-    </div>`]];
+    </div>`],
+    // Last: not used by everyone
+    ['goals', '🎯', 'Goals', goalsHTML(data, scope)]];
   return jumpRowHTML(`${scope}-account`, secs) + metaSecsHTML(secs);
 }
 
@@ -6715,15 +6717,20 @@ function battleFiltersOn(scope) {
 }
 const battleFilterBtnText = scope => { const on = battleFiltersOn(scope); return `${on.length === 1 ? on[0] : on.length ? `Filters · ${on.length}` : 'Filters'} ▾`; };
 const showBattles = n => `Show ${n} battle${n === 1 ? '' : 's'}`;
+// "6 won, 3 lost · 67% wins"
+function recordHTML(win, loss, draw) {
+  const n = win + loss + draw;
+  return n ? [win && `<span class="text-green" style="white-space:nowrap">${fmtNum(win)} won</span>`, loss && `<span class="text-red" style="white-space:nowrap">${fmtNum(loss)} lost</span>`,
+    draw && `<span style="white-space:nowrap">${fmtNum(draw)} drawn</span>`].filter(Boolean).join(', ') + ` · <span style="white-space:nowrap">${Math.round(win / n * 100)}% wins</span>` : '';
+}
 function battleCountHTML(scope) {
   const { q, pick, result } = _battleState[scope].fl, list = filteredBattles(scope);
   const n = { win: 0, loss: 0, draw: 0 };
   list.forEach(b => n[battleResult(b)]++);
   const on = [pick ? `${esc(pick.name)} (${pick.kind})` : q.trim() && `“${esc(q.trim())}”`, ...battleFiltersOn(scope)].filter(Boolean);
-  const record = [n.win && `<span class="text-green" style="white-space:nowrap">${n.win} won</span>`, n.loss && `<span class="text-red" style="white-space:nowrap">${n.loss} lost</span>`, n.draw && `${n.draw} drawn`].filter(Boolean).join(', ');
   return `<span>${[...on, `<b style="color:var(--text)">${list.length}</b> battle${list.length === 1 ? '' : 's'}`,
     // With only wins or only losses picked the record says nothing
-    !result && list.length && record, !result && list.length && `${Math.round(n.win / list.length * 100)}% wins`].filter(Boolean).join(' · ')}</span>${
+    !result && recordHTML(n.win, n.loss, n.draw)].filter(Boolean).join(' · ')}</span>${
     on.length ? `<button onclick="clearBattleFilters('${scope}')">✕ Clear</button>` : ''}`;
 }
 // Only the list, the count line and the buttons' text: the search box keeps focus
@@ -6998,8 +7005,8 @@ function _renderBattleList(scope) {
 
 // ── Deck builder pane ──
 // Per scope like the Battles tab. The profile's decks come from (and extend) this
-// device's saved history; a friend's only from their current battle log, never
-// saved. The profile's filter survives re-renders; a friend's starts at All.
+// device's saved history; friends' are kept
+// the same way under their own tag. The filters survive re-renders for the same player.
 const _deckState = {};
 
 const DECK_MODE_LABELS = {
@@ -7057,55 +7064,148 @@ function battleModeLabel(b) {
   return deckModeLabel(b.type || '');  // last-resort fallback to the coarse type
 }
 
+// ── Decks tab filters: a card search and a Filters panel, like the Battle Log's.
+// mode: a battle mode it was played in; games: at least so many; days: played in
+// the last so many ──
+const noDeckFilters = () => ({ mode: '', games: '', days: '', q: '' });
+const DECK_GAMES = { '': 'Any', 3: '3 or more', 10: '10 or more' };
+const DECK_DAYS = { '': 'Any time', 7: 'Last 7 days', 30: 'Last 30 days' };
+const DECK_PAGE = 20;
 function renderDeckBuilder(battles, data, scope = 'p') {
   battles = battles || [];
-  _deckState[scope] = {
-    data, battles,
-    // Mode filter and sort carry over per scope (a mode the player has no
-    // battles in falls back to All in _renderDeckList)
-    filter: _deckState[scope]?.filter || 'all',
-    sort: _deckState[scope]?.sort || 'played',
+  const prev = _deckState[scope];
+  const st = _deckState[scope] = {
+    data, battles, shown: DECK_PAGE,
+    // The filters stay while it's the same player, the sort always
+    fl: (prev?.data?.tag === data.tag && prev.fl) || noDeckFilters(),
+    sort: prev?.sort || 'played',
     // Prefer the full card catalog (always complete) over icons embedded in
     // individual battle-log records, which are sometimes missing iconUrls.
     art: buildCardArtMap(battles),
     deckMap: buildDeckMapFromBattles(battles, data.tag)
   };
-  return `<div id="${scope}-decks">${_renderDeckList(scope)}</div>`;
+  st.inUse1v1 = currentDeckKey(data, battles);
+  const deck2v2 = latest2v2Deck(battles, data.tag);
+  st.inUse2v2 = deck2v2 ? deckKeyOf(deck2v2) : '';
+  if (!deckEntries(scope).length) return '<div class="empty-msg">No battle data to build decks from.</div>';
+  // A mode whose last deck was deleted has no button left to turn it off
+  if (st.fl.mode && !deckModes(scope).includes(st.fl.mode)) st.fl.mode = '';
+  return `
+    <div class="card-tools" id="${scope}-deck-tools">
+      <input type="search" id="${scope}-deck-search" placeholder="Cards, e.g. Hog Rider, Log" aria-label="Search decks by their cards" value="${esc(st.fl.q)}" autocomplete="off"
+        oninput="setDeckSearch('${scope}',this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+      <button id="${scope}-deck-filters" class="${deckFiltersOn(scope).length ? 'on' : ''}" onclick="openDeckFilters('${scope}')" aria-haspopup="menu">${deckFilterBtnText(scope)}</button>
+    </div>
+    <div class="card-count" id="${scope}-deck-count">${deckCountHTML(scope)}</div>
+    <div id="${scope}-deck-list">${_renderDeckList(scope)}</div>`;
 }
+// The equipped 1v1 deck shows even before this device has seen a game with it
+function deckEntries(scope) {
+  const { deckMap, data, battles, inUse1v1 } = _deckState[scope];
+  const equipped = inUse1v1 && !deckMap[inUse1v1] ? equippedDeckEntry(data, battles, inUse1v1) : null;
+  return Object.values(deckMap).concat(equipped ? [equipped] : []);
+}
+// Every mode in the saved history, the one with the most decks first
+function deckModes(scope) {
+  const n = {};
+  Object.values(_deckState[scope].deckMap).forEach(d => (d.modes || []).forEach(m => { n[m] = (n[m] || 0) + 1; }));
+  return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b));
+}
+// Several cards, separated by , or +: decks with all of them. A full card name
+// finds that card only, anything else is a part of a name
+function deckSearchTest(q) {
+  const parts = q.toLowerCase().split(/[,+]/).map(t => t.trim()).filter(Boolean)
+    .map(t => ({ t, full: allCards.some(c => c.name.toLowerCase() === t) }));
+  return d => parts.every(({ t, full }) => d.cards.some(n => full ? n.toLowerCase() === t : n.toLowerCase().includes(t)));
+}
+// The decks the filters leave; `change` tries out other values (the panel's counts)
+function filteredDecks(scope, change = {}) {
+  const f = { ..._deckState[scope].fl, ...change }, found = deckSearchTest(f.q), since = Date.now() - f.days * 86400000;
+  return deckEntries(scope).filter(d => (!f.mode || d.modes.includes(f.mode)) && (!f.games || deckGames(d) >= +f.games)
+    && (!f.days || (d.last && parseApiTime(d.last).getTime() >= since)) && found(d));
+}
+function deckFiltersOn(scope) {
+  const { mode, games, days } = _deckState[scope].fl;
+  return [mode && esc(mode), games && `${games}+ games`, days && DECK_DAYS[days]].filter(Boolean);
+}
+const deckFilterBtnText = scope => { const on = deckFiltersOn(scope); return `${on.length === 1 ? on[0] : on.length ? `Filters · ${on.length}` : 'Filters'} ▾`; };
+function deckCountHTML(scope) {
+  const { fl, sort } = _deckState[scope], list = filteredDecks(scope), sum = k => list.reduce((s, d) => s + d[k], 0);
+  const on = [fl.q.trim() && `“${esc(fl.q.trim())}”`, ...deckFiltersOn(scope)].filter(Boolean);
+  const sorted = sort !== 'played' && `sorted by ${DECK_SORT_LABELS[sort].toLowerCase()}`;
+  return `<span>${[...on, `<b style="color:var(--text)">${fmtNum(list.length)}</b> deck${list.length === 1 ? '' : 's'}`,
+    // A deck's record covers every mode, so it would be wrong next to one mode
+    !fl.mode && recordHTML(sum('wins'), sum('losses'), sum('draws')), sorted].filter(Boolean).join(' · ')}</span>${
+    on.length ? `<button onclick="clearDeckFilters('${scope}')">✕ Clear</button>` : ''}`;
+}
+// Only the list, the count line and the button's text: the search box keeps focus
+function redrawDecks(scope, toTop = true) {
+  const list = document.getElementById(`${scope}-deck-list`), btn = document.getElementById(`${scope}-deck-filters`);
+  if (!list || !btn) return;
+  if (toTop) _deckState[scope].shown = DECK_PAGE;
+  list.innerHTML = _renderDeckList(scope);
+  document.getElementById(`${scope}-deck-count`).innerHTML = deckCountHTML(scope);
+  btn.innerHTML = deckFilterBtnText(scope);
+  btn.classList.toggle('on', deckFiltersOn(scope).length > 0);
+  if (toTop) cardListTop(scope, 'deck');
+}
+function deckFilterPanelHTML(scope) {
+  const { fl, sort } = _deckState[scope];
+  const count = change => filteredDecks(scope, change).length, n = count();
+  const chip = (type, val, label) => `<button class="${fl[type] === val ? 'active' : ''}" data-v="${esc(val)}" onclick="pickDeckFilter('${scope}','${type}',this.dataset.v)">${esc(label)} (${count({ [type]: val })})</button>`;
+  // An object's number-like keys come first: put '' back in front
+  const chips = (type, opts) => Object.entries(opts).sort((a, b) => a[0] - b[0]).map(([v, l]) => chip(type, v, l)).join('');
+  return `<div class="fp-label">Sort by</div>
+    <div class="fp-chips">${Object.entries(DECK_SORT_LABELS).map(([v, l]) => `<button class="${sort === v ? 'active' : ''}" onclick="pickDeckFilter('${scope}','sort','${v}')">${l}</button>`).join('')}</div>
+    <div class="fp-label">Game mode</div>
+    <div class="fp-chips two">${chip('mode', '', 'All modes')}${deckModes(scope).map(m => chip('mode', m, m)).join('')}</div>
+    <div class="fp-label">Games played</div>
+    <div class="fp-chips">${chips('games', DECK_GAMES)}</div>
+    <div class="fp-label">Last played</div>
+    <div class="fp-chips">${chips('days', DECK_DAYS)}</div>
+    <div class="fp-foot">
+      <button onclick="clearDeckFilters('${scope}')">Reset</button>
+      <button class="active" onclick="closeTabMenu()">Show ${n} deck${n === 1 ? '' : 's'}</button>
+    </div>`;
+}
+window.openDeckFilters = function(scope) {
+  document.activeElement?.blur?.();
+  openPopMenu(document.getElementById(`${scope}-deck-tools`), deckFilterPanelHTML(scope), 'filter-panel battle-panel deck-panel');
+};
+function redrawDeckPanel(scope) {
+  const panel = document.querySelector('.deck-panel');
+  if (panel) panel.innerHTML = deckFilterPanelHTML(scope);
+}
+window.pickDeckFilter = function(scope, type, val) {
+  const st = _deckState[scope];
+  if (type === 'sort') st.sort = val;
+  else st.fl[type] = st.fl[type] === val ? '' : val;  // tapping it again turns it off
+  redrawDecks(scope);
+  redrawDeckPanel(scope);
+};
+window.clearDeckFilters = function(scope) {
+  Object.assign(_deckState[scope], { fl: noDeckFilters(), sort: 'played' });
+  const box = document.getElementById(`${scope}-deck-search`);
+  if (box) box.value = '';
+  redrawDecks(scope);
+  redrawDeckPanel(scope);
+};
+window.setDeckSearch = function(scope, v) { _deckState[scope].fl.q = v; redrawDecks(scope); };
+window.moreDecks = function(scope) { _deckState[scope].shown += DECK_PAGE; redrawDecks(scope, false); };
 
 function _renderDeckList(scope) {
   const st = _deckState[scope];
-  const { deckMap, battles } = st;
   const mine = scope === 'p';
-  const inUse1v1 = currentDeckKey(st.data, battles);
-  const deck2v2 = latest2v2Deck(battles, st.data.tag);
-  const inUse2v2 = deck2v2 ? deckKeyOf(deck2v2) : '';
   const inUseLabel = key => {
-    const modes = [key === inUse1v1 && '1v1', key === inUse2v2 && '2v2'].filter(Boolean);
+    const modes = [key === st.inUse1v1 && '1v1', key === st.inUse2v2 && '2v2'].filter(Boolean);
     return modes.length ? `🃏 In use · ${modes.join(' & ')}` : '';
   };
-  const modes = [...new Set(battles.map(b => battleModeLabel(b)))];
-  // The filter survives re-renders, but not onto an account (or a refreshed
-  // battle log) without that mode — it would have no button to clear it.
-  if (st.filter !== 'all' && !modes.includes(st.filter)) st.filter = 'all';
-  // The equipped 1v1 deck shows even before this device has seen a game with it
-  const equipped = inUse1v1 && !deckMap[inUse1v1] ? equippedDeckEntry(st.data, battles, inUse1v1) : null;
-  const entries = Object.values(deckMap).concat(equipped ? [equipped] : []);
-  let filtered = entries;
-  if (st.filter !== 'all') filtered = entries.filter(d => d.modes.includes(st.filter));
-  filtered.sort(DECK_SORTS[st.sort] ? DECK_SORTS[st.sort] : DECK_SORTS.played);
+  const all = filteredDecks(scope).sort(DECK_SORTS[st.sort] || DECK_SORTS.played);
   // Most played (the default) keeps the decks in use on top
-  if (st.sort === 'played') filtered.sort((a,b) => !!inUseLabel(b.key) - !!inUseLabel(a.key));
-  const sortSel = `<select onchange="setDeckSort('${scope}', this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:10px">
-    ${Object.entries(DECK_SORT_LABELS).map(([v, l]) => `<option value="${v}"${st.sort === v ? ' selected' : ''}>Sort: ${l}</option>`).join('')}
-  </select>`;
-
-  const modeButtons = ['all', ...modes].map(m =>
-    `<button class="filter-btn ${st.filter===m?'active':''}" data-mode="${esc(m)}" onclick="setDeckFilter('${scope}', this.dataset.mode)">${m === 'all' ? 'All Modes' : esc(m)}</button>`
-  ).join('');
-
-  if (!entries.length) return `<div class="empty-msg">No battle data to build decks from.</div>`;
-  if (!filtered.length) return `${sortSel}<div class="filter-bar">${modeButtons}</div><div class="empty-msg">No decks for this filter.</div>`;
+  if (st.sort === 'played') all.sort((a,b) => !!inUseLabel(b.key) - !!inUseLabel(a.key));
+  if (!all.length) return `<div class="empty-msg">${st.fl.q.trim() && !deckFiltersOn(scope).length
+    ? `No deck here with “${esc(st.fl.q.trim())}”.` : 'No decks for these filters.'}</div>`;
+  const filtered = all.slice(0, st.shown);
 
   const items = filtered.map(d => {
     const inUse = inUseLabel(d.key);
@@ -7122,7 +7222,7 @@ function _renderDeckList(scope) {
         ${!d.unplayed || inUse ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:22px;margin-bottom:6px">
           <span style="display:flex;align-items:center;gap:8px;min-width:0">
             ${inUse ? `<span class="badge badge-gold" title="1v1: the deck equipped in-game. 2v2: the deck from your latest 2v2 battle.">${inUse}</span>` : ''}
-            ${d.last ? `<span style="font-size:11px;color:var(--muted);white-space:nowrap" title="Last played">🕓 ${formatBattleTime(d.last)}</span>` : ''}
+            ${d.last ? `<span style="font-size:11px;color:var(--muted);white-space:nowrap" title="Last played">🕓 ${formatBattleTime(d.last)}${total ? ` · ${fmtNum(total)} game${total === 1 ? '' : 's'}` : ''}</span>` : ''}
           </span>
           ${!d.unplayed ? `<button class="btn btn-secondary btn-sm" title="Delete this deck's history" style="font-size:11px;padding:2px 8px;line-height:1.4" onclick="deleteDeck('${scope}','${esc(d.key)}')">🗑️</button>` : ''}
         </div>` : ''}
@@ -7152,7 +7252,8 @@ function _renderDeckList(scope) {
       </div>`;
   }).join('');
 
-  return `${sortSel}<div class="filter-bar">${modeButtons}</div>${items}`;
+  const left = all.length - filtered.length;
+  return items + (left ? `<button class="btn btn-secondary" style="width:100%;justify-content:center" onclick="moreDecks('${scope}')">Show more (${fmtNum(left)} more)</button>` : '');
 }
 
 // Best win rate puts decks with 3+ games first — a 1-0 deck isn't the best one
@@ -7164,12 +7265,6 @@ const DECK_SORTS = {
                   || (b.wins / Math.max(deckGames(b), 1)) - (a.wins / Math.max(deckGames(a), 1))
                   || deckGames(b) - deckGames(a),
   recent:  (a, b) => (b.last || '').localeCompare(a.last || '') || deckGames(b) - deckGames(a),
-};
-window.setDeckSort = function(scope, v) {
-  const st = _deckState[scope]; if (!st) return;
-  st.sort = v;
-  const el = document.getElementById(`${scope}-decks`);
-  if (el) el.innerHTML = _renderDeckList(scope);
 };
 // A deck's cost to upgrade with YOUR cards — from your own decks or a friend's —
 // opened as a custom deck in Deck Upgrade
@@ -10022,13 +10117,6 @@ window.setMetaSort = function(v) { _metaSort[_metaView] = v; _metaShown = META_P
 window.setMetaKind = function(k) { _metaKind = k; redrawMetaList(); };
 window.metaShowMore = function() { _metaShown += META_PAGE; redrawMetaList(); };
 
-window.setDeckFilter = function(scope, mode) {
-  const st = _deckState[scope]; if (!st) return;
-  st.filter = mode;
-  const el = document.getElementById(`${scope}-decks`);
-  if (el) el.innerHTML = _renderDeckList(scope);
-};
-
 // Manually remove a deck (and its accumulated win/loss history) from local storage.
 // Battles already counted toward it stay marked "seen", so it won't reappear just
 // from re-fetching the same recent battle log — only if it's actually played again.
@@ -10039,8 +10127,8 @@ window.deleteDeck = function(scope, key) {
   delete history.decks[key];
   saveDeckHistory(st.data.tag, history);
   delete st.deckMap[key];
-  const el = document.getElementById(`${scope}-decks`);
-  if (el) el.innerHTML = _renderDeckList(scope);
+  if (st.fl.mode && !deckModes(scope).includes(st.fl.mode)) st.fl.mode = '';
+  redrawDecks(scope, false);
 };
 
 // Open the deck directly in Clash Royale (the "Copy Deck" dialog inside the game)
