@@ -24,6 +24,8 @@
 // GET /counters the top decks' records against each opponent card
 // GET /status  collection progress, reads used today and the last error
 
+import { readNews } from './news.js';
+
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const BOARD_EVERY = 6 * HOUR;       // leaderboard refresh
 // Raw matches are kept this long. The stats, /top and the archive only read the
@@ -297,6 +299,8 @@ async function doTick(env, now, st) {
   if (dropNext(st, now) && now - (+st.drop_try_at || 0) > RETRY_AFTER) return run('drop', dropTable);
   if (pruneRoom(st, now) >= PRUNE_MIN && now - (+st.prune_fail_at || 0) > RETRY_AFTER) return run('prune', prune);
   if (due('war', WAR_EVERY) && fits('war')) return run('war', computeWar);
+  // A round of news takes a few runs (news_more), 2 min apart unless one failed
+  if (!writesFull && (st.news_more === '1' && +st.news_at >= +st.news_try_at ? now - +st.news_at > 90e3 : due('news', NEWS_EVERY))) return run('news', computeNews);
   if (due('scout', SCOUT_EVERY) && fits('scout') && fitsWrites('scout')) return run('scout', scout);
   // Near the day's write limit: wait for midnight UTC (a log polled late still has 30 battles)
   if (writesFull) return 'held';
@@ -552,6 +556,15 @@ const WAR_DAYS = 28, WAR_EVERY = 72 * HOUR, WAR_DECKS = 500, BOAT_DAYS = 56;
 // Decks with fewer games / attacks are dropped before the sort: of ~77k war decks in
 // 28 days all but ~5k were played 1–4 times (Dec 2026; the 500th had 18 games)
 const WAR_MIN = 5, BOAT_MIN = 3;
+// News and balance changes from Supercell's site (news.js), served at /news; the
+// stored row and its backup are only written when something changed
+const NEWS_EVERY = 6 * HOUR;
+async function computeNews(env, now) {
+  const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'news'`).first();
+  const { news, more } = await readNews(JSON.parse(old?.v || 'null'));
+  const v = JSON.stringify(news), changed = v !== old?.v;
+  await countReads(env, 'news', now, 1, { news_at: now, news_more: more ? 1 : 0, ...(changed ? { news: v } : {}) }, changed ? 3 : 2);
+}
 async function computeWar(env, now) {
   const since = Math.floor((now - WAR_DAYS * DAY) / 1000);
   const [decks, tot, boat, btot] = await env.DB.batch([
@@ -1447,7 +1460,7 @@ function meterDB(db) {
 // row `small` as a JSON object of strings. As a row each they cost ~14 writes a
 // tick, ~20k of D1's 100k a day. json_patch merges inside SQLite, so two ticks
 // that overlap don't undo each other's keys.
-const BIG_STATE = ['meta', 'top', 'history', 'counters', 'deck_days', 'season_list', 'rivals', 'war_duel_sample', 'war', 'day_log'];
+const BIG_STATE = ['meta', 'top', 'history', 'counters', 'deck_days', 'season_list', 'rivals', 'war_duel_sample', 'war', 'day_log', 'news'];
 const NOT_BIG = `k NOT IN (${BIG_STATE.map(k => `'${k}'`).join(', ')})`;
 const SMALL_PATCH = `INSERT INTO state (k, v) VALUES ('small', ?1) ON CONFLICT (k) DO UPDATE SET v = json_patch(state.v, excluded.v)`;
 async function getState(env) {
@@ -1470,7 +1483,7 @@ async function mergeState(env) {
 // ── Backup (19 Nov 2026): D1's daily limits were hit on 19 Nov 2026 and every
 // endpoint failed for ~20 h. Each served JSON is also put in KV (BACKUP) when it
 // changes — ~30 writes a day of KV's free 1,000 — and served from there while D1 refuses.
-const BACKED_UP = ['meta', 'top', 'history', 'counters', 'war'];
+const BACKED_UP = ['meta', 'top', 'history', 'counters', 'war', 'news'];
 // A served JSON with no copy yet (built before the backup existed) is copied when it's read
 const SEED_BACKUP = () => true;
 async function backup(env, entries) {

@@ -7810,7 +7810,8 @@ document.addEventListener('focusout', e => {
   }, 400);
 });
 // The Meta screen's views: one button and a grid, like a profile's tabs
-const META_VIEWS = [['decks', '🃏', 'Decks'], ['cards', '🎴', 'Cards'], ['stats', '📊', 'Stats'], ['players', '🏆', 'Players'], ['you', '👤', 'You']];
+const META_VIEWS = [['decks', '🃏', 'Decks'], ['cards', '🎴', 'Cards'], ['stats', '📊', 'Stats'], ['players', '🏆', 'Players'], ['you', '👤', 'You'], ['news', '📰', 'News']];
+const metaHasSecs = v => v === 'stats' || v === 'you' || v === 'news';  // pages with the section button instead of search + filters
 function drawMeta() {
   const el = document.getElementById('meta-result'), m = _meta?.data;
   if (!el || !m) return;
@@ -7834,7 +7835,7 @@ function drawMeta() {
   // read, so until a full window has passed, say since when
   const young = m.started && Date.now() - m.started < m.window_days * 864e5;
   const view = _metaView;
-  const tools = view === 'stats' || view === 'you' ? jumpBtnHTML('meta') : metaToolsHTML(view);
+  const tools = metaHasSecs(view) ? jumpBtnHTML('meta') : metaToolsHTML(view);
   const flag = { writes: '⏸️ Paused', reads: '⏳ Update delayed', stalled: '⚠️ Stopped', paused: '⏸️ Paused', down: '⚠️ Not responding' }[_metaHealth?.status]
     || (m.board?.held ? '🔄 New season' : '');
   keepMetaSec(() => { el.innerHTML = `
@@ -7858,7 +7859,7 @@ function drawMeta() {
     </div>
     ${tools}
     </div>
-    ${view === 'stats' || view === 'you' ? '' : '<div class="card-count" id="meta-count"></div>'}
+    ${metaHasSecs(view) ? '' : '<div class="card-count" id="meta-count"></div>'}
     <div id="meta-list">${metaListHTML()}</div>`; });
   redrawMetaPanel(true);
 }
@@ -8059,6 +8060,7 @@ function metaListHTML() {
   if (_metaView === 'cards') return metaCardsHTML(SP || P, _metaSort.cards);
   if (_metaView === 'players') return metaCountry() ? metaCountryHTML(metaCountry()) : metaPlayersHTML();
   if (_metaView === 'stats') return metaStatsHTML(P);
+  if (_metaView === 'news') return metaNewsHTML();
   return metaYouHTML(P);
 }
 function redrawMetaList() {
@@ -8399,7 +8401,7 @@ function cardPageHTML(c, scope) {
       <div style="display:flex;justify-content:center;gap:8px">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc)) : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc)) : ''}</div>
       <div style="margin-top:8px;font-size:13px"><span style="color:${RARITY_COLOR[rar] || 'var(--muted)'};font-weight:600">${rar.charAt(0).toUpperCase() + rar.slice(1)}</span>${c.elixirCost != null ? ` · 💧 ${c.elixirCost} elixir` : ''}</div>
     </div>`;
-  return head + (data ? cardPageOwnHTML(c, pc, data, scope) : '') + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
+  return head + (data ? cardPageOwnHTML(c, pc, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
 }
 // The player's copy: level, next upgrade, the way to the top, and their battles with and against it
 function cardPageOwnHTML(c, pc, data, scope) {
@@ -8609,29 +8611,115 @@ function metaRisingHTML(P) {
   return `<div class="card">${head}${block('🆕 New in the top decks', M.fresh)}${block('📈 Growing fastest', M.rising)}${!M.fresh.length && !M.rising.length ? '<div style="font-size:12px;color:var(--muted)">No deck has grown since then.</div>' : ''}</div>`;
 }
 
+// ── News and balance changes, from Supercell's own site: the collector's /news holds
+// the blog's posts, the "What's New?" pages and every balance update since March 2025
+// (card, nerf / buff / rework / bug fix, the changed values) ──
+const META_NEWS_URL = META_URL.replace(/\/meta$/, '/news'), META_NEWS_CACHE_KEY = 'cr_meta_news_cache';
+const NEWS_SHOWN = 5;
+let _metaNews = null, _metaNewsLoading = false, _newsAll = false, _newsUpdate = 0;
+async function loadMetaNews() {
+  if (_metaNewsLoading || (_metaNews?.data && Date.now() - _metaNews.savedAt < META_MAX_AGE_MS) || metaWaitRetry(META_NEWS_URL)) return;
+  _metaNewsLoading = true;
+  try { _metaNews = await fetchMetaJSON(META_NEWS_URL, META_NEWS_CACHE_KEY); }
+  catch(e) { if (!_metaNews?.data) _metaNews = { error: e.message }; }
+  finally { _metaNewsLoading = false; }
+  if (currentScreen === 'meta' && (_metaView === 'news' || _metaView === 'stats')) redrawMetaList();
+  refreshCardPage();
+}
+// The news on the device (null: none yet), refreshed in the background
+function metaNews() {
+  if (!_metaNews) { try { _metaNews = JSON.parse(localStorage.getItem(META_NEWS_CACHE_KEY) || 'null'); } catch(e) {} }
+  setTimeout(loadMetaNews, 0);
+  return _metaNews?.data?.posts ? _metaNews.data : null;
+}
+// "Hero Bowler", "Cannon Evolution", "Goblins & Hero Goblins" → catalog cards and forms
+function newsCards(name) {
+  const key = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+  let prev = '';
+  return name.replace(/\(.*?\)/g, '').split(/\s(?:&|and)\s/).map(part => {
+    const t = part.trim() === 'Evolution' ? `${prev} Evolution` : prev = part.trim(), form = /^hero /i.test(t) ? 'hero' : /^evolved | evolution$/i.test(t) ? 'evo' : '';
+    const k = key(t.replace(/^(hero|evolved) | evolution$/gi, '')), c = allCards.find(c => key(c.name) === k);
+    return c && { c, form };
+  }).filter(Boolean);
+}
+const NEWS_KINDS = { nerf: ['Nerf', 'red', 'Nerfs ⬇️'], buff: ['Buff', 'green', 'Buffs ⬆️'], rework: ['Rework', 'blue', 'Reworks 🔄'], fix: ['Bug fix', 'gold', 'Bug fixes 🐛'], '': ['Change', 'gold', 'Other changes'] };
+const newsBadge = kind => { const [t, col] = NEWS_KINDS[kind] || NEWS_KINDS['']; return `<span class="badge badge-${col}" style="font-size:10px">${t}</span>`; };
+const newsDay = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const newsLink = url => /^https:\/\//.test(url) ? esc(url) : '#';
+const newsLines = lines => lines.map(l => {
+  const m = /^([^:]*:)?(.*?)( → )(.*)$/.exec(l);
+  return `<div style="font-size:12px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere">${m ? `${esc(m[1] || '')}${esc(m[2])}${m[3]}<b style="color:var(--text)">${esc(m[4])}</b>` : esc(l)}</div>`;
+}).join('');
+function newsCardRow([name, , lines]) {
+  const x = newsCards(name)[0], troop = !x && (_meta?.data?.troops || []).find(t => t[1] === name);
+  const img = x ? (x.form === 'evo' ? evoImg(x.c) : x.form === 'hero' ? heroImg(x.c) : x.c.iconUrls?.medium) : troop?.[2];
+  return `<div${x ? ` data-card="${esc(x.c.name)}"` : ''} style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)${x ? ';cursor:pointer' : ''}">
+      ${img ? `<img src="${img}" alt="" loading="lazy" decoding="async" style="width:38px;height:46px;object-fit:contain;flex-shrink:0">` : '<span style="width:38px;flex-shrink:0"></span>'}
+      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600">${esc(name)}</div>${newsLines(lines)}</div>
+    </div>`;
+}
+window.toggleNews = function() { _newsAll = !_newsAll; redrawMetaList(); };
+window.setNewsUpdate = function(at) { _newsUpdate = +at; redrawMetaList(); };
+function metaNewsHTML() {
+  const d = metaNews();
+  if (!d) return _metaNews?.error ? `<div class="error-msg">${esc(_metaNews.error)}</div>` : _metaNews?.data ? '<div class="empty-msg">No news collected yet — check back in a few minutes.</div>' : '<div class="spinner"></div>';
+  const posts = d.posts.slice(0, _newsAll ? 30 : NEWS_SHOWN), ups = d.balance || [], U = ups.find(u => u.at === _newsUpdate) || ups[0];
+  const row = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);color:var(--text);text-decoration:none';
+  const news = `<div class="card">${metaCardHead('Latest news', '')}
+      ${posts.map(p => `<a href="${newsLink(p.url)}" target="_blank" rel="noopener" style="${row}">
+          ${p.img ? `<img src="${newsLink(p.img)}?w=240&amp;fm=webp&amp;q=70" alt="" loading="lazy" decoding="async" style="width:92px;height:54px;object-fit:cover;border-radius:8px;flex-shrink:0;background:var(--surface2)">` : ''}
+          <span style="flex:1;min-width:0"><span style="display:block;font-size:14px;font-weight:600;line-height:1.3">${esc(p.title)}</span><span style="font-size:12px;color:var(--muted)">${newsDay(p.t)}${Date.now() - p.t < 7 * 864e5 ? ' · <b class="text-accent">new</b>' : ''}</span></span>
+          <span style="color:var(--muted)">↗</span></a>`).join('')}
+      ${d.posts.length > NEWS_SHOWN ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="toggleNews()">${_newsAll ? 'Show fewer' : 'Show older news'}</button>` : ''}
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">From Supercell's Clash Royale blog; tap to read it on their site.</div></div>`;
+  const guides = d.guides?.length ? `<div class="card">${metaCardHead("What's New?", '')}
+      ${d.guides.map(g => `<a href="${newsLink(g.url)}" target="_blank" rel="noopener" style="${row};font-size:14px;min-height:28px"><span style="flex:1;min-width:0">${esc(g.title)}</span><span style="color:var(--muted)">↗</span></a>`).join('')}
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">Supercell's support pages about the season: new cards, events and changes.</div></div>` : '';
+  const balance = U ? `<div class="card">${metaCardHead('Balance changes', '')}
+      <select aria-label="Balance update" onchange="setNewsUpdate(this.value)" style="${CLAN_SELECT_STYLE};margin-bottom:6px">${ups.map(u => `<option value="${u.at}"${u === U ? ' selected' : ''}>${newsDay(u.at)} · ${u.cards.length} card${u.cards.length === 1 ? '' : 's'}</option>`).join('')}</select>
+      ${Object.keys(NEWS_KINDS).map(k => { const list = U.cards.filter(c => (NEWS_KINDS[c[1]] ? c[1] : '') === k); return list.length ? `<div style="font-size:13px;font-weight:700;margin-top:12px" class="text-${{ nerf: 'red', buff: 'green' }[k] || 'accent'}">${NEWS_KINDS[k][2]} <span class="text-muted" style="font-weight:400">${list.length}</span></div>${list.map(newsCardRow).join('')}` : ''; }).join('')}
+      <a href="${newsLink(U.url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center;text-decoration:none;box-sizing:border-box">Why? Read it on Supercell's site ↗</a>
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">Values are for level 11 cards, as Supercell lists them. Tap a card for all its changes.</div></div>` : '';
+  return metaSecsHTML([['news', '📰', 'Latest news', news], ['guides', '✨', "What's New?", guides], ['changes', '⚖️', 'Balance changes', balance]]);
+}
+// A card's balance changes on its page: the last one, the ones before folded away
+function cardPageBalanceHTML(c) {
+  const d = metaNews(), title = '<h3 style="margin-bottom:6px">⚖️ Balance changes</h3>';
+  if (!d) return _metaNews?.error ? `<div class="card">${title}<div style="font-size:12px;color:var(--muted)">${esc(_metaNews.error)}</div></div>` : '';
+  const ups = d.balance || [];
+  if (!ups.length) return '';
+  const hits = ups.flatMap(u => u.cards.filter(x => newsCards(x[0]).some(y => y.c.id === c.id)).map(x => ({ at: u.at, x })));
+  const item = ({ at, x }, first) => `<div style="padding:${first ? 0 : 8}px 0 8px${first ? '' : ';border-top:1px solid var(--border)'}">
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:2px"><b>${newsDay(at)}</b>${newsBadge(x[1])}${x[0] !== c.name ? `<span style="color:var(--muted);font-size:12px;min-width:0">${esc(x[0])}</span>` : ''}</div>${newsLines(x[2])}</div>`;
+  const last = hits.filter(h => h.at === hits[0].at), older = hits.slice(last.length);
+  return `<div class="card">${title}${hits.length ? last.map((h, i) => item(h, !i)).join('') : `<div style="font-size:13px;color:var(--muted)">Not changed since ${newsDay(ups[ups.length - 1].at)}, the oldest update the app knows.</div>`}
+      ${older.length ? `<details><summary style="cursor:pointer;color:var(--blue);font-size:13px;padding:4px 0">${older.length} earlier change${older.length === 1 ? '' : 's'}</summary>${older.map(h => item(h)).join('')}</details>` : ''}</div>`;
+}
+
 // ── Balance update impact: each card's share and win rate in the 7 days before
 // a monthly balance update (first Tuesday) against the 7 days after, from /history
 // (each point a 7-day tally; win rates in it from 28 Oct 2026) ──
+let _metaBalAt = 0;  // the update picked, 0 = the latest one ready
+window.setMetaBalance = function(at) { _metaBalAt = at; redrawMetaList(); };
 function metaBalanceHTML(totals) {
   const days = (_metaHist?.data?.days || []).filter(d => d[1] > 0);
   if (!_metaHist?.data || !days.length) return '';
-  const D = 864e5, now = Date.now();
-  const ups = [];
-  for (let i = 0, d0 = new Date(days[0][0]); i < 24; i++) {
-    const u = _firstTuesdayOfMonth(d0.getFullYear(), d0.getMonth() + i);
-    ups.push(u);
-    if (u > now) break;
-  }
+  const D = 864e5, news = metaNews(), head = metaCardHead('Balance update', '');
+  const note = t => `<div class="card">${head}<div style="font-size:12px;color:var(--muted)">${t}</div></div>`;
+  // When the updates really were, from Supercell's posts (News); it was the first
+  // Tuesday of the month until Dec 2026, when they came on the 8th and the 16th
+  if (!news) return note(_metaNews?.error ? `The balance update dates couldn't be loaded (${esc(_metaNews.error)})` : 'Loading the balance updates…');
+  const ups = [...new Set((news.balance || []).map(u => u.at))].sort((a, b) => a - b);
   const before = u => days.filter(d => d[0] < u && d[0] >= u - 3 * D).pop();
-  const after = u => days.filter(d => d[0] >= u + 2 * D).reduce((a, d) => !a || Math.abs(d[0] - u - 7.5 * D) < Math.abs(a[0] - u - 7.5 * D) ? d : a, null);
-  const U = ups.filter(u => u <= now && before(u)).pop();
-  const head = metaCardHead('Balance update', '');
-  const next = ups.find(u => u > now && u - 3 * D >= days[0][0]) || ups.find(u => u > now);
-  if (!U || !after(U)) {
-    const u = U || next;
-    return `<div class="card">${head}<div style="font-size:12px;color:var(--muted)">Compares every card's share of decks and win rate in the week before a balance update (the first Tuesday of the month) with the week after.${u ? ` The first: the ${metaDay(u)} update, ready around ${metaDay(u + 8 * D)}.` : ''}</div></div>`;
-  }
+  // The tally nearest 7.5 days after it, but not past the next update
+  const after = u => { const next = ups.find(x => x > u) || Infinity; return days.filter(d => d[0] >= u + 2 * D && d[0] < next).reduce((a, d) => !a || Math.abs(d[0] - u - 7.5 * D) < Math.abs(a[0] - u - 7.5 * D) ? d : a, null); };
+  const ready = ups.filter(u => before(u) && after(u)).slice(-4), last = ups[ups.length - 1];
+  if (!ready.length) return note(`Compares every card's share of decks and win rate in the week before a balance update with the week after.${last && before(last) ? ` The ${metaDay(last)} update is ready around ${metaDay(last + 8 * D)}.` : ''}`);
+  const U = ready.includes(_metaBalAt) ? _metaBalAt : ready[ready.length - 1];
   const A = before(U), B = after(U), partial = B[0] < U + 7 * D;
+  const kinds = {};  // card id → what the update did to it
+  for (const u of news.balance) if (u.at === U) for (const [name, kind] of u.cards) for (const x of newsCards(name)) if (!(kinds[x.c.id] ||= []).includes(kind)) kinds[x.c.id].push(kind);
+  const pick = ready.length > 1 ? `<div class="filter-bar fit" style="margin-bottom:8px">${ready.map(u => `<button class="filter-btn ${u === U ? 'active' : ''}" onclick="setMetaBalance(${u})">${metaDay(u)}</button>`).join('')}</div>` : '';
   const tally = ([, m, cards, wins]) => {
     const by = {};
     for (const k in cards) {
@@ -8650,12 +8738,12 @@ function metaBalanceHTML(totals) {
     : `<span class="${to - from >= 0.005 ? 'text-green' : to - from <= -0.005 ? 'text-red' : 'text-muted'}">${mPct(from, 0)}→${mPct(to, 0)}</span>`;
   return `
     <div class="card">
-      ${head}
+      ${head}${pick}
       <div style="font-size:12px;color:var(--muted);margin-bottom:6px">The ${metaDay(U)} update: the 7 days before it against the 7 days to ${metaDay(B[0])}${partial ? ` (still ${((n) => `${n} day${n === 1 ? '' : 's'}`)(Math.round((U + 7 * D - B[0]) / D))} before the update in it)` : ''}. Cards whose share moved most.</div>
       <div style="display:flex;font-size:10px;color:var(--muted);padding-bottom:3px;border-bottom:1px solid var(--border)"><span style="flex:1">Card</span><span style="width:84px;text-align:right">In decks</span><span style="width:74px;text-align:right">Win rate</span></div>
       ${rows.map(r => `<div class="mu-row" style="cursor:pointer" onclick="metaDecksWith('${esc(r.t.name)}')">
           ${r.t.card?.iconUrls?.medium ? `<img src="${r.t.card.iconUrls.medium}" alt="" loading="lazy" decoding="async">` : ''}
-          <span class="mu-name">${esc(r.t.name)}</span>
+          <span class="mu-name">${esc(r.t.name)}${(kinds[r.t.id] || []).map(k => ` ${newsBadge(k)}`).join('')}</span>
           <span style="font-size:12px;width:84px;text-align:right;white-space:nowrap">${chg(r.sa, r.sb)}</span>
           <span style="font-size:12px;width:74px;text-align:right;white-space:nowrap">${chg(r.ra, r.rb)}</span>
         </div>`).join('')}
