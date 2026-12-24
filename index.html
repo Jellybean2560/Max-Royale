@@ -10648,6 +10648,10 @@ function tournamentHTML(t) {
 // no spinner, same tab and scroll, the old view kept if it fails
 async function refreshClanIfStale() {
   const tag = _clanTag;
+  // Nothing on screen (no clan saved on this device yet, or the last try failed):
+  // load the profile's clan, unless another tag was typed or it's loading already
+  if (_profileClanTag && !document.getElementById('clan-tabs') && !document.querySelector('#clan-result .spinner')
+      && normalizeTag(document.getElementById('clan-tag').value) === _profileClanTag) { loadClan(); return; }
   if (!tag || Date.now() - _clanShownAt < CLAN_MAX_AGE_MS) return;
   const seq = ++_loadClanSeq;
   try {

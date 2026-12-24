@@ -184,7 +184,7 @@ The friend/clan-member modal has the same tab set (`data-ftab`): Overview, Compa
 | `revalidateCards()` | Background `/cards` refresh; redraws the profile only if the catalog actually changed |
 | `redrawForCatalogChange()` | Re-renders the open profile in place, keeping the active tab |
 | `_firstTuesdayOfMonth()` / `_mostRecentMonthlyCacheCutoff()` | Card-cache expiry timed to CR's monthly update |
-| `loadClan()` / `renderClan(data)` | Clan screen. `refreshClanIfStale()` refetches the shown clan in place when the screen opens and it's over 10 min old (`_clanShownAt`) — the cached clan at startup can be days old, which made Last Seen and the away marks wrong |
+| `loadClan()` / `renderClan(data)` | Clan screen. `refreshClanIfStale()` refetches the shown clan in place when the screen opens and it's over 10 min old (`_clanShownAt`) — the cached clan at startup can be days old, which made Last Seen and the away marks wrong; with no clan on screen it loads the profile's clan |
 | `renderFriends()` / `addFriend()` / `viewFriend(tag)` / `friendTab(name)` | Friends screen |
 | `computeUpgrade(rarity, level, count, target)` | Core upgrade math |
 | `toDisplayLevel(rarity, apiLevel)` | Converts API relative level → display level (1–16) |
@@ -509,3 +509,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 99. Collector: stats and `/top` over whole days and after the night's archive (about half the reads, so 2–3 stats updates a day instead of one), war decks every 3 days
 100. Meta → News: Supercell's posts, What's New pages and balance changes (collector `/news`); a card's balance history on its page; the Balance update card uses the real update dates
 101. Card picker with pictures and search (Meta → Stats, card goals); Friends: search and the tag box behind ➕; saved decks can be named and searched; Evolutions and Heroes with search, filters, sort and card levels (profile and modal); search and rarity in Compare's card levels
+102. The Clan screen loads your clan by itself when none is on screen yet
