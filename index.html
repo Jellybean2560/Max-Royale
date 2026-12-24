@@ -188,11 +188,26 @@
   .card-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
   .card-count button { background: none; border: none; color: var(--accent); font-family: 'Inter', sans-serif; font-size: 13px; padding: 4px 0; cursor: pointer; white-space: nowrap; }
   .tab-menu.filter-panel { display: block; padding: 14px; }
+  /* Battles tab: what the search text could be, each marked card or player */
+  .bs-drop { position: absolute; top: calc(100% - 4px); left: 0; right: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); overflow: hidden; }
+  .card-tools .bs-drop button { display: flex; align-items: center; gap: 10px; width: 100%; max-width: none; min-height: 44px; padding: 6px 14px; border: none; border-radius: 0; background: none; font-size: 14px; text-align: left; }
+  .card-tools .bs-drop button + button { border-top: 1px solid var(--border); }
+  .bs-drop .bs-ico { width: 26px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .bs-drop .bs-ico img { width: 100%; height: 100%; object-fit: contain; }
+  .bs-drop .bs-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .bs-drop .bs-kind { flex-shrink: 0; font-size: 12px; color: var(--muted); }
   .filter-panel .fp-label { font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
   .filter-panel .fp-label:first-child { margin-top: 0; }
   .filter-panel .fp-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .filter-panel .fp-chips button { min-height: 40px; padding: 4px; font-size: 13px; }
+  .filter-panel .fp-chips.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-panel button.fp-deck { width: 100%; min-height: 46px; padding: 4px 10px; margin-bottom: 6px; flex-direction: row; justify-content: space-between; gap: 8px; }
+  .fp-deck .fp-minis { display: flex; gap: 2px; min-width: 0; }
+  .fp-deck .fp-minis img { width: 27px; height: 33px; object-fit: contain; }
+  .fp-deck .fp-n { flex-shrink: 0; font-size: 12px; white-space: nowrap; }
   .filter-panel .fp-foot { display: flex; gap: 8px; margin-top: 14px; }
+  /* A long list of decks scrolls behind the panel's buttons */
+  .battle-panel .fp-foot { position: sticky; bottom: -14px; background: var(--surface); margin: 8px 0 -14px; padding: 8px 0 14px; }
   .filter-panel .fp-foot button { min-height: 42px; flex: 1; font-weight: 600; }
   /* Meta: the view buttons (and Stats / You's section button) stay pinned */
   .meta-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); padding: 8px 0; margin-bottom: 2px; }
@@ -228,7 +243,6 @@
   /* Battle log day headers */
   .day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 14px 2px 8px; font-size: 13px; }
   .day-head > span:first-child { font-weight: 700; text-transform: uppercase; letter-spacing: .5px; font-size: 12px; }
-  .filter-sep { flex-shrink: 0; width: 1px; background: var(--border); margin: 4px 2px; }
 
   /* ── Loading / Error states ── */
   .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 40px auto; }
@@ -848,8 +862,8 @@ window.clearCardFilters = function(scope) {
 };
 // Scrolled down the list when the filter changes? Start the new list at its top,
 // right under the pinned search row
-function cardListTop(scope) {
-  const tools = document.getElementById(`${scope}-card-tools`), line = document.getElementById(`${scope}-card-count`);
+function cardListTop(scope, list = 'card') {
+  const tools = document.getElementById(`${scope}-${list}-tools`), line = document.getElementById(`${scope}-${list}-count`);
   if (!tools?.offsetHeight || !line) return;
   const over = line.getBoundingClientRect().top - tools.getBoundingClientRect().bottom;
   if (over < 0) document.getElementById(scope === 'f' ? 'friend-modal' : 'content').scrollTop += over;
@@ -2284,6 +2298,7 @@ function resetFriendFilters() {
   _fCardStatus = 'all'; _fCardRarity = 'all'; _fCardLevel = 'all'; _fCardSort = DEFAULT_CARD_SORT; _fCardSearch = ''; _fCardSearchText = '';
   _fEvoFilter = 'all'; _fHeroFilter = 'all';
   _fBadgeFilter = 'all'; _fBadgeSort = 'progress';
+  if (_battleState.f) _battleState.f.fl = null;
 }
 
 let _fTab = '';
@@ -2900,9 +2915,14 @@ function syncClanToProfile(data, { fromCache = false } = {}) {
 function renderProfilePreservingView(data, battles) {
   const activeTab = document.querySelector('.tab-btn[data-tab].active')?.dataset.tab;
   const sc = document.getElementById('content'), y = sc.scrollTop;
+  // Typing in a tab's search box when a background refresh lands: carry on in the new one
+  const typing = document.activeElement?.type === 'search' && document.activeElement.closest('#player-result') ? document.activeElement : null;
+  const { id, value, selectionStart } = typing || {};
   renderProfile(data, battles);
   if (activeTab) switchTab(activeTab);
   sc.scrollTop = y;
+  const box = typing && document.getElementById(id);
+  if (box) { box.value = value; box.focus({ preventScroll: true }); box.setSelectionRange(selectionStart, selectionStart); }
   updateJumps();  // no scroll event when it ends up where it was
 }
 
@@ -6613,11 +6633,21 @@ window.deckImgFallback = function(el) {
 // re-renders (Refresh, background refresh).
 // Both the profile and the friend/clan-member modal have a Battles tab, and both
 // can be in the DOM at once, so state and element ids are per scope ('p'
-// profile, 'f' modal). The view choice survives re-renders; the filter resets.
+// profile, 'f' modal). The view choice survives re-renders; the filters do too
+// while it's the same player (the modal's start over per profile opened, see
+// resetFriendFilters()).
 const _battleState = {};
+// result: '' / win / loss / draw / three; deck: a deckKeyOf key; q: the search
+// text; pick: the suggestion tapped for it, { kind: 'card' | 'player', name, tag }
+const noBattleFilters = () => ({ result: '', mode: '', deck: '', q: '', pick: null });
 function renderBattles(battles, data, scope = 'p') {
-  _battleState[scope] = { battles: battles || [], data, filter: 'all', result: '', view: _battleState[scope]?.view || 'log' };
-  const v = _battleState[scope].view;
+  const prev = _battleState[scope];
+  const fl = (prev?.data?.tag === data?.tag && prev?.fl) || noBattleFilters();
+  const st = _battleState[scope] = { battles: battles || [], data, fl, view: prev?.view || 'log' };
+  // A mode or deck that dropped out of the log has no button left to turn it off
+  if (fl.mode && !st.battles.some(b => battleModeLabel(b) === fl.mode)) fl.mode = '';
+  if (fl.deck && !st.battles.some(b => ownDeckKeys(scope, b).includes(fl.deck))) fl.deck = '';
+  const v = st.view;
   return `
     <div class="seg" id="${scope}-battle-view-bar">
       <button class="${v === 'log' ? 'active' : ''}" onclick="setBattleView('${scope}','log')">Battle Log</button>
@@ -6628,7 +6658,16 @@ function renderBattles(battles, data, scope = 'p') {
 function battleViewHTML(scope) {
   const st = _battleState[scope];
   if (st.view === 'stats') return st.data ? battleStatsHTML(st.data, st.battles, scope) : '';
-  return st.battles.length ? _renderBattleList(scope) : '<div class="empty-msg">No battles found.</div>';
+  if (!st.battles.length) return '<div class="empty-msg">No battles found.</div>';
+  return `
+    <div class="card-tools" id="${scope}-battle-tools">
+      <input type="search" id="${scope}-battle-search" placeholder="Search a card or player name" aria-label="Search a card or player name" value="${esc(st.fl.q)}" autocomplete="off"
+        oninput="setBattleSearch('${scope}',this.value)" onfocus="drawBattleSugg('${scope}')" onblur="hideBattleSugg('${scope}')" onkeydown="if(event.key==='Enter')this.blur()">
+      <button id="${scope}-battle-filters" class="${battleFiltersOn(scope).length ? 'on' : ''}" onclick="openBattleFilters('${scope}')" aria-haspopup="menu">${battleFilterBtnText(scope)}</button>
+      <div class="bs-drop" id="${scope}-battle-sugg" style="display:none"></div>
+    </div>
+    <div class="card-count" id="${scope}-battle-count">${battleCountHTML(scope)}</div>
+    <div id="${scope}-battle-list">${_renderBattleList(scope)}</div>`;
 }
 window.setBattleView = function(scope, v) {
   const st = _battleState[scope]; if (!st) return;
@@ -6637,18 +6676,152 @@ window.setBattleView = function(scope, v) {
   const el = document.getElementById(`${scope}-battle-view`);
   if (el) el.innerHTML = battleViewHTML(scope);
 };
-window.setBattleFilter = function(scope, mode) {
-  const st = _battleState[scope]; if (!st) return;
-  st.filter = mode;
-  const el = document.getElementById(`${scope}-battle-view`);
-  if (el) el.innerHTML = _renderBattleList(scope);
+
+// ── Battle Log filters: a search box (card or player) and a Filters panel, like
+// the Cards tab's ──
+const BATTLE_RESULTS = { '': 'All', win: 'Wins', loss: 'Losses', draw: 'Draws', three: '3-crown wins' };
+const isThreeCrownWin = b => battleResult(b) === 'win' && b.team[0].crowns === 3 && !b.team[0].rounds && !b.boatBattleSide;
+const inResult = (b, r) => !r || (r === 'three' ? isThreeCrownWin(b) : battleResult(b) === r);
+// A duel's player has one deck per round
+const battleDecks = p => (p.rounds?.length ? p.rounds : [p]).map(x => x.cards || []);
+const battleOwner = (scope, b) => (b.team || []).find(p => p.tag === _battleState[scope].data?.tag) || (b.team || [])[0] || {};
+const ownDecks = (scope, b) => battleDecks(battleOwner(scope, b)).filter(cards => cards.length === 8);
+const ownDeckKeys = (scope, b) => ownDecks(scope, b).map(deckKeyOf);
+const battlePlayers = b => [...(b.team || []), ...(b.opponent || [])];
+// Everyone but the log's owner, who is in every battle
+const battleOthers = (scope, b) => { const me = battleOwner(scope, b); return battlePlayers(b).filter(p => p !== me); };
+const battleCardNames = b => new Set(battlePlayers(b).flatMap(p => (p.cards || []).map(c => c.name || '')));
+
+// A full card name finds that card only ("Giant", not Goblin Giant), anything else
+// any card or player with the text in it
+function battleSearchTest(scope) {
+  const { q, pick } = _battleState[scope].fl, text = q.toLowerCase().trim();
+  if (pick?.kind === 'card') return b => battleCardNames(b).has(pick.name);
+  if (pick) return b => battleOthers(scope, b).some(p => p.tag === pick.tag);
+  if (!text) return () => true;
+  const isCard = allCards.some(c => c.name.toLowerCase() === text);
+  return b => [...battleCardNames(b)].some(n => isCard ? n.toLowerCase() === text : n.toLowerCase().includes(text))
+    || battleOthers(scope, b).some(p => (p.name || '').toLowerCase().includes(text));
+}
+// The battles the filters leave; `change` tries out other values (the panel's counts)
+function filteredBattles(scope, change = {}) {
+  const { battles, fl } = _battleState[scope], f = { ...fl, ...change }, found = battleSearchTest(scope);
+  return battles.filter(b => inResult(b, f.result) && (!f.mode || battleModeLabel(b) === f.mode)
+    && (!f.deck || ownDeckKeys(scope, b).includes(f.deck)) && found(b));
+}
+function battleFiltersOn(scope) {
+  const { result, mode, deck } = _battleState[scope].fl;
+  return [mode && esc(mode), result && BATTLE_RESULTS[result], deck && '1 deck'].filter(Boolean);
+}
+const battleFilterBtnText = scope => { const on = battleFiltersOn(scope); return `${on.length === 1 ? on[0] : on.length ? `Filters · ${on.length}` : 'Filters'} ▾`; };
+const showBattles = n => `Show ${n} battle${n === 1 ? '' : 's'}`;
+function battleCountHTML(scope) {
+  const { q, pick, result } = _battleState[scope].fl, list = filteredBattles(scope);
+  const n = { win: 0, loss: 0, draw: 0 };
+  list.forEach(b => n[battleResult(b)]++);
+  const on = [pick ? `${esc(pick.name)} (${pick.kind})` : q.trim() && `“${esc(q.trim())}”`, ...battleFiltersOn(scope)].filter(Boolean);
+  const record = [n.win && `<span class="text-green" style="white-space:nowrap">${n.win} won</span>`, n.loss && `<span class="text-red" style="white-space:nowrap">${n.loss} lost</span>`, n.draw && `${n.draw} drawn`].filter(Boolean).join(', ');
+  return `<span>${[...on, `<b style="color:var(--text)">${list.length}</b> battle${list.length === 1 ? '' : 's'}`,
+    // With only wins or only losses picked the record says nothing
+    !result && list.length && record, !result && list.length && `${Math.round(n.win / list.length * 100)}% wins`].filter(Boolean).join(' · ')}</span>${
+    on.length ? `<button onclick="clearBattleFilters('${scope}')">✕ Clear</button>` : ''}`;
+}
+// Only the list, the count line and the buttons' text: the search box keeps focus
+function redrawBattles(scope) {
+  const list = document.getElementById(`${scope}-battle-list`), btn = document.getElementById(`${scope}-battle-filters`);
+  if (!list || !btn) return;
+  list.innerHTML = _renderBattleList(scope);
+  document.getElementById(`${scope}-battle-count`).innerHTML = battleCountHTML(scope);
+  btn.innerHTML = battleFilterBtnText(scope);
+  btn.classList.toggle('on', battleFiltersOn(scope).length > 0);
+  cardListTop(scope, 'battle');
+}
+function battleFilterPanelHTML(scope) {
+  const { battles, fl } = _battleState[scope];
+  const count = change => filteredBattles(scope, change).length;
+  const chip = (type, val, label) => `<button class="${fl[type] === val ? 'active' : ''}" data-v="${esc(val)}" onclick="pickBattleFilter('${scope}','${type}',this.dataset.v)">${esc(label)} (${count({ [type]: val })})</button>`;
+  const modes = [...new Set(battles.map(battleModeLabel))];
+  const art = buildCardArtMap(battles), decks = {};
+  battles.forEach(b => ownDecks(scope, b).forEach(cards => { decks[deckKeyOf(cards)] = decks[deckKeyOf(cards)] || cards; }));
+  const mini = c => { const a = art[c.name] || {}, v = cardVariant(c), src = (v && a[v]) || a.medium || '';
+    return src ? `<img src="${src}" alt=""${src !== a.medium && a.medium ? ` data-fallback="${a.medium}"` : ''} onerror="deckImgFallback(this)">` : ''; };
+  const deckRows = Object.entries(decks).map(([key, cards]) => ({ key, cards, n: count({ deck: key }) })).sort((a, b) => b.n - a.n)
+    .map(d => `<button class="fp-deck ${fl.deck === d.key ? 'active' : ''}" data-v="${esc(d.key)}" onclick="pickBattleFilter('${scope}','deck',this.dataset.v)" aria-label="${esc(d.cards.map(c => c.name).join(', '))}: ${d.n}">
+        <span class="fp-minis">${d.cards.map(mini).join('')}</span><span class="fp-n">${d.n} battle${d.n === 1 ? '' : 's'}</span></button>`).join('');
+  return `<div class="fp-label">Result</div>
+    <div class="fp-chips">${Object.entries(BATTLE_RESULTS).map(([v, l]) => chip('result', v, l)).join('')}</div>
+    <div class="fp-label">Game mode</div>
+    <div class="fp-chips two">${chip('mode', '', 'All modes')}${modes.map(m => chip('mode', m, m)).join('')}</div>
+    ${deckRows ? `<div class="fp-label">Deck ${scope === 'p' ? 'you' : 'they'} played — tap again to turn off</div>${deckRows}` : ''}
+    <div class="fp-foot">
+      <button onclick="clearBattleFilters('${scope}')">Reset</button>
+      <button class="active" onclick="closeTabMenu()">${showBattles(count())}</button>
+    </div>`;
+}
+window.openBattleFilters = function(scope) {
+  document.activeElement?.blur?.();
+  openPopMenu(document.getElementById(`${scope}-battle-tools`), battleFilterPanelHTML(scope), 'filter-panel battle-panel');
 };
-// Wins / Losses toggle: tap again to show all results
-window.setBattleResult = function(scope, r) {
-  const st = _battleState[scope]; if (!st) return;
-  st.result = st.result === r ? '' : r;
-  const el = document.getElementById(`${scope}-battle-view`);
-  if (el) el.innerHTML = _renderBattleList(scope);
+function redrawBattlePanel(scope) {
+  const panel = document.querySelector('.battle-panel');
+  if (panel) panel.innerHTML = battleFilterPanelHTML(scope);
+}
+window.pickBattleFilter = function(scope, type, val) {
+  const { fl } = _battleState[scope];
+  fl[type] = fl[type] === val ? '' : val;  // tapping it again turns it off
+  redrawBattles(scope);
+  redrawBattlePanel(scope);
+};
+window.clearBattleFilters = function(scope) {
+  _battleState[scope].fl = noBattleFilters();
+  const box = document.getElementById(`${scope}-battle-search`);
+  if (box) box.value = '';
+  redrawBattles(scope);
+  redrawBattlePanel(scope);
+};
+window.setBattleSearch = function(scope, v) {
+  Object.assign(_battleState[scope].fl, { q: v, pick: null });
+  redrawBattles(scope);
+  drawBattleSugg(scope);
+};
+// Cards and players in these battles that fit the text; names starting with it first
+function battleSuggestions(scope) {
+  const { battles, fl } = _battleState[scope], text = fl.q.toLowerCase().trim();
+  if (!text || fl.pick) return [];
+  const found = new Map();
+  const add = (key, item) => {
+    if (!(item.name || '').toLowerCase().includes(text)) return;
+    const e = found.get(key) || { ...item, n: 0 };
+    e.n++;
+    found.set(key, e);
+  };
+  battles.forEach(b => {
+    battleCardNames(b).forEach(name => add('c' + name, { kind: 'card', name }));
+    battleOthers(scope, b).forEach(p => p.tag && add('p' + p.tag, { kind: 'player', name: p.name, tag: p.tag }));
+  });
+  const first = x => x.name.toLowerCase().startsWith(text);
+  return [...found.values()].sort((a, b) => first(b) - first(a) || b.n - a.n || a.name.localeCompare(b.name)).slice(0, 6);
+}
+window.drawBattleSugg = function(scope) {
+  const el = document.getElementById(`${scope}-battle-sugg`);
+  if (!el) return;
+  const list = battleSuggestions(scope), art = list.length ? buildCardArtMap(_battleState[scope].battles) : {};
+  el.style.display = list.length ? '' : 'none';
+  // mousedown would blur the box, which hides the list before the tap lands
+  el.innerHTML = list.map(x => `<button data-kind="${x.kind}" data-name="${esc(x.name)}" data-tag="${esc(x.tag || '')}" onmousedown="event.preventDefault()" onclick="pickBattleSugg('${scope}',this.dataset)">
+      <span class="bs-ico">${x.kind === 'player' ? '👤' : art[x.name]?.medium ? `<img src="${art[x.name].medium}" alt="">` : '🎴'}</span>
+      <span class="bs-name">${esc(x.name)}</span><span class="bs-kind">${x.kind} · ${x.n} battle${x.n === 1 ? '' : 's'}</span></button>`).join('');
+};
+window.hideBattleSugg = function(scope) {
+  const el = document.getElementById(`${scope}-battle-sugg`);
+  if (el) el.style.display = 'none';
+};
+window.pickBattleSugg = function(scope, { kind, name, tag }) {
+  Object.assign(_battleState[scope].fl, { q: name, pick: { kind, name, tag } });
+  const box = document.getElementById(`${scope}-battle-search`);
+  if (box) { box.value = name; box.blur(); }
+  hideBattleSugg(scope);
+  redrawBattles(scope);
 };
 
 // What the battle log records beyond decks and crowns, as a two-column table
@@ -6728,18 +6901,10 @@ function battleDaySummary(list) {
 }
 
 function _renderBattleList(scope) {
-  const { battles, filter, result } = _battleState[scope];
-  const modes = [...new Set(battles.map(b => battleModeLabel(b)))];
-  const modeButtons = ['all', ...modes].map(m =>
-    `<button class="filter-btn ${filter===m?'active':''}" data-mode="${esc(m)}" onclick="setBattleFilter('${scope}', this.dataset.mode)">${m === 'all' ? 'All Modes' : esc(m)}</button>`
-  ).join('');
-  const resultButtons = [['win', 'Wins'], ['loss', 'Losses']].map(([r, label]) =>
-    `<button class="filter-btn ${result === r ? 'active' : ''}" onclick="setBattleResult('${scope}','${r}')">${label}</button>`).join('');
-  const bar = `<div class="filter-bar">${resultButtons}<span class="filter-sep"></span>${modeButtons}</div>`;
-
-  const filtered = battles.filter(b => (filter === 'all' || battleModeLabel(b) === filter) && (!result || battleResult(b) === result));
-  if (!filtered.length) return `${bar}<div class="empty-msg">No battles for this filter.</div>`;
-  const streakNote = filter === 'all' && !result ? streakNoteHTML(battles, scope) + prepNoteHTML(scope) : '';
+  const { battles, fl } = _battleState[scope], filtered = filteredBattles(scope);
+  if (!filtered.length) return `<div class="empty-msg">${fl.q.trim() && !battleFiltersOn(scope).length
+    ? `No card or player called “${esc(fl.q.trim())}” in the last ${battles.length} battles.` : 'No battles for these filters.'}</div>`;
+  const streakNote = battleFiltersOn(scope).length || fl.q.trim() ? '' : streakNoteHTML(battles, scope) + prepNoteHTML(scope);
   // Battles arrive newest-first, so each day's battles are consecutive
   const dayOf = b => b.battleTime ? battleDayLabel(b.battleTime) : '';
   const dayHead = (b, bi) => {
@@ -6755,7 +6920,7 @@ function _renderBattleList(scope) {
     return costs.length ? (costs.reduce((a, b) => a + b, 0) / costs.length).toFixed(1) : '';
   };
   const deckRow = (p) => (p.cards||[]).map(c => deckTileHTML(c.name, cardVariant(c), art[c.name], 'deck-card-chip')).join('');
-  return bar + streakNote + filtered.map((b, bi) => {
+  return streakNote + filtered.map((b, bi) => {
     const teamPlayers = b.team || [];
     const oppPlayers  = b.opponent || [];
     const team = teamPlayers[0] || {};
