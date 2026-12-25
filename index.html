@@ -257,9 +257,7 @@
   /* Meta: the view button (and Stats / You's section button) stays pinned */
   .meta-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); padding: 8px 0; margin-bottom: 2px; }
   .meta-jump { width: 100%; height: 38px; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
-  /* News has no tab button above it: its section button is the page's main one */
-  #jump-news { height: 40px; background: var(--accent); border-color: var(--accent); color: #000; font-size: 15px; }
-  #jump-news span { color: inherit !important; }
+  .jump-row .seg { margin-bottom: 0; }
   .meta-sticky .card-tools { position: static; padding: 8px 0 0; }
   /* The section button of the Account tab and Battle Stats, pinned like the Cards tab's search */
   .jump-row { position: sticky; top: calc(var(--pin-h, 0px) - 1px); z-index: 1; background: var(--bg); padding: 4px 0 8px; }
@@ -7939,7 +7937,7 @@ window.toggleMetaInfo = function() {
 const metaSecsHTML = list => list.filter(x => x[3]?.trim()).map(([id, icon, label, html]) =>
   `<div class="meta-sec" data-sec="${id}" data-icon="${icon}" data-label="${label}">${html}</div>`).join('');
 // Where each page's sections are, and what scrolls
-const JUMPS = { meta: ['#meta-list', 'content'], news: ['#news-list', 'content'], 'p-account': ['#tab-account', 'content'], 'p-battles': ['#p-battle-view', 'content'],
+const JUMPS = { meta: ['#meta-list', 'content'], 'p-account': ['#tab-account', 'content'], 'p-battles': ['#p-battle-view', 'content'],
                 'f-account': ['#friend-pane', 'friend-modal'], 'f-battles': ['#f-battle-view', 'friend-modal'] };
 const jumpLabel = (icon, label) => `<span>${icon}</span>${label}<span style="font-size:12px;color:var(--muted)">▾</span>`;
 const jumpBtnHTML = (k, first = '') => `<button class="meta-jump" id="jump-${k}" onclick="openJump('${k}')" aria-haspopup="menu">${first}</button>`;
@@ -8460,7 +8458,7 @@ function cardPageHTML(c, scope) {
       <div style="display:flex;justify-content:center;gap:8px">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc)) : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc)) : ''}</div>
       <div style="margin-top:8px;font-size:13px"><span style="color:${RARITY_COLOR[rar] || 'var(--muted)'};font-weight:600">${rar.charAt(0).toUpperCase() + rar.slice(1)}</span>${c.elixirCost != null ? ` · 💧 ${c.elixirCost} elixir` : ''}</div>
     </div>`;
-  return head + (data ? cardPageOwnHTML(c, pc, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
+  return head + (data ? cardPageOwnHTML(c, pc, data, scope) + cardPageDecksHTML(c, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
 }
 // The player's copy: level, next upgrade, the way to the top, and their battles with and against it
 function cardPageOwnHTML(c, pc, data, scope) {
@@ -8484,11 +8482,41 @@ function cardPageOwnHTML(c, pc, data, scope) {
   if (used[0] + used[1] + used[2]) rows.push(ovRow('Decks with it', rec(used)));
   const vs = loadMatchups(data.tag)?.cards?.[c.name];
   if (vs && vs[0] + vs[1] + vs[2]) rows.push(ovRow('Against it', rec(vs)));
-  const inDeck = (data.currentDeck || []).some(x => x.id === c.id);
   return `<div class="card"><h3 style="margin-bottom:6px">${scope === 'f' ? `🎴 ${esc(data.name)}'s card` : '🎴 Your card'}</h3>
       ${rows[0]}${bar}${rows.slice(1).join('')}
-      ${inDeck ? `<div style="font-size:12px;color:var(--muted);margin-top:8px">🃏 In ${scope === 'f' ? 'their' : 'your'} current 1v1 deck</div>` : ''}${calc}</div>`;
+      ${calc}</div>`;
 }
+// The player's decks with the card, in any form: the ones in use first, then the last played
+const CARD_DECKS_SHOWN = 3;
+let _cardDecksAll = 0;  // the card whose decks are all shown
+function cardPageDecksHTML(c, data, scope) {
+  const battles = (scope === 'f' ? _friendBattles : window._currentProfile?.battles) || [];
+  const map = { ...loadDeckHistory(data.tag).decks }, key1 = currentDeckKey(data, battles), d2 = latest2v2Deck(battles, data.tag), key2 = d2 ? deckKeyOf(d2) : '';
+  // In use, but without games kept on this device
+  if (key1 && !map[key1]) map[key1] = equippedDeckEntry(data, battles, key1);
+  if (key2 && !map[key2]) map[key2] = { cards: d2.map(x => x.name), variants: deckVariantsOf(d2) };
+  const used = k => [k === key1 && '1v1', k === key2 && '2v2'].filter(Boolean).join(' & ');
+  const list = Object.entries(map).filter(([, d]) => d?.cards?.includes(c.name)).map(([k, d]) => ({ d, use: used(k), n: (d.wins || 0) + (d.losses || 0) + (d.draws || 0) }))
+    .sort((a, b) => !!b.use - !!a.use || (b.d.last || '').localeCompare(a.d.last || '') || b.n - a.n);
+  if (!list.length) return '';
+  const art = buildCardArtMap(battles), all = _cardDecksAll === c.id;
+  const row = ({ d, use, n }) => {
+    const v = d.variants || {}, slots = deckSlotNames(d.cards, v), names = esc(slots.join(', ')), modes = [...new Set((d.modes || []).map(savedModeName))];
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:11px;line-height:1.6;color:var(--muted)">
+        ${use ? `<span class="badge badge-gold">🃏 In use · ${use}</span>` : ''}${n ? `<span>🕓 ${d.last ? formatBattleTime(d.last) : 'Oct 2026 or earlier'}</span>` : ''}${modes.length ? `<span>⚔️ ${modes.map(esc).join(' · ')}</span>` : ''}</div>
+      <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:6px 0">${slots.map(x => deckTileHTML(x, v[x], art[x], 'deck-list-tile')).join('')}</div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:12px">
+        <span style="flex:1;min-width:0">${n ? `<span class="text-green">${d.wins || 0}W</span> <span class="text-red">${d.losses || 0}L</span>${d.draws ? ` <span class="text-muted">${d.draws}D</span>` : ''} · ${Math.round((d.wins || 0) / n * 100)}%` : '<span class="text-muted">No games on this device yet</span>'}</span>
+        <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 9px" onclick="copyDeckLink('${names}',this)">📋 Copy</button>
+        <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 9px" onclick="leaveCardPage(() => upgradeDeck('${names}'))">💰 Cost</button>
+      </div></div>`;
+  };
+  return `<div class="card"><h3 style="margin-bottom:2px">🃏 ${scope === 'f' ? `${esc(data.name)}'s` : 'Your'} decks with it</h3>
+      ${(all ? list : list.slice(0, CARD_DECKS_SHOWN)).map(row).join('')}
+      ${list.length > CARD_DECKS_SHOWN ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" onclick="toggleCardDecks(${c.id})">${all ? 'Show fewer' : `Show all ${list.length} decks`}</button>` : ''}</div>`;
+}
+window.toggleCardDecks = id => { _cardDecksAll = _cardDecksAll === id ? 0 : id; refreshCardPage(); };
 // The card at you and your saved friends, from each one's last Progress snapshot
 const CARD_FRIENDS_SHOWN = 5;
 let _cardFriendsAll = false;
@@ -8675,7 +8703,7 @@ function metaRisingHTML(P) {
 // (card, nerf / buff / rework / bug fix, the changed values) ──
 const META_NEWS_URL = META_URL.replace(/\/meta$/, '/news'), META_NEWS_CACHE_KEY = 'cr_meta_news_cache';
 const NEWS_SHOWN = 5;
-let _metaNews = null, _metaNewsLoading = false, _newsAll = false;
+let _metaNews = null, _metaNewsLoading = false, _newsAll = false, _newsTab = 'changes';
 async function loadMetaNews() {
   if (_metaNewsLoading || (_metaNews?.data && Date.now() - _metaNews.savedAt < META_MAX_AGE_MS) || metaWaitRetry(META_NEWS_URL)) return;
   _metaNewsLoading = true;
@@ -8716,7 +8744,7 @@ function checkNews() {
   if (!_metaNews?.data || Date.now() - _metaNews.savedAt > NEWS_CHECK_MS) loadMetaNews();
 }
 function openNews() {
-  if (newsUnread().length) { _newsF = noNewsFilters(); _screenScroll.news = 0; }  // something new: start at the season's changes
+  if (newsUnread().length) { _newsF = noNewsFilters(); _newsTab = 'changes'; _screenScroll.news = 0; }  // something new: start at the season's changes
   redrawNews();
   // Cards for the names, and the tower troops' pictures from /meta
   if (!allCards.length) maybeLoadCards().then(redrawNews).catch(() => {});
@@ -8726,14 +8754,21 @@ function redrawNews() {
   const el = document.getElementById('news-result');
   if (currentScreen !== 'news') return;
   const sc = document.getElementById('content'), y = sc.scrollTop, secs = newsSecs();
-  keepTyping(() => { el.innerHTML = Array.isArray(secs) ? `${jumpRowHTML('news', secs)}<div id="news-list">${metaSecsHTML(secs)}</div>` : secs; });
+  keepTyping(() => { el.innerHTML = Array.isArray(secs) ? `${newsSegHTML(secs)}<div id="news-list">${newsOpen(secs)?.[2] || ''}</div>` : secs; });
   sc.scrollTop = y;
-  updateJump('news');
   const unread = newsUnread();
-  if (!Array.isArray(secs) || !unread.length) return;
+  // Read once the balance changes are on screen, not from the other two parts
+  if (!Array.isArray(secs) || newsOpen(secs)?.[0] !== 'changes' || !unread.length) return;
   try { localStorage.setItem(NEWS_SEEN_KEY, Math.max(...unread.map(u => u.at))); } catch(e) {}
   updateNewsIcon();
 }
+// The tab's three parts next to each other, the open one in yellow; one without content is left out
+const newsOpen = secs => { const l = secs.filter(x => x[2]); return l.find(x => x[0] === _newsTab) || l[0]; };
+function newsSegHTML(secs) {
+  const l = secs.filter(x => x[2]), cur = newsOpen(secs);
+  return l.length > 1 ? `<div class="jump-row"><div class="seg" id="news-seg">${l.map(x => `<button class="${x === cur ? 'active' : ''}" onclick="setNewsTab('${x[0]}')">${x[1]}</button>`).join('')}</div></div>` : '';
+}
+window.setNewsTab = function(v) { _newsTab = v; redrawNews(); document.getElementById('content').scrollTop = 0; };
 function metaNews() {
   readNewsCache();
   setTimeout(loadMetaNews, 0);
@@ -8759,9 +8794,10 @@ const NEWS_KINDS = { nerf: ['Nerf', 'red', 'Nerfs ⬇️'], buff: ['Buff', 'gree
 const newsBadge = kind => { const [t, col] = NEWS_KINDS[kind] || NEWS_KINDS['']; return `<span class="badge badge-${col}" style="font-size:10px">${t}</span>`; };
 const newsDay = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const newsLink = url => /^https:\/\//.test(url) ? esc(url) : '#';
-const newsLines = lines => lines.map(l => {
+// kind: a nerf's new value in red, a buff's in green
+const newsLines = (lines, kind) => lines.map(l => {
   const m = /^([^:]*:)?(.*?)( → )(.*)$/.exec(l);
-  return `<div style="font-size:12px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere">${m ? `${esc(m[1] || '')}${esc(m[2])}${m[3]}<b style="color:var(--text)">${esc(m[4])}</b>` : esc(l)}</div>`;
+  return `<div style="font-size:12px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere">${m ? `${esc(m[1] || '')}${esc(m[2])}${m[3]}<b style="color:var(--${{ nerf: 'red', buff: 'green' }[kind] || 'text'})">${esc(m[4])}</b>` : esc(l)}</div>`;
 }).join('');
 // ── Balance changes: a season at a time (small fixes often follow the big update a
 // week later, so a season's updates are shown together), or all of them. season: ''
@@ -8885,7 +8921,7 @@ function newsCardRow([name, kind, lines], at, decks = [], badge = false) {
   const img = x ? (x.form === 'evo' ? evoImg(x.c) : x.form === 'hero' ? heroImg(x.c) : x.c.iconUrls?.medium) : troop?.[2];
   return `<div${x ? ` data-card="${esc(x.c.name)}"` : ''} style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)${x ? ';cursor:pointer' : ''}">
       ${img ? `<img src="${img}" alt="" loading="lazy" decoding="async" style="width:38px;height:46px;object-fit:contain;flex-shrink:0">` : '<span style="width:38px;flex-shrink:0"></span>'}
-      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px"><span style="min-width:0">${esc(name)}</span>${at ? `<span style="flex-shrink:0;font-size:12px;font-weight:400;color:var(--muted)">${newsShort(at)}</span>` : ''}</div>${badge || decks.length ? `<div style="margin:2px 0;display:flex;flex-wrap:wrap;gap:4px">${badge ? newsBadge(kind) : ''}${decks.length ? `<span class="badge badge-gold" style="font-size:10px">In your ${decks.join(' and ')} deck</span>` : ''}</div>` : ''}${newsLines(lines)}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px"><span style="min-width:0">${esc(name)}</span>${at ? `<span style="flex-shrink:0;font-size:12px;font-weight:400;color:var(--muted)">${newsShort(at)}</span>` : ''}</div>${badge || decks.length ? `<div style="margin:2px 0;display:flex;flex-wrap:wrap;gap:4px">${badge ? newsBadge(kind) : ''}${decks.length ? `<span class="badge badge-gold" style="font-size:10px">In your ${decks.join(' and ')} deck</span>` : ''}</div>` : ''}${newsLines(lines, kind)}</div>
     </div>`;
 }
 window.toggleNews = function() { _newsAll = !_newsAll; redrawNews(); };
@@ -8896,24 +8932,24 @@ function newsSecs() {
   const posts = d.posts.slice(0, _newsAll ? 30 : NEWS_SHOWN);
   newsUnread().forEach(u => _newsNew.add(u.at));
   const row = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);color:var(--text);text-decoration:none';
-  const news = `<div class="card">${metaCardHead('Latest news', '')}
+  const news = `<div class="card">
       ${posts.map(p => `<a href="${newsLink(p.url)}" target="_blank" rel="noopener" style="${row}">
           ${p.img ? `<img src="${newsLink(p.img)}?w=240&amp;fm=webp&amp;q=70" alt="" loading="lazy" decoding="async" style="width:92px;height:54px;object-fit:cover;border-radius:8px;flex-shrink:0;background:var(--surface2)">` : ''}
           <span style="flex:1;min-width:0"><span style="display:block;font-size:14px;font-weight:600;line-height:1.3">${esc(p.title)}</span><span style="font-size:12px;color:var(--muted)">${newsDay(p.t)}${Date.now() - p.t < 7 * 864e5 ? ' · <b class="text-accent">new</b>' : ''}</span></span>
           <span style="color:var(--muted)">↗</span></a>`).join('')}
       ${d.posts.length > NEWS_SHOWN ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="toggleNews()">${_newsAll ? 'Show fewer' : 'Show older news'}</button>` : ''}
       <div style="font-size:11px;color:var(--muted);margin-top:8px">From Supercell's Clash Royale blog; tap to read it on their site.</div></div>`;
-  const guides = d.guides?.length ? `<div class="card">${metaCardHead("What's New?", '')}
+  const guides = d.guides?.length ? `<div class="card">
       ${d.guides.map(g => `<a href="${newsLink(g.url)}" target="_blank" rel="noopener" style="${row};font-size:14px;min-height:28px"><span style="flex:1;min-width:0">${esc(g.title)}</span><span style="color:var(--muted)">↗</span></a>`).join('')}
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Supercell's support pages about the season: new cards, events and changes.</div></div>` : '';
-  const balance = newsUps().length ? `<div class="card">${metaCardHead('Balance changes', '')}
+  const balance = newsUps().length ? `<div class="card">
       <div class="card-tools" id="news-tools" style="position:static;background:none">
         <input type="search" id="news-search" placeholder="🔍 Search card…" aria-label="Search a card's balance changes" value="${esc(_newsF.q)}" autocomplete="off" oninput="setNewsSearch(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
         <button id="news-filters" class="${newsFiltersOn().length ? 'on' : ''}" onclick="openNewsFilters()" aria-haspopup="menu">${newsBtnText()}</button>
       </div>
       <div id="news-balance">${newsBalanceHTML()}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Values are for level 11 cards, as Supercell lists them. Tap a card for all its changes.</div></div>` : '';
-  return [['changes', '📊', 'Balance changes', balance], ['news', '📰', 'Latest news', news], ['guides', '✨', "What's New?", guides]];
+  return [['changes', 'Balance', balance], ['news', 'Posts', news], ['guides', "What's New", guides]];
 }
 // A card's balance changes on its page: the last one, the ones before folded away
 function cardPageBalanceHTML(c) {
@@ -8923,7 +8959,7 @@ function cardPageBalanceHTML(c) {
   if (!ups.length) return '';
   const hits = ups.flatMap(u => u.cards.filter(x => newsCards(x[0]).some(y => y.c.id === c.id)).map(x => ({ at: u.at, x })));
   const item = ({ at, x }, first) => `<div style="padding:${first ? 0 : 8}px 0 8px${first ? '' : ';border-top:1px solid var(--border)'}">
-      <div style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:2px"><b>${newsDay(at)}</b>${newsBadge(x[1])}${x[0] !== c.name ? `<span style="color:var(--muted);font-size:12px;min-width:0">${esc(x[0])}</span>` : ''}</div>${newsLines(x[2])}</div>`;
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:2px"><b>${newsDay(at)}</b>${newsBadge(x[1])}${x[0] !== c.name ? `<span style="color:var(--muted);font-size:12px;min-width:0">${esc(x[0])}</span>` : ''}</div>${newsLines(x[2], x[1])}</div>`;
   const last = hits.filter(h => h.at === hits[0].at), older = hits.slice(last.length);
   return `<div class="card">${title}${hits.length ? last.map((h, i) => item(h, !i)).join('') : `<div style="font-size:13px;color:var(--muted)">Not changed since ${newsDay(ups[ups.length - 1].at)}, the oldest update the app knows.</div>`}
       ${older.length ? `<details><summary style="cursor:pointer;color:var(--blue);font-size:13px;padding:4px 0">${older.length} earlier change${older.length === 1 ? '' : 's'}</summary>${older.map(h => item(h)).join('')}</details>` : ''}</div>`;
@@ -11571,6 +11607,7 @@ attachTabSwipe(document.getElementById('player-result'),
   () => [...document.querySelectorAll('#player-result .tab-btn[data-tab]')], b => switchTab(b.dataset.tab));
 attachTabSwipe(document.getElementById('meta-result'),
   () => [...document.querySelectorAll('#meta-result .tab-btn[data-mtab]')], b => setMetaView(b.dataset.mtab));
+attachTabSwipe(document.getElementById('news-result'), () => [...document.querySelectorAll('#news-seg button')], b => b.click());
 attachTabSwipe(document.getElementById('friend-modal-body'),
   () => [...document.querySelectorAll('#friend-modal-body .tab-btn[data-ftab]')], b => friendTab(b.dataset.ftab));
 
