@@ -8862,7 +8862,9 @@ function newsBalanceHTML() {
     : `<div style="font-size:12px;color:var(--muted)">${newsCount(list.length)} · ${ups.map(u => `${newsShort(u.at)}${ups.length > 1 ? ` (${u.cards.length})` : ''}${_newsNew.has(u.at) ? ' <b class="text-accent">new</b>' : ''}`).join(' · ')}</div>`;
   const yours = some ? 0 : newsChanges({ mine: true }).length;
   const yourLine = yours ? `<div onclick="pickNews('mine',true)" style="font-size:12px;margin-top:4px;cursor:pointer"><b class="text-accent">${yours}</b> of these ${yours === 1 ? 'is' : 'are'} in the decks you use now ›</div>` : '';
-  const row = (x, dated, badge) => newsCardRow(x.c, dated ? x.at : 0, newsInDecks(x.c[0], mine), badge);
+  if (list.length) balanceHistory();
+  const times = newsTimes();
+  const row = (x, dated, badge) => newsCardRow(x.c, dated ? x.at : 0, newsInDecks(x.c[0], mine), badge, newsImpactHTML(x.c[0], x.at, times));
   let rows;
   if (!list.length) rows = `<div class="empty-msg">${q ? `No balance changes for “${esc(q)}”${on.length ? ' with these filters' : ''} since ${newsSeasonName(seasons[seasons.length - 1])}.` : `Nothing for these filters${all ? '' : ' in this season'}.`}</div>
       ${!all ? '<button class="btn btn-secondary btn-sm" style="width:100%;justify-content:center" onclick="pickNews(\'season\',\'all\')">Look in all seasons</button>' : ''}`;
@@ -8942,13 +8944,38 @@ function newsMyCards() {
 // Which of them a change is about: an evolution's or hero's only when played as one
 const newsInDecks = (name, mine) => { const hit = newsCards(name); return [...new Set(mine.filter(m => hit.some(x => x.c.id === m.id && (!x.form || x.form === m.form))).map(m => m.deck))]; };
 // at: when, for a list of more than one update; badge: say which kind of change
-function newsCardRow([name, kind, lines], at, decks = [], badge = false) {
+function newsCardRow([name, kind, lines], at, decks = [], badge = false, impact = '') {
   const x = newsCards(name)[0], troop = !x && (_meta?.data?.troops || []).find(t => t[1] === name);
   const img = x ? (x.form === 'evo' ? evoImg(x.c) : x.form === 'hero' ? heroImg(x.c) : x.c.iconUrls?.medium) : troop?.[2];
-  return `<div${x ? ` data-card="${esc(x.c.name)}"` : ''} style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)${x ? ';cursor:pointer' : ''}">
+  return `<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div${x ? ` data-card="${esc(x.c.name)}"` : ''} style="display:flex;gap:10px${x ? ';cursor:pointer' : ''}">
       ${img ? `<img src="${img}" alt="" loading="lazy" decoding="async" style="width:38px;height:46px;object-fit:contain;flex-shrink:0">` : '<span style="width:38px;flex-shrink:0"></span>'}
       <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px"><span style="min-width:0">${esc(name)}${x ? '<span class="cp-go">›</span>' : ''}</span>${at ? `<span style="flex-shrink:0;font-size:12px;font-weight:400;color:var(--muted)">${newsShort(at)}</span>` : ''}</div>${badge || decks.length ? `<div style="margin:2px 0;display:flex;flex-wrap:wrap;gap:4px">${badge ? newsBadge(kind) : ''}${decks.length ? `<span class="badge badge-gold" style="font-size:10px">In your ${decks.join(' and ')} deck</span>` : ''}</div>` : ''}${newsLines(lines, kind)}</div>
-    </div>`;
+    </div>${impact}</div>`;
+}
+// What a change did with top players, folded out under its card like the Cards tab's
+// "Total to Lv 16"; nothing for a change without numbers
+let _newsImpact = new Set();  // the ones open: name|time
+const NEWS_IMPACT = 'Impact with top players';
+function newsImpactHTML(name, at, times) {
+  const cards = [...new Map(newsCards(name).map(x => [x.c.id, x.c])).values()], key = `${name}|${at}`, on = _newsImpact.has(key);
+  const parts = cards.map(c => [c, balanceEffectHTML(c, name, at, times)]).filter(x => x[1]);
+  if (!parts.length) return '';
+  return `<div role="button" aria-expanded="${on}" onclick="toggleNewsImpact(this)" data-key="${esc(key)}" style="cursor:pointer;padding:6px 0 0;font-size:11px;color:var(--muted);text-align:center;user-select:none">${on ? '▲' : '▼'} ${NEWS_IMPACT}</div>
+    <div style="display:${on ? 'block' : 'none'}">${parts.map(([c, h]) => (parts.length > 1 ? `<div style="font-size:12px;font-weight:600;margin-top:8px">${esc(c.name)}</div>` : '') + h).join('')}</div>`;
+}
+window.toggleNewsImpact = function(el) {
+  const key = el.dataset.key, on = !_newsImpact.has(key);
+  _newsImpact[on ? 'add' : 'delete'](key);
+  el.innerHTML = `${on ? '▲' : '▼'} ${NEWS_IMPACT}`;
+  el.setAttribute('aria-expanded', on);
+  el.nextElementSibling.style.display = on ? 'block' : 'none';
+};
+// When the balance updates were, oldest first
+const newsTimes = () => [...new Set(newsUps().map(u => u.at))].sort((a, b) => a - b);
+// The daily tallies behind it: from the device first, refetched when old
+function balanceHistory() {
+  if (!_metaHist) { try { _metaHist = JSON.parse(localStorage.getItem(META_HISTORY_CACHE_KEY) || 'null'); } catch(e) {} }
+  if (!_metaHist?.data || Date.now() - (_metaHist.savedAt || 0) > META_MAX_AGE_MS) setTimeout(loadMetaHistory, 0);
 }
 window.toggleNews = function() { _newsAll = !_newsAll; redrawNews(); };
 // The News tab's sections, or what to say without them
@@ -8974,7 +9001,7 @@ function newsSecs() {
         <button id="news-filters" class="${newsFiltersOn().length ? 'on' : ''}" onclick="openNewsFilters()" aria-haspopup="menu">${newsBtnText()}</button>
       </div>
       <div id="news-balance">${newsBalanceHTML()}</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:8px">Tap a card to see what the change did with top players, and its earlier changes. Values are for level 11 cards, as Supercell lists them.</div></div>` : '';
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">Tap a card for its page, with its earlier changes. Values are for level 11 cards, as Supercell lists them.</div></div>` : '';
   return [['changes', 'Balance', balance], ['news', 'Posts', news], ['guides', "What's New", guides]];
 }
 // A card's balance changes on its page: the last one, the ones before folded away
@@ -8984,11 +9011,8 @@ function cardPageBalanceHTML(c) {
   const ups = d.balance || [];
   if (!ups.length) return '';
   const hits = ups.flatMap(u => u.cards.filter(x => newsCards(x[0]).some(y => y.c.id === c.id)).map(x => ({ at: u.at, x })));
-  const times = [...new Set(ups.map(u => u.at))].sort((a, b) => a - b);
-  if (hits.length) {
-    if (!_metaHist) { try { _metaHist = JSON.parse(localStorage.getItem(META_HISTORY_CACHE_KEY) || 'null'); } catch(e) {} }
-    if (!_metaHist?.data || Date.now() - (_metaHist.savedAt || 0) > META_MAX_AGE_MS) setTimeout(loadMetaHistory, 0);
-  }
+  const times = newsTimes();
+  if (hits.length) balanceHistory();
   const item = ({ at, x }, first) => `<div style="padding:${first ? 0 : 8}px 0 8px${first ? '' : ';border-top:1px solid var(--border)'}">
       <div style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:2px"><b>${newsDay(at)}</b>${newsBadge(x[1])}${x[0] !== c.name ? `<span style="color:var(--muted);font-size:12px;min-width:0">${esc(x[0])}</span>` : ''}</div>${newsLines(x[2], x[1])}${balanceEffectHTML(c, x[0], at, times)}</div>`;
   const last = hits.filter(h => h.at === hits[0].at), older = hits.slice(last.length);
@@ -9782,6 +9806,7 @@ async function loadMetaHistory() {
     _metaHistLoading = false;
   }
   if (currentScreen === 'meta' && (_metaView === 'stats' || _metaView === 'decks')) redrawMetaList();
+  redrawNewsBalance();
   refreshCardPage();
 }
 function metaTrendsHTML(P, totals) {
