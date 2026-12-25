@@ -518,3 +518,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 106. News is the last button in the bottom bar
 107. Picture grids for the calculator's card and the custom deck; balance changes mark cards in your decks; Upgrade in the app icon's shortcuts
 108. News: balance changes by season with arrows and a month grid, a card search over all seasons, and filters for type and your decks
+109. News: the section button in yellow, like the main button on the other tabs

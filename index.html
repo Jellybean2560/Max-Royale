@@ -257,6 +257,9 @@
   /* Meta: the view button (and Stats / You's section button) stays pinned */
   .meta-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); padding: 8px 0; margin-bottom: 2px; }
   .meta-jump { width: 100%; height: 38px; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+  /* News has no tab button above it: its section button is the page's main one */
+  #jump-news { height: 40px; background: var(--accent); border-color: var(--accent); color: #000; font-size: 15px; }
+  #jump-news span { color: inherit !important; }
   .meta-sticky .card-tools { position: static; padding: 8px 0 0; }
   /* The section button of the Account tab and Battle Stats, pinned like the Cards tab's search */
   .jump-row { position: sticky; top: calc(var(--pin-h, 0px) - 1px); z-index: 1; background: var(--bg); padding: 4px 0 8px; }
@@ -8910,7 +8913,7 @@ function newsSecs() {
       </div>
       <div id="news-balance">${newsBalanceHTML()}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Values are for level 11 cards, as Supercell lists them. Tap a card for all its changes.</div></div>` : '';
-  return [['changes', '⚖️', 'Balance changes', balance], ['news', '📰', 'Latest news', news], ['guides', '✨', "What's New?", guides]];
+  return [['changes', '📊', 'Balance changes', balance], ['news', '📰', 'Latest news', news], ['guides', '✨', "What's New?", guides]];
 }
 // A card's balance changes on its page: the last one, the ones before folded away
 function cardPageBalanceHTML(c) {
