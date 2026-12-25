@@ -960,6 +960,7 @@ async function computeStats(env, now) {
     const old = JSON.parse(stored[1].results[0]?.v || 'null');
     if (old?.cards && dayKey(old.updated) !== dayKey(now)) hist.days.push([old.updated, old.matches, Object.fromEntries(old.cards.map(c => [c[0], c[1]]))]);
   }
+  const past = await pastTroops(env, hist, now);
   // The week before, for trends: the /history point taken about a week ago is
   // that week's 7-day card tally, so it costs no scan (a grouping over it read
   // ~700k rows — half a stats run — until Nov 2026). Points before 28 Oct 2026 have no wins.
@@ -982,7 +983,7 @@ async function computeStats(env, now) {
     }
     act.seeded = true;
   }
-  const reads = rowsRead(results) + rowsRead(stored) + rowsRead([sample]) + (seed ? rowsRead([seed]) : 0) + 2;
+  const reads = rowsRead(results) + rowsRead(stored) + rowsRead([sample]) + (seed ? rowsRead([seed]) : 0) + (past ? rowsRead([past]) : 0) + 2;
   const names = JSON.parse(st.troop_names || '{}');
   // Troop and gap totals: the untallied matches' (rows x, z) plus each stored period's (periods.x)
   const archived = tallied.map(p => JSON.parse(p.x));
@@ -1051,9 +1052,10 @@ async function computeStats(env, now) {
       cards: Object.entries(weekBefore[2]).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, n, weekBefore[3][k] || 0]) } : null,
   };
   // [time, matches, { card id + form: decks it was in }, { card id + form: wins }]
-  // (days before 28 Oct 2026 have no wins)
+  // (days before 28 Oct 2026 have no wins), { tower troop id: [games, wins] }
   hist.days = hist.days.filter(d => d[0] > now - HISTORY_DAYS * DAY);
-  if (!hist.days.some(d => dayKey(d[0]) === dayKey(now))) hist.days.push([now, meta.matches, Object.fromEntries(cards.map(r => [r.k, r.n])), Object.fromEntries(cards.map(r => [r.k, r.w]))]);
+  if (!hist.days.some(d => dayKey(d[0]) === dayKey(now))) hist.days.push([now, meta.matches, Object.fromEntries(cards.map(r => [r.k, r.n])), Object.fromEntries(cards.map(r => [r.k, r.w])),
+    Object.fromEntries(Object.entries(troopTot).map(([id, v]) => [id, v.slice(0, 2)]))]);
   hist.updated = now;
   // { cards: [card id], decks: [[deck key, [[games against each card]], [[wins]]]] },
   // the inner arrays CHUNK cards each. Spliced from SQLite's JSON text, not parsed:
@@ -1064,6 +1066,33 @@ async function computeStats(env, now) {
   await countReads(env, 'stats', now, reads, { stats_at: now, meta: JSON.stringify(meta), history: JSON.stringify(hist), deck_days: JSON.stringify(deckDays),
     ...(counterJSON ? { counters: counterJSON } : {}), ...(seed ? { activity: JSON.stringify(act) } : {}) }, 10);
   step('');
+}
+
+// Tower troops of the /history points from before they were saved (25 Dec 2026):
+// the 7 full days before each point, from the archived periods' totals (periods.x,
+// complete from 10 Nov 2026). Points it can't fill get null; a recent one whose
+// days aren't all archived yet is tried again next run. Reads the periods once
+// (a row a day), then hist.troops says it's done. Returns the query's result, if any.
+async function pastTroops(env, hist, now) {
+  if (hist.troops) return null;
+  const todo = hist.days.filter(d => d[4] === undefined && d[3]), dayS = DAY / 1000;
+  if (!todo.length) { hist.troops = 1; return null; }
+  const res = await env.DB.prepare(`SELECT start, end, x FROM periods WHERE start >= ?1 ORDER BY start`)
+    .bind(Math.floor(todo[0][0] / DAY) * dayS - 7 * dayS).all();
+  let wait = false;
+  for (const d of todo) {
+    const to = Math.floor(d[0] / DAY) * dayS, from = to - 7 * dayS;
+    const week = res.results.filter(p => p.start >= from && p.end <= to && p.x);
+    if (week.reduce((a, p) => a + p.end - p.start, 0) !== to - from) {
+      if (d[0] > now - 3 * DAY) wait = true; else d[4] = null;
+      continue;
+    }
+    const sum = {};
+    for (const p of week) for (const [id, n, w] of JSON.parse(p.x).tr || []) { const e = (sum[id] ||= [0, 0]); e[0] += n || 0; e[1] += w || 0; }
+    d[4] = sum;
+  }
+  if (!wait) hist.troops = 1;
+  return res;
 }
 
 // The current top 1,000 with each player's most played ranked deck over the

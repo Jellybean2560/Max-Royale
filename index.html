@@ -8956,7 +8956,8 @@ let _newsImpact = new Set();  // the ones open: name|time
 const NEWS_IMPACT = 'Impact with top players';
 function newsImpactHTML(name, at, times) {
   const cards = [...new Map(newsCards(name).map(x => [x.c.id, x.c])).values()], key = `${name}|${at}`, on = _newsImpact.has(key);
-  const parts = cards.map(c => [c, balanceEffectHTML(c, name, at, times)]).filter(x => x[1]);
+  const troop = !cards.length && (_meta?.data?.troops || []).find(t => t[1] === name);
+  const parts = (troop ? [[{ name }, troopEffectHTML(troop[0], at, times)]] : cards.map(c => [c, balanceEffectHTML(c, name, at, times)])).filter(x => x[1]);
   if (!parts.length) return '';
   return `<div role="button" aria-expanded="${on}" onclick="toggleNewsImpact(this)" data-key="${esc(key)}" style="cursor:pointer;padding:6px 0 0;font-size:11px;color:var(--muted);text-align:center;user-select:none">${on ? '▲' : '▼'} ${NEWS_IMPACT}</div>
     <div style="display:${on ? 'block' : 'none'}">${parts.map(([c, h]) => (parts.length > 1 ? `<div style="font-size:12px;font-weight:600;margin-top:8px">${esc(c.name)}</div>` : '') + h).join('')}</div>`;
@@ -9033,14 +9034,21 @@ function metaAfter(days, u, ups) {
 // What a change did: how much top players used the card and won with it, the week before
 // against the week after. An evolution's or hero's change: with that form only
 function balanceEffectHTML(c, name, at, ups) {
+  const forms = newsCards(name).filter(x => x.c.id === c.id).map(x => x.form), keys = forms.includes('') ? ['', 'e', 'h'] : forms.map(f => f === 'evo' ? 'e' : 'h');
+  const sum = o => keys.reduce((s, k) => s + (o?.[c.id + k] || 0), 0);
+  return effectHTML(d => [sum(d[2]), d[3] ? sum(d[3]) : null, d[1] * 2], at, ups);
+}
+// The same for a tower troop (d[4]: { troop id: [games, wins] }, from 17 Nov 2026)
+const troopEffectHTML = (id, at, ups) => effectHTML(d => d[4] && [d[4][id]?.[0] || 0, d[4][id]?.[1] || 0, Object.values(d[4]).reduce((a, v) => a + v[0], 0)], at, ups);
+// tally: a day's [decks with it, wins (null: not kept), all decks], or nothing when not kept
+function effectHTML(tally, at, ups) {
   const D = 864e5, days = (_metaHist?.data?.days || []).filter(d => d[1] > 0), A = metaBefore(days, at);
-  if (!A) return '';  // from before the matches were collected
+  if (!A || !tally(A)) return '';  // from before it was collected
   const box = t => `<div style="background:var(--surface2);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12px">${t}</div>`;
   const B = metaAfter(days, at, ups);
   if (!B) return at === ups[ups.length - 1] ? box(`<span class="text-muted">Too early to see what it did with top players. Ready around ${metaDay(at + 8 * D)}.</span>`) : '';
-  const forms = newsCards(name).filter(x => x.c.id === c.id).map(x => x.form), keys = forms.includes('') ? ['', 'e', 'h'] : forms.map(f => f === 'evo' ? 'e' : 'h');
-  const sum = o => keys.reduce((s, k) => s + (o?.[c.id + k] || 0), 0);
-  const [a, b] = [A, B].map(d => { const n = sum(d[2]), wn = d[3] ? n : 0; return { n, share: n / (d[1] * 2), rate: wn >= 200 ? sum(d[3]) / wn : null }; });
+  if (!tally(B)) return '';
+  const [a, b] = [A, B].map(d => { const [n, w, all] = tally(d); return { n, share: n / Math.max(all, 1), rate: w != null && n >= 200 ? w / n : null }; });
   if (!a.n && !b.n) return '';
   const r = b.share / Math.max(a.share, 1e-9), say = r >= 2 ? ['green', '▲ Played much more since'] : r >= 1.15 ? ['green', '▲ Played more since'] : r <= 0.5 ? ['red', '▼ Played much less since'] : r <= 0.85 ? ['red', '▼ Played less since'] : ['muted', '● Played about as much as before'];
   const cell = (t, bold) => `<span style="width:78px;text-align:right;white-space:nowrap${bold ? ';font-weight:700' : ''}">${t}</span>`;
