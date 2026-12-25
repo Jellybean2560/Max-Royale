@@ -8396,15 +8396,14 @@ document.addEventListener('click', e => {
   if (!t) return;
   const host = t.parentElement?.closest('[onclick]');
   if (host && host.id !== 'friend-modal' && host.id !== 'card-page') return;
-  openCardPage(t.dataset.card, t.closest('#card-page') ? _cardStack[_cardStack.length - 1]?.scope : t.closest('#friend-modal') ? 'f' : 'p', !!t.closest('#news-list'));
+  openCardPage(t.dataset.card, t.closest('#card-page') ? _cardStack[_cardStack.length - 1]?.scope : t.closest('#friend-modal') ? 'f' : 'p');
 });
-// news: opened from the balance changes, which then come first
-window.openCardPage = async function(name, scope = 'p', news = false) {
+window.openCardPage = async function(name, scope = 'p') {
   if (!allCards.length) await maybeLoadCards();
   const c = allCards.find(c => c.name === name), top = _cardStack[_cardStack.length - 1];
   if (!c || top?.id === c.id) return;
   if (top) top.top = document.getElementById('card-page').scrollTop;
-  _cardStack.push({ id: c.id, scope, news, top: 0 });
+  _cardStack.push({ id: c.id, scope, top: 0 });
   history.pushState({ ...history.state, tabMenu: false, cardPage: _cardStack.length, cardSession: _modalSession }, '');
   loadMeta();
   drawCardPage(0);
@@ -8427,7 +8426,7 @@ function drawCardPage(top) {
         <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-family:'Rajdhani',sans-serif;font-size:18px">${esc(c.name)}</span>
         <button onclick="leaveCardPage()" title="Close" style="${round};font-size:18px">×</button>
       </div>
-      <div style="padding:16px 16px 4px">${cardPageHTML(c, cur.scope, cur.news)}</div>
+      <div style="padding:16px 16px 4px">${cardPageHTML(c, cur.scope)}</div>
     </div>`;
   el.scrollTop = top;
 }
@@ -8454,7 +8453,7 @@ window.cardPageDecks = name => leaveCardPage(() => {
   if (currentScreen !== 'meta') goTo('meta');
   metaDecksWith(name);
 });
-function cardPageHTML(c, scope, news) {
+function cardPageHTML(c, scope) {
   const data = scope === 'f' ? _friendData : window._currentProfile?.data;
   const pc = (data?.cards || []).find(x => x.id === c.id), rar = (c.rarity || 'common').toLowerCase();
   const small = t => `<div style="font-size:11px;color:var(--muted);margin-top:8px">${t}</div>`;
@@ -8466,8 +8465,7 @@ function cardPageHTML(c, scope, news) {
       <div style="display:flex;justify-content:center;gap:8px">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc)) : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc)) : ''}</div>
       <div style="margin-top:8px;font-size:13px"><span style="color:${RARITY_COLOR[rar] || 'var(--muted)'};font-weight:600">${rar.charAt(0).toUpperCase() + rar.slice(1)}</span>${c.elixirCost != null ? ` · 💧 ${c.elixirCost} elixir` : ''}</div>
     </div>`;
-  const own = data ? cardPageOwnHTML(c, pc, data, scope) + cardPageDecksHTML(c, data, scope) : '', balance = cardPageBalanceHTML(c);
-  return head + (news ? balance + own : own + balance) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
+  return head + (data ? cardPageOwnHTML(c, pc, data, scope) + cardPageDecksHTML(c, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
 }
 // The player's copy: level, next upgrade, the way to the top, and their battles with and against it
 function cardPageOwnHTML(c, pc, data, scope) {
