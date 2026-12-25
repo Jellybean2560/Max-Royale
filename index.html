@@ -7604,7 +7604,12 @@ let _metaQuery = '', _metaKind = 'all', _metaShown = META_PAGE, _metaParsed = nu
 // Decks filters: average elixir band and a win condition
 const META_ELIXIR = { '': 'Any elixir', lo: '≤ 3.0 elixir', mid: '3.1 – 3.6', hi: '3.7 – 4.2', top: '4.3+ elixir' };
 const metaElixirOk = (band, e) => !band || (band === 'lo' ? e <= 3.05 : band === 'mid' ? e > 3.05 && e <= 3.65 : band === 'hi' ? e > 3.65 && e <= 4.25 : e > 4.25);
-let _metaElixir = '', _metaArch = '';
+let _metaElixir = '', _metaArch = '', _metaMine = '';  // _metaMine: 'mine' = only decks the loaded profile can play
+window.setMetaMine = function(v) { _metaMine = v; _metaShown = META_PAGE; redrawMetaList(); };
+// Every card unlocked, and as an evolution or hero where the deck plays it as one
+const metaMineOn = () => !!_metaMine && !!window._currentProfile?.data;
+const metaOwned = () => Object.fromEntries((window._currentProfile?.data?.cards || []).map(c => [c.id, c]));
+const metaPlayable = (d, owned) => d.cards.every(c => { const pc = owned[c.id]; return pc && (c.form === 'evo' ? ownsEvo(pc) : c.form === 'hero' ? ownsHero(pc) : true); });
 window.setMetaElixir = function(v) { _metaElixir = v; _metaShown = META_PAGE; redrawMetaList(); };
 window.setMetaArch = function(v) { _metaArch = v; _metaShown = META_PAGE; redrawMetaList(); };
 let _metaTop = null, _metaTopLoading = false, _metaTopQuery = '';
@@ -8038,7 +8043,7 @@ function metaFiltersOn() {
   const v = _metaView;
   if (v === 'players') { const b = metaCountry(); return b ? [metaBoardName(b)] : _metaSort.players !== 'rank' ? [META_SORTS.players[_metaSort.players]] : []; }
   return [_metaPeriod && `${metaSeasonName(+_metaPeriod)} season`,
-    v === 'decks' && _metaElixir && META_ELIXIR[_metaElixir], v === 'decks' && esc(_metaArch),
+    v === 'decks' && _metaElixir && META_ELIXIR[_metaElixir], v === 'decks' && esc(_metaArch), v === 'decks' && metaMineOn() && 'Decks I can play',
     v === 'cards' && _metaKind !== 'all' && META_KINDS[_metaKind]].filter(Boolean);
 }
 // After every draw: what the button, the count line and the open panel's button say
@@ -8073,6 +8078,7 @@ function metaFilterPanelHTML() {
       + (country && !(country.startsWith('lb:') ? boards : countries).length ? opt(country, metaBoardName(country), country) : '')) : ''}
     ${v === 'cards' ? label('Show') + chips('kind', Object.entries(META_KINDS), _metaKind) : ''}
     ${country ? '' : label('Sort by') + chips('sort', metaSortsFor(v, P), _metaSort[v])}
+    ${v === 'decks' && window._currentProfile?.data ? label(`Cards of ${esc(window._currentProfile.data.name || 'your profile')}`) + chips('mine', [['', 'All decks'], ['mine', 'Decks I can play']], _metaMine).replace('fp-chips', 'fp-chips two') : ''}
     ${v === 'decks' ? label('Average elixir') + chips('elixir', Object.entries(META_ELIXIR).map(([k, l]) => [k, l.replace(' elixir', '')]), _metaElixir)
       + label('Archetype') + sel('arch', opt('', '🎯 Any archetype', _metaArch) + metaArchOptions(P).map(a => opt(a, `🎯 ${esc(a)}`, _metaArch)).join('')) : ''}
     <div class="fp-foot">
@@ -8085,7 +8091,7 @@ window.openMetaFilters = function() {
   openPopMenu(document.querySelector('.meta-sticky'), metaFilterPanelHTML(), 'filter-panel meta-panel');
 };
 window.pickMetaFilter = function(type, val) {
-  ({ period: setMetaPeriod, board: setMetaCountry, sort: setMetaSort, kind: setMetaKind, elixir: setMetaElixir, arch: setMetaArch })[type](val);
+  ({ period: setMetaPeriod, board: setMetaCountry, sort: setMetaSort, kind: setMetaKind, elixir: setMetaElixir, arch: setMetaArch, mine: setMetaMine })[type](val);
   metaToTop();
   redrawMetaPanel();
 };
@@ -8100,7 +8106,7 @@ window.clearMetaFilters = function(board = false) {
   const v = _metaView;
   _metaSort[v] = META_SORT_FIRST[v];
   if (v === 'players') { _metaTopQuery = ''; if (board && metaCountry()) setMetaCountry(''); }
-  else { _metaPeriod = ''; if (v === 'decks') _metaQuery = _metaElixir = _metaArch = ''; else { _metaCardQuery = ''; _metaKind = 'all'; } }
+  else { _metaPeriod = ''; if (v === 'decks') _metaQuery = _metaElixir = _metaArch = _metaMine = ''; else { _metaCardQuery = ''; _metaKind = 'all'; } }
   _metaShown = META_PAGE;
   drawMeta();
   metaToTop();
@@ -8299,7 +8305,8 @@ function metaDecksHTML(P, sort) {
   const q = terms.length > 0;
   const hit = (d, t) => allCards.some(c => c.name.toLowerCase() === t) ? d.names.some(n => n.toLowerCase() === t) : d.search.includes(t);
   if (q) decks = decks.filter(d => terms.every(t => hit(d, t)));
-  const filtered = !!(_metaElixir || _metaArch);
+  const mine = metaMineOn(), owned = mine ? metaOwned() : {}, filtered = !!(_metaElixir || _metaArch || mine);
+  if (mine) decks = decks.filter(d => metaPlayable(d, owned));
   if (_metaElixir) decks = decks.filter(d => metaElixirOk(_metaElixir, d.cards.reduce((a, c) => a + c.elixir, 0) / 8));
   if (_metaArch) decks = decks.filter(d => d.names.includes(_metaArch));
   if (sort === 'winrate') decks = decks.filter(d => d.n >= META_MIN_DECK_GAMES).sort((a, b) => b.rate - a.rate || b.n - a.n);
@@ -8311,7 +8318,7 @@ function metaDecksHTML(P, sort) {
   const shown = decks.slice(0, _metaShown);
   const edgeTxt = d => { const e = metaEdge(d); return sort === 'edge' && e != null ? ` · <b class="${e >= 0 ? 'text-green' : 'text-red'}">${e > 0 ? '+' : ''}${(e * 100).toFixed(1)} pts</b> vs its ratings` : ''; };
   return (!q && !filtered && sort === 'played' && !P.season ? metaWeekHTML(P) : '')
-    + shown.map((d, i) => metaDeckItemHTML(d, P, `#${i + 1} · in ${(d.n / P.totalDecks * 100).toFixed(1)}% of decks${edgeTxt(d)}`)).join('')
+    + shown.map((d, i) => metaDeckItemHTML(d, P, `#${i + 1} · in ${(d.n / P.totalDecks * 100).toFixed(1)}% of decks${edgeTxt(d)}${mine ? ` · your avg level <b style="color:var(--text)">${(d.cards.reduce((a, c) => a + cardDisplayLevel(owned[c.id]), 0) / 8).toFixed(1)}</b>` : ''}`)).join('')
     + (decks.length > shown.length ? `<button class="btn btn-secondary" style="width:100%;margin-top:4px" onclick="metaShowMore()">Show more (${decks.length - shown.length} more)</button>` : '');
 }
 
@@ -8514,8 +8521,25 @@ function cardPageDecksHTML(c, data, scope) {
   };
   return `<div class="card"><h3 style="margin-bottom:2px">🃏 ${scope === 'f' ? `${esc(data.name)}'s` : 'Your'} decks with it</h3>
       ${(all ? list : list.slice(0, CARD_DECKS_SHOWN)).map(row).join('')}
-      ${list.length > CARD_DECKS_SHOWN ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" onclick="toggleCardDecks(${c.id})">${all ? 'Show fewer' : `Show all ${list.length} decks`}</button>` : ''}</div>`;
+      <div style="display:flex;gap:8px;margin-top:10px">
+        ${list.length > CARD_DECKS_SHOWN ? `<button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="toggleCardDecks(${c.id})">${all ? 'Show fewer' : `Show all ${list.length}`}</button>` : ''}
+        <button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="leaveCardPage(() => openDecksWith('${esc(c.name)}','${scope}'))">See in Decks tab ›</button>
+      </div></div>`;
 }
+// The Decks tab, searched for one card
+window.openDecksWith = function(name, scope) {
+  if (scope === 'f') friendTab('decks');
+  else {
+    if (document.getElementById('friend-modal').style.display === 'block') closeFriendModal();
+    goTo('lookup');
+    switchTab('decks');
+  }
+  const box = document.getElementById(`${scope}-deck-search`);
+  if (!box) return;
+  _deckState[scope].fl = { ...noDeckFilters(), q: name };
+  box.value = name;
+  redrawDecks(scope);
+};
 window.toggleCardDecks = id => { _cardDecksAll = _cardDecksAll === id ? 0 : id; refreshCardPage(); };
 // The card at you and your saved friends, from each one's last Progress snapshot
 const CARD_FRIENDS_SHOWN = 5;
@@ -9267,7 +9291,7 @@ window.metaScatterHover = function(e) {
 // Decks view, searched for one card
 window.metaDecksWith = function(name) {
   _metaQuery = name; _metaView = 'decks'; _metaShown = META_PAGE;
-  _metaPeriod = _metaElixir = _metaArch = '';  // every deck with it in the last 7 days
+  _metaPeriod = _metaElixir = _metaArch = _metaMine = '';  // every deck with it in the last 7 days
   _metaSort.decks = 'played';
   drawMeta();
   document.getElementById('content').scrollTop = 0;
