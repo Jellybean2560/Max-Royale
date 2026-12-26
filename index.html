@@ -364,10 +364,10 @@
 
   /* ── Calculator ── */
   .calc-result { background: var(--surface); padding: 14px; margin-top: 10px; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
-  #calc-pane .field { margin-bottom: 9px; }
-  #calc-pane :is(input, select) { padding: 7px 12px; }
-  #calc-pane label { font-family: var(--fd); font-size: 17px; line-height: 1.2; margin-bottom: 4px; }
-  #calc-pane :is(input, select, .card-pick) { font-family: var(--fd); font-size: 18px; line-height: 1.2; font-weight: 600; }
+  :is(#calc-pane, #budget-pane) .field { margin-bottom: 9px; }
+  :is(#calc-pane, #budget-pane) :is(input, select) { padding: 7px 12px; }
+  :is(#calc-pane, #budget-pane) label { font-family: var(--fd); font-size: 17px; line-height: 1.2; margin-bottom: 4px; }
+  :is(#calc-pane, #budget-pane) :is(input, select, .card-pick) { font-family: var(--fd); font-size: 18px; line-height: 1.2; font-weight: 600; }
   .level-table { width: 100%; border-collapse: collapse; font-family: var(--fd); font-size: 18px; line-height: 1.2; font-variant-numeric: tabular-nums; }
   .level-table :is(th, td):not(:first-child) { text-align: right; }
   .level-table td:first-child { color: var(--muted); }
@@ -575,6 +575,7 @@
   /* ── Sort / Filter bar ── */
   .seg { display: flex; background: var(--surface); border-radius: 3px; padding: 3px; margin-bottom: 12px; }
   .seg button { flex: 1; background: none; border: none; color: var(--muted); font-family: var(--fd); font-size: 17px; line-height: 1.25; font-weight: 500; padding: 5px 8px; border-radius: 2px; cursor: pointer; }
+  #up-seg button { flex: 1 1 auto; padding: 5px 6px; white-space: nowrap; } /* four fit on a narrow phone */
   .seg button.active { background: var(--lime); color: var(--ink); font-weight: 700; }
   .filter-bar { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   .filter-bar::-webkit-scrollbar { display: none; }
@@ -619,6 +620,7 @@
         <div class="seg" id="up-seg">
           <button data-v="calc" onclick="setUpPart('calc')">Card</button>
           <button data-v="deck" onclick="setUpPart('deck')">Deck</button>
+          <button data-v="budget" onclick="setUpPart('budget')">Budget</button>
           <button data-v="drops" onclick="setUpPart('drops')">Drop Rates</button>
         </div>
       </div>
@@ -661,6 +663,7 @@
 
       <div id="calc-result"></div>
       </div>
+      <div id="budget-pane" style="display:none"></div>
       <div id="drops-pane" style="display:none"></div>
     </div>
 
@@ -1315,7 +1318,7 @@ function goTo(name) {
   if (navBtn) navBtn.classList.add('active');
   currentScreen = name;
   if (UP_SCREENS.includes(name)) { _upLast = name; drawUpHead(); }
-  if (name === 'calc') { drawCalcPick(); if (!allCards.length) maybeLoadCards().then(drawCalcPick); calcUpdate(); if (_calcView === 'drops') renderDropRates(); }
+  if (name === 'calc') { drawCalcPick(); if (!allCards.length) maybeLoadCards().then(drawCalcPick); calcUpdate(); if (_calcView === 'budget') renderBudget(); if (_calcView === 'drops') renderDropRates(); }
   if (name === 'friends') renderFriends();
   if (name === 'deckup') renderDeckUpgradeScreen();
   if (name === 'meta') renderMetaScreen();
@@ -3586,6 +3589,7 @@ function renderProfile(data, battles) {
   updateProfileAge();
   warReminder(data);
   readyNote(data);
+  refreshBudget(data);
 }
 
 // ── Upgrade-ready note: cards that became ready to upgrade (enough copies for
@@ -4633,7 +4637,9 @@ window.setCalcView = function(v) {
   _calcView = v;
   drawUpHead();
   document.getElementById('calc-pane').style.display = v === 'calc' ? '' : 'none';
+  document.getElementById('budget-pane').style.display = v === 'budget' ? '' : 'none';
   document.getElementById('drops-pane').style.display = v === 'drops' ? '' : 'none';
+  if (v === 'budget') renderBudget();
   if (v === 'drops') renderDropRates();
 };
 
@@ -6206,39 +6212,51 @@ function renderOverview(data, battles, scope = 'p') {
           </select>
           <div id="${scope}-suggested-output">${buildSuggestedOutput(ctx)}</div>
         </div>
-        ${renderUpgradePlanner(ctx)}
-        ${goldBudgetHTML(data, battles, scope, ctx.decks)}`;
+        ${renderUpgradePlanner(ctx)}`;
     })()}`;
 }
 
-// ── Gold budget: what to upgrade with the gold you have. One level at a time,
-// only with cards already owned: for a deck the lowest card first (the deck's
-// weakest link), for collection level the cheapest level-up first (each is +1).
-// The amount is remembered in cr_budget_gold ──
+// ── Gold budget (Upgrade → Budget): what to upgrade with the gold you have. One
+// level at a time, only with cards already owned: for a deck the lowest card first
+// (the deck's weakest link), for collection level the cheapest level-up first (each
+// is +1). The amount is remembered in cr_budget_gold ──
 const BUDGET_KEY = 'cr_budget_gold';
-const _budgetState = {};
-function goldBudgetHTML(data, battles, scope, decks) {
+let _budget = null;  // { tag, data, focus: 'current' / 'cl' / a deck's cards joined, gold }
+function renderBudget() {
+  const el = document.getElementById('budget-pane'), prof = window._currentProfile, data = prof?.data;
+  if (!el) return;
+  if (!data) {
+    _budget = null;
+    el.innerHTML = '<div class="card"><div class="empty-msg">Load your profile on the Player screen first — the budget is spent on your cards.</div></div>';
+    return;
+  }
   let gold = '';
   try { gold = localStorage.getItem(BUDGET_KEY) || ''; } catch(e) {}
-  const cur = (data.currentDeck || []).map(c => c.name);
-  const prev = _budgetState[scope];
-  const focus = prev?.tag === data.tag ? prev.focus : cur.length ? 'current' : 'cl';
-  _budgetState[scope] = { tag: data.tag, data, decks, current: cur, focus, gold };
-  const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
-  return `
+  const cur = data.currentDeck?.length, key = d => d.join('|');
+  const opts = [cur && ['current', 'Current deck'], ['cl', 'Most collection levels'],
+    ...planDeckOptions(data, prof.battles || [], 'p').map((d, i) => [key(d.cards), `Deck #${i + 1} · ${d.wins}W ${d.losses}L (${d.cards.slice(0, 2).join(', ')}…)`]),
+    ...loadSavedDecks().map(d => [key(d.cards.map(c => c.name)), `Saved · ${d.name || d.cards.slice(0, 2).map(c => c.name).join(', ') + '…'}`])].filter(Boolean);
+  const before = _budget?.tag === data.tag ? _budget.focus : '';
+  _budget = { tag: data.tag, data, focus: opts.some(o => o[0] === before) ? before : opts[0][0], gold };
+  let picked = false;  // a deck can be both played and saved: mark one
+  el.innerHTML = `
     <div class="card">
-      <h3 style="margin-bottom:6px">Gold Budget${infoBtn(`What to upgrade with the gold ${scope === 'p' ? 'you have' : 'they have'} — only with cards already collected`)}</h3>
-      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
-        <input type="number" inputmode="numeric" min="0" step="1000" placeholder="Gold, e.g. 50000" value="${esc(gold)}" oninput="setBudgetGold('${scope}', this.value)" style="flex:1;min-width:120px">
-        <select onchange="setBudgetFocus('${scope}', this.value)" style="${selStyle}">
-          ${cur.length ? `<option value="current"${focus === 'current' ? ' selected' : ''}>Current deck</option>` : ''}
-          ${decks.map((d, i) => `<option value="deck-${i}"${focus === `deck-${i}` ? ' selected' : ''}>Deck #${i + 1} · ${d.wins}W ${d.losses}L (${d.cards.slice(0, 2).map(esc).join(', ')}…)</option>`).join('')}
-          <option value="cl"${focus === 'cl' ? ' selected' : ''}>Most collection levels</option>
-        </select>
-      </div>
-      <div id="${scope}-budget-output">${goldBudgetOutput(scope)}</div>
+      <h3 style="margin-bottom:8px">Gold Budget${infoBtn('What to upgrade with the gold you have, only with cards you already collected. A deck gets its lowest card first, so it levels up evenly. For collection levels the cheapest upgrades come first: each one is +1. From the upgrade table, so approximate.')}</h3>
+      <div class="field"><label for="budget-gold">Your gold</label>
+        <input type="number" id="budget-gold" inputmode="numeric" min="0" step="1000" placeholder="e.g. 50000" value="${esc(gold)}" oninput="setBudgetGold(this.value)"></div>
+      <div class="field"><label for="budget-focus">Spend it on</label>
+        <select id="budget-focus" onchange="setBudgetFocus(this.value)">${opts.map(([v, l]) => { const on = !picked && v === _budget.focus; picked = picked || on; return `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select></div>
+      <div id="budget-output">${goldBudgetOutput()}</div>
     </div>`;
 }
+// The profile was refreshed: new figures under what's being typed
+function refreshBudget(data) {
+  if (currentScreen !== 'calc' || _calcView !== 'budget') return;
+  if (_budget?.tag !== data.tag) return renderBudget();
+  _budget.data = data;
+  drawBudget();
+}
+function drawBudget() { const el = document.getElementById('budget-output'); if (el) el.innerHTML = goldBudgetOutput(); }
 function goldBudgetPlan(cards, gold, byLowest) {
   // Per card: its level, cards left over and the next step
   const st = cards.map(c => {
@@ -6262,20 +6280,19 @@ function goldBudgetPlan(cards, gold, byLowest) {
     .filter(o => o.x.lv < MAX_LEVEL && o.step && o.x.count >= o.step.cards).sort((a, b) => a.step.gold - b.step.gold)[0];
   return { ups: st.filter(x => x.lv > x.from), spent, left, steps, nextGold: blocked?.step.gold || 0 };
 }
-function goldBudgetOutput(scope) {
-  const st = _budgetState[scope];
+function goldBudgetOutput() {
+  const st = _budget;
   if (!st) return '';
   const gold = parseInt(st.gold, 10) || 0;
-  let names = null;
-  if (st.focus === 'current') names = st.current;
-  else if (st.focus.startsWith('deck-')) names = st.decks[parseInt(st.focus.slice(5), 10)]?.cards || [];
+  const names = st.focus === 'cl' ? null : st.focus === 'current' ? (st.data.currentDeck || []).map(c => c.name) : st.focus.split('|');
   const set = names ? new Set(names) : null;
   const cards = (st.data.cards || []).filter(c => !set || set.has(c.name));
+  if (cards.length && cards.every(c => toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level) >= MAX_LEVEL)) return `<div class="empty-msg" style="padding:8px 0">${set ? 'This deck is' : 'All your cards are'} level ${MAX_LEVEL} already.</div>`;
   if (!gold) return '<div class="empty-msg" style="padding:8px 0;font-size:12px">Enter how much gold you have.</div>';
   const plan = goldBudgetPlan(cards, gold, !!set);
   if (!plan.ups.length) return `<div class="empty-msg" style="padding:8px 0;font-size:12px">${plan.nextGold ? `Not enough for any upgrade here — the cheapest ready one costs ${fmtNum(plan.nextGold)} \ue003.` : 'No card here has enough cards for its next level yet.'}</div>`;
   plan.ups.sort((a, b) => b.gold - a.gold);
-  return plan.ups.map(x => `<div class="stat-row">
+  return plan.ups.map(x => `<div class="stat-row" data-card="${esc(x.c.name)}" style="cursor:pointer">
       <span class="stat-label" style="display:flex;align-items:center;gap:6px;min-width:0">
         ${x.c.iconUrls?.medium ? `<img src="${x.c.iconUrls.medium}" alt="" style="width:22px;height:28px;object-fit:contain;flex-shrink:0">` : ''}
         <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.c.name)} <span style="color:var(--muted);font-size:11px">(Lv ${x.from}→${x.lv})</span></span>
@@ -6283,22 +6300,15 @@ function goldBudgetOutput(scope) {
       <span class="stat-value text-accent" style="flex-shrink:0">${fmtNum(x.gold)} \ue003</span>
     </div>`).join('')
     + `<div class="stat-row"><span class="stat-label">Spent</span><strong>${fmtNum(plan.spent)} \ue003 <span class="text-muted" style="font-weight:400">· ${fmtNum(plan.left)} left · +${plan.steps} level${plan.steps === 1 ? '' : 's'}</span></strong></div>`
-    + (plan.nextGold ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">The next ready upgrade would cost ${fmtNum(plan.nextGold)} \ue003.</div>` : '')
-    + `<div style="font-size:11px;color:var(--muted);margin-top:4px">${set ? 'Lowest card first, so the deck levels up evenly' : 'Cheapest level-ups first — each one is +1 collection level'} · from the upgrade table, so approximate</div>`;
+    + (plan.nextGold ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">The next ready upgrade would cost ${fmtNum(plan.nextGold)} \ue003.</div>` : '');
 }
-window.setBudgetGold = function(scope, v) {
-  const st = _budgetState[scope]; if (!st) return;
-  st.gold = String(v || '').replace(/\D/g, '');
-  try { localStorage.setItem(BUDGET_KEY, st.gold); } catch(e) {}
-  const el = document.getElementById(`${scope}-budget-output`);
-  if (el) el.innerHTML = goldBudgetOutput(scope);
+window.setBudgetGold = function(v) {
+  if (!_budget) return;
+  _budget.gold = String(v || '').replace(/\D/g, '');
+  try { localStorage.setItem(BUDGET_KEY, _budget.gold); } catch(e) {}
+  drawBudget();
 };
-window.setBudgetFocus = function(scope, v) {
-  const st = _budgetState[scope]; if (!st) return;
-  st.focus = v;
-  const el = document.getElementById(`${scope}-budget-output`);
-  if (el) el.innerHTML = goldBudgetOutput(scope);
-};
+window.setBudgetFocus = function(v) { if (_budget) { _budget.focus = v; drawBudget(); } };
 
 // Overview numbers open the list they count: "Upgradable now 54" → the Cards tab
 // filtered to exactly those 54 (no leftover rarity or search filter).
