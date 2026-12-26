@@ -22,9 +22,11 @@
 // GET /top     the top 1,000 with rank, rating, clan and main deck
 // GET /history one card tally per day, for the app's trend lines
 // GET /counters the top decks' records against each opponent card
+// GET /rewards free rewards with Supercell's claim links
 // GET /status  collection progress, reads used today and the last error
 
 import { readNews, NEWS_V } from './news.js';
+import { readRewards } from './rewards.js';
 
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const BOARD_EVERY = 6 * HOUR;       // leaderboard refresh
@@ -301,6 +303,7 @@ async function doTick(env, now, st) {
   if (due('war', WAR_EVERY) && fits('war')) return run('war', computeWar);
   // A round of news takes a few runs (news_more), 2 min apart unless one failed
   if (!writesFull && (st.news_more === '1' && +st.news_at >= +st.news_try_at ? now - +st.news_at > 90e3 : due('news', NEWS_EVERY) || (st.news_v !== NEWS_V && now - (+st.news_try_at || 0) > 18e5))) return run('news', computeNews);
+  if (!writesFull && due('rewards', REWARDS_EVERY)) return run('rewards', computeRewards);
   if (due('scout', SCOUT_EVERY) && fits('scout') && fitsWrites('scout')) return run('scout', scout);
   // Near the day's write limit: wait for midnight UTC (a log polled late still has 30 battles)
   if (writesFull) return 'held';
@@ -565,6 +568,14 @@ async function computeNews(env, now) {
     (await api(env, '/cards')).items.map(c => c.name).sort((a, b) => b.length - a.length));
   const v = JSON.stringify(news), changed = v !== old?.v;
   await countReads(env, 'news', now, 1, { news_at: now, news_v: NEWS_V, news_more: more ? 1 : 0, ...(changed ? { news: v } : {}) }, changed ? 3 : 2);
+}
+// Free rewards from two sites that keep a list (rewards.js), served at /rewards
+const REWARDS_EVERY = 6 * HOUR;
+async function computeRewards(env, now) {
+  const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'rewards'`).first();
+  const { items, error } = await readRewards(JSON.parse(old?.v || 'null'), now);
+  const v = JSON.stringify({ items }), changed = v !== old?.v;
+  await countReads(env, 'rewards', now, 1, { rewards_at: now, rewards_error: error || null, ...(changed ? { rewards: v } : {}) }, changed ? 3 : 2);
 }
 async function computeWar(env, now) {
   const since = Math.floor((now - WAR_DAYS * DAY) / 1000);
@@ -1490,7 +1501,7 @@ function meterDB(db) {
 // row `small` as a JSON object of strings. As a row each they cost ~14 writes a
 // tick, ~20k of D1's 100k a day. json_patch merges inside SQLite, so two ticks
 // that overlap don't undo each other's keys.
-const BIG_STATE = ['meta', 'top', 'history', 'counters', 'deck_days', 'season_list', 'rivals', 'war_duel_sample', 'war', 'day_log', 'news'];
+const BIG_STATE = ['meta', 'top', 'history', 'counters', 'deck_days', 'season_list', 'rivals', 'war_duel_sample', 'war', 'day_log', 'news', 'rewards'];
 const NOT_BIG = `k NOT IN (${BIG_STATE.map(k => `'${k}'`).join(', ')})`;
 const SMALL_PATCH = `INSERT INTO state (k, v) VALUES ('small', ?1) ON CONFLICT (k) DO UPDATE SET v = json_patch(state.v, excluded.v)`;
 async function getState(env) {
@@ -1513,7 +1524,7 @@ async function mergeState(env) {
 // ── Backup (19 Nov 2026): D1's daily limits were hit on 19 Nov 2026 and every
 // endpoint failed for ~20 h. Each served JSON is also put in KV (BACKUP) when it
 // changes — ~30 writes a day of KV's free 1,000 — and served from there while D1 refuses.
-const BACKED_UP = ['meta', 'top', 'history', 'counters', 'war', 'news'];
+const BACKED_UP = ['meta', 'top', 'history', 'counters', 'war', 'news', 'rewards'];
 // A served JSON with no copy yet (built before the backup existed) is copied when it's read
 const SEED_BACKUP = () => true;
 async function backup(env, entries) {

@@ -590,6 +590,20 @@
   .seg { display: flex; background: var(--surface); border-radius: 3px; padding: 3px; margin-bottom: 12px; }
   .seg button { flex: 1; background: none; border: none; color: var(--muted); font-family: var(--fd); font-size: 17px; line-height: 1.25; font-weight: 500; padding: 5px 8px; border-radius: 2px; cursor: pointer; }
   #up-seg button { flex: 1 1 auto; padding: 5px 6px; white-space: nowrap; } /* four fit on a narrow phone */
+  .seg .seg-n { display: inline-block; min-width: 17px; height: 17px; margin-left: 4px; padding: 0 4px; border-radius: 9px; background: #e0263c; color: #fff; font-size: 11px; line-height: 17px; vertical-align: 2px; }
+  #news-seg button { flex: 1 1 auto; padding: 5px 4px; white-space: nowrap; }
+  .rw { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .rw-tick { flex-shrink: 0; width: 34px; height: 44px; margin-left: -6px; padding: 0; background: none; border: none; cursor: pointer; }
+  .rw-tick i { display: block; width: 22px; height: 22px; margin: auto; border: 2px solid var(--muted); border-radius: 3px; font: 16px/18px 'MR Icons'; color: var(--ink); }
+  .rw.got .rw-tick i { background: var(--lime); border-color: var(--lime); }
+  .rw-pic { flex-shrink: 0; width: 34px; text-align: center; font: 24px/1 'MR Icons'; color: var(--accent); }
+  .rw-pic img { display: block; width: 34px; height: 41px; object-fit: contain; }
+  .rw-txt { flex: 1; min-width: 0; overflow: hidden; }
+  .rw-txt > b { display: block; font-family: var(--fd); font-size: 18px; line-height: 1.15; }
+  .rw-txt small { font-size: 13px; color: var(--accent); }
+  .rw-txt .facts { font-size: 12px; color: var(--muted); }
+  .rw .btn { flex-shrink: 0; padding: 6px 8px; text-decoration: none; }
+  .rw.got .rw-txt, .rw.got .rw-pic { opacity: .55; }
   .seg button.active { background: var(--lime); color: var(--ink); font-weight: 700; }
   .filter-bar { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   .filter-bar::-webkit-scrollbar { display: none; }
@@ -764,10 +778,7 @@
 
     <!-- ═══════════════ NEWS ═══════════════ -->
     <div id="screen-news" class="screen">
-      <div class="flex-between" style="margin-bottom:12px;min-height:36px">
-        <h2>News</h2>
-        <a class="btn btn-secondary btn-sm" href="https://royaleapi.com/free?lang=en" target="_blank" rel="noopener" title="Free rewards, RoyaleAPI's list" style="text-decoration:none">&#xE049; Free rewards ↗</a>
-      </div>
+      <h2 style="margin-bottom:12px;min-height:36px">News</h2>
       <div id="news-result"></div>
     </div>
 
@@ -2168,7 +2179,7 @@ window.setTheme = function(v, ev) {
 // replaces them.
 const BACKUP_KEYS = ['cr_clan_log_v1', 'cr_player_tag', 'cr_saved_accounts', 'cr_friends', 'cr_friends_sort',
                      'cr_deck_history_v1', 'cr_matchups_v1', 'cr_coplayers_v1', 'cr_trophy_history_v1',
-                     'cr_progress_v1', 'cr_clan_tools', 'cr_play_v1', 'cr_goals_v1', 'cr_saved_decks', 'cr_boat_v1'];
+                     'cr_progress_v1', 'cr_clan_tools', 'cr_play_v1', 'cr_goals_v1', 'cr_saved_decks', 'cr_boat_v1', 'cr_rewards_v1'];
 window.exportBackup = function() {
   const data = {};
   BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) data[k] = v; });
@@ -9153,18 +9164,20 @@ function newsUnread() {
   return ups.filter(u => u.at > seen && newsReal(u));
 }
 function updateNewsIcon() {
-  const el = document.getElementById('nav-news'), n = newsUnread().length;
+  const el = document.getElementById('nav-news'), ups = newsUnread().length, gifts = rewardsUnread().length, n = ups + gifts;
   el.querySelector('b')?.remove();
   if (n) el.insertAdjacentHTML('beforeend', `<b>${n}</b>`);
-  el.setAttribute('aria-label', n ? `News, ${n} new balance update${n === 1 ? '' : 's'}` : 'News');
+  el.setAttribute('aria-label', ['News', ups && `${ups} new balance update${ups === 1 ? '' : 's'}`, gifts && `${gifts} new free reward${gifts === 1 ? '' : 's'}`].filter(Boolean).join(', '));
 }
 // The collector looks for news once a day, so the app asks a few times a day at most
 function checkNews() {
   updateNewsIcon();
   if (!_metaNews?.data || Date.now() - _metaNews.savedAt > NEWS_CHECK_MS) loadMetaNews();
+  if (!_rewards?.data || Date.now() - _rewards.savedAt > NEWS_CHECK_MS) loadRewards();
 }
 function openNews() {
   if (newsUnread().length) { _newsF = noNewsFilters(); _newsTab = 'changes'; _screenScroll.news = 0; }  // something new: start at the season's changes
+  else if (rewardsUnread().length) { _newsTab = 'rewards'; _screenScroll.news = 0; }
   redrawNews();
   // Cards for the names, and the tower troops' pictures from /meta
   if (!allCards.length) maybeLoadCards().then(redrawNews).catch(() => {});
@@ -9176,17 +9189,18 @@ function redrawNews() {
   const sc = document.getElementById('content'), y = sc.scrollTop, secs = newsSecs();
   keepTyping(() => { el.innerHTML = Array.isArray(secs) ? `${newsSegHTML(secs)}<div id="news-list">${newsOpen(secs)?.[2] || ''}</div>` : secs; });
   sc.scrollTop = y;
+  if (Array.isArray(secs) && newsOpen(secs)?.[0] === 'rewards') readRewardsNow();
   const unread = newsUnread();
   // Read once the balance changes are on screen, not from the other two parts
   if (!Array.isArray(secs) || newsOpen(secs)?.[0] !== 'changes' || !unread.length) return;
   try { localStorage.setItem(NEWS_SEEN_KEY, Math.max(...unread.map(u => u.at))); } catch(e) {}
   updateNewsIcon();
 }
-// The tab's three parts next to each other, the open one in yellow; one without content is left out
+// The tab's four parts next to each other, the open one in yellow; one without content is left out
 const newsOpen = secs => { const l = secs.filter(x => x[2]); return l.find(x => x[0] === _newsTab) || l[0]; };
 function newsSegHTML(secs) {
   const l = secs.filter(x => x[2]), cur = newsOpen(secs);
-  return l.length > 1 ? `<div class="jump-row"><div class="seg" id="news-seg">${l.map(x => `<button class="${x === cur ? 'active' : ''}" onclick="setNewsTab('${x[0]}')">${x[1]}</button>`).join('')}</div></div>` : '';
+  return l.length > 1 ? `<div class="jump-row"><div class="seg" id="news-seg">${l.map(x => `<button class="${x === cur ? 'active' : ''}" onclick="setNewsTab('${x[0]}')">${x[1]}${x[0] === 'rewards' && x !== cur && rewardsUnread().length ? `<b class="seg-n">${rewardsUnread().length}</b>` : ''}</button>`).join('')}</div></div>` : '';
 }
 window.setNewsTab = function(v) { _newsTab = v; redrawNews(); document.getElementById('content').scrollTop = 0; };
 function metaNews() {
@@ -9392,7 +9406,8 @@ window.toggleNews = function() { _newsAll = !_newsAll; redrawNews(); };
 // The News tab's sections, or what to say without them
 function newsSecs() {
   const d = metaNews();
-  if (!d) return _metaNews?.error ? `<div class="error-msg">${esc(_metaNews.error)}</div>` : _metaNews?.data ? '<div class="empty-msg">No news collected yet — check back in a few minutes.</div>' : '<div class="spinner"></div>';
+  const rewards = ['rewards', 'Rewards', rewardsHTML()];
+  if (!d) return [['changes', 'Balance', _metaNews?.error ? `<div class="error-msg">${esc(_metaNews.error)}</div>` : _metaNews?.data ? '<div class="empty-msg">No news collected yet — check back in a few minutes.</div>' : '<div class="spinner"></div>'], rewards];
   const posts = d.posts.slice(0, _newsAll ? 30 : NEWS_SHOWN);
   newsUnread().forEach(u => _newsNew.add(u.at));
   const row = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);color:var(--text);text-decoration:none';
@@ -9413,7 +9428,95 @@ function newsSecs() {
       </div>
       <div id="news-balance">${newsBalanceHTML()}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Tap a card for its page, with its earlier changes. Values are for level 11 cards, as Supercell lists them.</div></div>` : '';
-  return [['changes', 'Balance', balance], ['news', 'Posts', news], ['guides', "What's New", guides]];
+  return [['changes', 'Balance', balance], ['news', 'Posts', news], ['guides', "What's New", guides], rewards];
+}
+// ── Free rewards (News → Rewards): the collector's /rewards, from Brawl Network and
+// RoyaleTools. cr_rewards_v1: { seen: first-seen time of the newest one shown here,
+// got: { player tag: { reward id: ticked off at } } } ──
+const REWARDS_URL = META_URL.replace(/\/meta$/, '/rewards'), REWARDS_CACHE_KEY = 'cr_rewards_cache', REWARDS_KEY = 'cr_rewards_v1';
+const REWARDS_FULL = 'https://royaleapi.com/free?lang=en';
+const REWARD_TYPES = { emote: ['\ue01b', 'Emote'], banner: ['\ue014', 'Banner'], chest: ['\ue049', 'Chest'], gold: ['\ue003', 'Gold'], gems: ['\ue024', 'Gems'], other: ['\ue03b', 'Reward'] };
+const CHEST_DAYS = 30;  // RoyaleAPI drops Lucky Chest links after about a month
+let _rewards = null, _rewardsLoading = false, _rewardsGotOpen = false;
+const _rewardsNew = new Set();  // new when first shown: still marked once read
+async function loadRewards() {
+  readRewardsCache();
+  if (_rewardsLoading || (_rewards?.data && Date.now() - _rewards.savedAt < META_MAX_AGE_MS) || metaWaitRetry(REWARDS_URL)) return;
+  _rewardsLoading = true;
+  try { _rewards = await fetchMetaJSON(REWARDS_URL, REWARDS_CACHE_KEY); }
+  catch(e) { if (!_rewards?.data) _rewards = { error: e.message }; }
+  finally { _rewardsLoading = false; }
+  updateNewsIcon();
+  redrawNews();
+}
+function readRewardsCache() {
+  if (!_rewards) { try { _rewards = JSON.parse(localStorage.getItem(REWARDS_CACHE_KEY) || 'null'); } catch(e) {} }
+}
+function rewardStore() {
+  let s;
+  try { s = JSON.parse(localStorage.getItem(REWARDS_KEY) || 'null'); } catch(e) {}
+  return { seen: s?.seen || 0, got: s?.got || {} };
+}
+const saveRewardStore = s => { try { localStorage.setItem(REWARDS_KEY, JSON.stringify(s)); } catch(e) {} };
+const rewardTag = () => window._currentProfile?.data?.tag || localStorage.getItem('cr_player_tag') || 'me';
+function rewardList() {
+  readRewardsCache();
+  return (_rewards?.data?.items || []).filter(r => !r.end || r.end > Date.now());
+}
+// A store gift that returns every month keeps its id: ticked off before it came back doesn't count
+const rewardGot = (r, got) => !!got[r.id] && (!r.id.startsWith('store:') || got[r.id] >= r.first);
+function rewardsUnread() {
+  const list = rewardList();
+  if (!list.length) return [];
+  const s = rewardStore(), got = s.got[rewardTag()] || {};
+  if (!s.seen) saveRewardStore({ ...s, seen: s.seen = Date.now() - 7 * 864e5 });  // the first time: those of the last week
+  return list.filter(r => r.first > s.seen && !rewardGot(r, got));
+}
+function readRewardsNow() {
+  if (!rewardsUnread().length) return;
+  saveRewardStore({ ...rewardStore(), seen: Math.max(...rewardList().map(r => r.first)) });
+  updateNewsIcon();
+}
+window.tickReward = function(id) {
+  const s = rewardStore(), tag = rewardTag(), got = s.got[tag] = s.got[tag] || {}, r = rewardList().find(x => x.id === id);
+  if (!r) return;
+  if (rewardGot(r, got)) delete got[id]; else got[id] = Date.now();
+  saveRewardStore(s);
+  updateNewsIcon();
+  redrawNews();
+};
+window.toggleRewardsGot = function() { _rewardsGotOpen = !_rewardsGotOpen; redrawNews(); };
+// The card a reward is about, for its picture: "Hero Ice Wizard Banner Set" → Ice Wizard
+function rewardArt(name) {
+  const t = ` ${name.toLowerCase()} `;
+  const c = allCards.filter(c => t.includes(` ${c.name.toLowerCase()} `)).sort((a, b) => b.name.length - a.name.length)[0];
+  return c && ((/ evo(lution)? /.test(t) && c.iconUrls?.evolutionMedium) || (/ hero /.test(t) && c.iconUrls?.heroMedium) || c.iconUrls?.medium);
+}
+function rewardRowHTML(r, got) {
+  const [icon, type] = REWARD_TYPES[r.type] || REWARD_TYPES.other, art = rewardArt(r.name), on = rewardGot(r, got), store = r.id.startsWith('store:');
+  const left = r.end ? r.end - Date.now() : null, old = r.type === 'chest' && !store && Date.now() - r.added > CHEST_DAYS * 864e5;
+  const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(new Date(t).getFullYear() !== new Date().getFullYear() && !(t > Date.now()) ? { year: 'numeric' } : {}) });
+  const facts = [new RegExp(type, 'i').test(r.name) ? '' : type, store && 'in the Store', `since ${day(r.added)}`,
+    left != null && `<b class="${left < 2 * 864e5 ? 'text-red' : 'text-need'}">${left < 864e5 ? `ends in ${Math.max(1, Math.floor(left / 36e5))} h` : `ends ${day(r.end)}`}</b>`, old && 'may have expired'].filter(Boolean);
+  return `<div class="rw${on ? ' got' : ''}">
+      <button class="rw-tick" role="checkbox" aria-checked="${on}" aria-label="Claimed: ${esc(r.name)}" onclick="tickReward('${esc(r.id)}')"><i>${on ? '\ue037' : ''}</i></button>
+      <span class="rw-pic">${art ? `<img src="${esc(art)}" alt="" loading="lazy" decoding="async">` : icon}</span>
+      <span class="rw-txt"><b>${esc(r.name)}${_rewardsNew.has(r.id) && !on ? ' <small>new</small>' : ''}</b><span class="facts">${facts.map(f => `<span>${f}</span>`).join('')}</span></span>
+      ${on ? '' : `<a class="btn btn-secondary btn-sm" href="${newsLink(r.url)}" target="_blank" rel="noopener" aria-label="Claim ${esc(r.name)}">Claim ↗</a>`}</div>`;
+}
+function rewardsHTML() {
+  setTimeout(loadRewards, 0);
+  rewardsUnread().forEach(r => _rewardsNew.add(r.id));
+  const list = rewardList(), got = rewardStore().got[rewardTag()] || {}, name = window._currentProfile?.data?.name;
+  const open = list.filter(r => !rewardGot(r, got)), done = list.filter(r => rewardGot(r, got));
+  const full = `<a class="btn btn-secondary btn-sm" style="text-decoration:none;justify-content:center;width:100%;margin:4px 0 2px" href="${REWARDS_FULL}" target="_blank" rel="noopener">\ue049 Full list on RoyaleAPI ↗</a>`;
+  const info = infoBtn(`Claim opens Supercell's own page or the game. Tick a reward off once you have it${name ? `; that's kept for <b>${esc(name)}</b>` : ''}.<br><br>A reward works once per account, and a link can stop working without notice. RoyaleAPI's list has a few more, mostly emotes.`);
+  const body = list.length ? (open.map(r => rewardRowHTML(r, got)).join('') || '<div class="empty-msg">You have them all.</div>')
+      + (done.length ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" aria-expanded="${_rewardsGotOpen}" onclick="toggleRewardsGot()">${done.length} claimed ${_rewardsGotOpen ? '▴' : '▾'}</button>${_rewardsGotOpen ? done.map(r => rewardRowHTML(r, got)).join('') : ''}` : '')
+    : _rewards?.error ? `<div class="empty-msg">${esc(_rewards.error)}</div>` : _rewards?.data ? '<div class="empty-msg">No rewards collected yet. The full list always works.</div>' : '<div class="spinner"></div>';
+  return `<div class="card"><h3 style="margin-bottom:4px">Free rewards${list.length ? ` <span class="text-muted" style="font-size:15px;font-weight:500">${open.length} to claim</span>` : ''}${info}</h3>
+      ${full}${body}
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">Collected from <a href="https://brawlnetwork.com/cr-rewards/" target="_blank" rel="noopener" style="color:inherit">Brawl Network</a> and <a href="https://www.royaletools.com/free-rewards" target="_blank" rel="noopener" style="color:inherit">RoyaleTools</a>, every 6 hours.</div></div>`;
 }
 // A card's balance changes on its page: the last one, the ones before folded away
 function cardPageBalanceHTML(c) {
