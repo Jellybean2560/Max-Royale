@@ -514,6 +514,11 @@
   .sb-tri b { display: block; font-size: 30px; margin-bottom: 2px; }
   .sb-tri b small { font-size: 17px; }
   .sb-next { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .ups-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .ups-head h3 { margin: 0; white-space: nowrap; }
+  .ups-head .seg { flex: 1 0 auto; max-width: 100%; margin: 0; background: var(--surface2); }
+  .ups-head .seg button { font-size: 16px; padding: 3px 7px; white-space: nowrap; }
+  .sb-next .ups-win { color: var(--text); font-weight: 700; }
   .sb-next > div { background: var(--surface2); text-align: center; cursor: pointer; padding-bottom: 6px; min-width: 0; }
   .sb-next .pic { height: 62px; overflow: hidden; background: var(--surface3); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), 0 100%); }
   .sb-next img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; transform: scale(1.32); display: block; }
@@ -3889,7 +3894,33 @@ function _redrawPlan(scope, key, val) {
 window.setPlanMode    = (scope, v) => _redrawPlan(scope, 'planMode', v);
 window.setPlanTarget  = (scope, v) => _redrawPlan(scope, 'planTarget', parseInt(v,10) || MAX_LEVEL);
 
-// ── Suggested Upgrades (scoped by account or deck) ──
+// ── Suggested Upgrades (scoped by account or deck): the cheapest next levels, or
+// the cards that win most for top players (/meta) ──
+const _upsView = { p: 'cheap', f: 'cheap' };
+const UPS_MIN_SHARE = .02;  // whole account: only cards in 2%+ of the top players' decks
+// Per card the top players' games and win rate, in the forms this player can play
+function metaWinRates(cards) {
+  const own = new Map((cards || []).map(c => [String(c.id), c])), out = {};
+  (_meta?.data?.cards || []).forEach(([key, n, w]) => {
+    const [, id, form] = /^(\d+)([eh]?)$/.exec(key) || [], c = own.get(id);
+    if (!c || (form === 'e' && !ownsEvo(c)) || (form === 'h' && !ownsHero(c))) return;
+    const t = out[id] = out[id] || { n: 0, w: 0 };
+    t.n += n; t.w += w; t.rate = t.w / Math.max(t.n, 1);
+  });
+  return out;
+}
+window.setUpsView = function(scope, v) {
+  _upsView[scope] = v;
+  if (v === 'win') loadMeta();
+  document.querySelectorAll(`#${scope}-ups-seg button`).forEach(b => b.classList.toggle('active', b.dataset.v === v));
+  drawUps(scope);
+};
+function drawUps(scope) {
+  const el = document.getElementById(`${scope}-suggested-output`);
+  if (el && _planCtx[scope]) el.innerHTML = buildSuggestedOutput(_planCtx[scope]);
+}
+// The top players' stats came in (or failed): called by loadMeta()
+function refreshUps() { ['p', 'f'].forEach(s => { if (_upsView[s] === 'win') drawUps(s); }); }
 window.setSuggestMode = (scope, v) => _redrawPlan(scope, 'suggestMode', v);
 function buildSuggestedOutput(ctx) {
   const data = ctx.data;
@@ -3917,14 +3948,23 @@ function buildSuggestedOutput(ctx) {
     upgradable = upgradable.filter(c => deckNames.has(c.name));
   }
   if (!upgradable.length) return '<div class="empty-msg">No upgrades available in this scope.</div>';
-  const sorted = [...upgradable].sort((a,b) => (a.nextStep?.gold||0) - (b.nextStep?.gold||0)).slice(0,5);
+  let sorted = [...upgradable].sort((a,b) => (a.nextStep?.gold||0) - (b.nextStep?.gold||0)), win = null;
+  if (_upsView[ctx.scope] === 'win') {
+    if (!_meta?.data?.matches) return `<div class="empty-msg">${_metaLoading ? 'Loading the top players’ win rates…' : 'The top players’ win rates can’t be loaded right now. Cheapest still works.'}</div>`;
+    const inDeck = ctx.suggestMode !== 'account', total = _meta.data.matches * 2;
+    win = metaWinRates(data.cards);
+    sorted = sorted.filter(c => win[c.id]?.n >= 100 && (inDeck || (win[c.id].n / total >= UPS_MIN_SHARE && win[c.id].rate >= .5)))
+      .sort((a, b) => win[b.id].rate - win[a.id].rate);
+    if (!sorted.length) return `<div class="empty-msg">${inDeck ? 'Top players don’t play the cards left to upgrade here.' : 'The cards that win most for top players are all maxed already.'}</div>`;
+  }
+  sorted = sorted.slice(0, 5);
   return `<div class="sb sb-next">${sorted.map(c => {
     const deficit = Math.max(0, (c.nextStep?.cards||0) - (c.count||0));
     return `<div data-card="${esc(c.name)}" title="${esc(c.name)}">
       <div class="pic">${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="${esc(c.name)}">` : ''}</div>
-      <b>${c.disp} › ${c.disp + 1}</b><span>${fmtNum(c.nextStep?.gold)}</span>
+      <b>${c.disp} › ${c.disp + 1}</b>${win ? `<span class="ups-win">${(win[c.id].rate * 100).toFixed(1)}%</span>` : ''}<span>${fmtNum(c.nextStep?.gold)}</span>
       <span class="${deficit ? 'text-need' : 'sb-win'}">${deficit ? `${fmtNum(deficit)} short` : 'ready'}</span></div>`;
-  }).join('')}</div>`;
+  }).join('')}</div>${win ? '<div style="font-size:11px;color:var(--muted);margin-top:6px">% = win rate with top players, last 7 days</div>' : ''}`;
 }
 function buildPlanOutput(ctx) {
   const data = ctx.data;
@@ -6202,10 +6242,12 @@ function renderOverview(data, battles, scope = 'p') {
     ${!missing && maxedCount === totalInGame ? `<div class="sbx sb"><b>Every card is level ${MAX_LEVEL}.</b> <small>Nothing left to upgrade.</small></div>` : (() => {
       // Suggested Upgrades — scoped to whole account or a specific recent deck.
       const ctx = makePlanCtx(scope, data, planDeckOptions(data, battles, scope));
+      if (_upsView[scope] === 'win') loadMeta();
       const selStyle = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center;margin-bottom:10px";
       return `
         <div class="card">
-          <h3 style="margin-bottom:8px">Cheapest upgrades <span class="text-muted" style="font-size:15px;font-weight:500">level and gold</span></h3>
+          <div class="ups-head"><h3>Upgrades${infoBtn(`<b>Cheapest</b>: the next levels that cost the least gold.<br><br><b>Recommended</b>: the cards with the highest win rate in the top 1,000 players' ranked decks over the last 7 days, that ${scope === 'p' ? 'you haven\'t' : 'they haven\'t'} maxed. Only cards in 2% or more of those decks; an evolution or hero counts once it's unlocked. With a deck chosen: that deck's cards, best first.`)}</h3>
+            <div class="seg" id="${scope}-ups-seg">${[['cheap', 'Cheapest'], ['win', 'Recommended']].map(([v, l]) => `<button data-v="${v}" class="${_upsView[scope] === v ? 'active' : ''}" onclick="setUpsView('${scope}','${v}')">${l}</button>`).join('')}</div></div>
           <select onchange="setSuggestMode('${scope}', this.value)" style="${selStyle}">
             <option value="account">Whole account</option>
             ${ctx.decks.map(planDeckOptionHTML).join('')}
@@ -8164,6 +8206,7 @@ async function loadMeta() {
     _metaLoading = false;
   }
   refreshCardPage();
+  refreshUps();
 }
 
 // Data arriving while you type in the search box: a full redraw would replace the
