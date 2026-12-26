@@ -115,7 +115,7 @@ The friend/clan-member modal has the same tab set (`data-ftab`): Overview, Compa
 
 **Clan tag box:** hidden while a clan is on screen, opened by the 🔍 in the title (`updateClanSearch()` / `toggleClanSearch()`); always there without one or after a failed lookup.
 
-**Deck picker:** Deck Upgrade's Recent and Compare choose a deck from pictures (`deckPickBtnHTML()` / `openDeckPick()`, `deckMinisHTML()`).
+**Deck picker:** Deck Upgrade's Recent and Compare choose a deck from pictures (`deckPickBtnHTML()` / `openDeckPick()`, `deckMinisHTML()`). Upgrades and the Upgrade Planner in the Overview (profile and modal) and Upgrade → Budget choose between the whole account and decks with `optPickHTML()` / `openOptPick()`. User rule: cards and decks are never chosen from a text list; Meta's archetype filter shows the win conditions as pictures too (`metaArchPicksHTML()`).
 
 **Battle Log days:** each day is a `.day-sec` whose bar stays pinned under the search row while its battles are on screen (`top` = `--pin-h` + the row's fixed 46px); tapping a bar lists the days with their record (`openBattleDays()`) and jumps (`scrollToBattleDay()`). One day only: the bar isn't tappable.
 
@@ -559,3 +559,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 123. Explanations behind an i beside the title; What's new and What changed show today's changes with the rest folded, several upgrades or climbs of a friend in one line; full names in One-card swaps; Free rewards button in News; no loose dots under names
 124. Gold Budget moved from the Overview to its own Budget part in Upgrade, with your saved decks to choose from too
 125. Overview: the upgrades block switches between Cheapest and Recommended (cards that win most for top players), profile and modal
+126. Decks as pictures in the Overview's Upgrades and Upgrade Planner and in Budget, win conditions as pictures in Meta's archetype filter

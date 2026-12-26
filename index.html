@@ -252,6 +252,12 @@
   .deck-pick .dp-label > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .deck-pick .fp-minis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
   .deck-pick .fp-minis img { width: 100%; aspect-ratio: 5 / 6; object-fit: contain; }
+  .deck-pick.opt-pick { padding: 6px 12px; font: 500 17px/1.2 'MR Icons', var(--fd); }
+  .deck-pick.opt-pick:not(.has-deck) .dp-label { justify-content: center; }
+  .tab-menu.deck-pick-menu button.no-deck { min-height: 42px; }
+  .plan-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .plan-row .opt-pick { flex: 1.4; width: auto; min-width: 0; margin: 0; padding: 6px 8px; }
+  .plan-row .opt-pick.has-deck { flex-basis: 100%; } /* eight pictures need the whole row */
   .tab-menu.deck-pick-menu { grid-template-columns: 1fr; }
   /* News: one season back or forward, and the months to jump to */
   .fix-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; margin-top: 8px; }
@@ -288,9 +294,12 @@
   .cpk-grid img { width: 44px; height: 53px; object-fit: contain; }
   .cpk-grid .cpk-name { max-width: 100%; overflow-wrap: anywhere; }
   .cpk-grid .cpk-note { font-size: 11px; font-weight: 400; color: var(--muted); }
+  .filter-panel .fp-cards { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+  .filter-panel .fp-cards button { min-height: 44px; padding: 2px; font-size: 11px; }
+  .filter-panel .fp-cards img { width: 100%; height: 42px; object-fit: contain; }
   .filter-panel .fp-foot { display: flex; gap: 8px; margin-top: 14px; }
   /* A long list of decks scrolls behind the panel's buttons */
-  .battle-panel .fp-foot { position: sticky; bottom: -14px; background: var(--surface); margin: 8px 0 -14px; padding: 8px 0 14px; }
+  :is(.battle-panel, .meta-panel) .fp-foot { position: sticky; bottom: -14px; background: var(--surface); margin: 8px 0 -14px; padding: 8px 0 14px; }
   .filter-panel .fp-foot button { min-height: 42px; flex: 1; font-weight: 600; }
   /* Meta: the view button (and Stats / You's section button) stays pinned */
   .meta-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); padding: 8px 0; margin-bottom: 2px; }
@@ -3730,8 +3739,8 @@ const RARITY_ORDER_KEYS = ['common','rare','epic','legendary','champion'];
 // its own context — data, decks, selections — and its own element ids, keyed by
 // scope ('p' = profile, 'f' = friend), so neither can read or redraw the other.
 const _planCtx = {};
-function makePlanCtx(scope, data, decks) {
-  return (_planCtx[scope] = { scope, data, decks, planMode: 'account', planTarget: MAX_LEVEL, suggestMode: 'account' });
+function makePlanCtx(scope, data, decks, battles) {
+  return (_planCtx[scope] = { scope, data, decks, art: buildCardArtMap(battles || []), planMode: 'account', planTarget: MAX_LEVEL, suggestMode: 'account' });
 }
 
 function cardsToMaxStats(c, target) {
@@ -3856,11 +3865,43 @@ function planDeckOptions(data, battles, scope) {
   const dm = buildDeckMapFromBattles(battles || [], data.tag);
   return Object.values(dm).sort((a,b) => (b.wins+b.losses+b.draws) - (a.wins+a.losses+a.draws)).slice(0,8);
 }
-const planDeckOptionHTML = (d, i) =>
-  `<option value="deck-${i}">Deck #${i+1} · ${d.wins}W ${d.losses}L (${d.cards.slice(0,3).map(esc).join(', ')}…)</option>`;
+// A choice between whole-account options and decks, the decks as pictures. opts:
+// { items: [{ v, label, cards? }], sel, art, under: () => the element to open
+// under, pick(v) }, kept per key while the button is on screen
+const _optPicks = {};
+let _optMenu = null;
+function optPickHTML(key, opts) {
+  _optPicks[key] = opts;
+  const o = opts.items.find(x => x.v === opts.sel) || opts.items[0];
+  return `<button class="deck-pick opt-pick${o.cards ? ' has-deck' : ''}" id="${key}-pick" onclick="openOptPick('${key}')" aria-haspopup="menu" title="Choose the whole account or a deck">
+      <span class="dp-label"><span>${esc(o.label)}</span><span>▾</span></span>${o.cards ? `<span class="fp-minis">${deckMinisHTML(o.cards, opts.art)}</span>` : ''}</button>`;
+}
+window.openOptPick = function(key) {
+  const p = _optMenu = _optPicks[key], cur = Math.max(p.items.findIndex(x => x.v === p.sel), 0);
+  openPopMenu(p.under(), p.items.map((o, i) => `<button role="menuitem" class="deck-pick ${o.cards ? '' : 'no-deck'} ${i === cur ? 'active' : ''}"${i === cur ? ' aria-current="true"' : ''}
+      aria-label="${esc(o.cards ? `${o.label}: ${o.cards.map(c => c.name).join(', ')}` : o.label)}" onclick="pickOpt('${key}',${i})">
+      <span class="dp-label"><span>${esc(o.label)}</span></span>${o.cards ? `<span class="fp-minis">${deckMinisHTML(o.cards, p.art)}</span>` : ''}</button>`).join(''), 'deck-pick-menu');
+};
+window.pickOpt = function(key, i) {
+  const p = _optMenu, o = p?.items[i];
+  closeTabMenu();
+  if (!o) return;
+  p.sel = o.v;
+  p.pick(o.v);
+  const btn = document.getElementById(`${key}-pick`);
+  if (btn) btn.outerHTML = optPickHTML(key, p);
+};
+// Decks from the tracked history, in game slot order with the forms they're played in
+const planDeckItems = decks => decks.map((d, i) => {
+  const v = d.variants || {};
+  return { label: `Deck #${i + 1} · ${d.wins}W ${d.losses}L`, names: d.cards, cards: deckSlotNames(d.cards, v).map(n => ({ name: n, form: v[n] || '' })) };
+});
+const planPickHTML = (ctx, what, sel, pick) => optPickHTML(`${ctx.scope}-${what}`, {
+  items: [{ v: 'account', label: 'Whole account' }, ...planDeckItems(ctx.decks).map((d, i) => ({ ...d, v: `deck-${i}` }))],
+  sel, pick, art: ctx.art, under: () => document.querySelector(`${ctx.scope === 'f' ? '#friend-modal' : '#screen-lookup'} .tab-row`) });
 
 function renderUpgradePlanner(ctx) {
-  const { data, decks, scope } = ctx;
+  const { data, scope } = ctx;
 
   // Detect the lowest display level so the dropdown only shows meaningful targets
   const allDisp = (data.cards||[]).map(c => toDisplayLevel((c.rarity||'common').toLowerCase(), c.level));
@@ -3871,11 +3912,8 @@ function renderUpgradePlanner(ctx) {
   return `
     <div class="card">
       <h3 style="margin-bottom:6px">Upgrade Planner${infoBtn(`Cards &amp; gold needed by rarity to reach your target level`)}</h3>
-      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
-        <select onchange="setPlanMode('${scope}', this.value)" style="${selStyle}">
-          <option value="account">Whole account</option>
-          ${decks.map(planDeckOptionHTML).join('')}
-        </select>
+      <div class="plan-row">
+        ${planPickHTML(ctx, 'plan', ctx.planMode, v => setPlanMode(scope, v))}
         <select onchange="setPlanTarget('${scope}', this.value)" style="${selStyle}">
           ${Array.from({length: MAX_LEVEL - lowestTarget + 1}, (_,i) => MAX_LEVEL - i)
             .map(lv => `<option value="${lv}">to Lv ${lv}</option>`).join('')}
@@ -5598,7 +5636,7 @@ function goalsCardBody(scope) {
   const form = adding ? `
     <div style="margin-top:10px;display:grid;gap:8px">
       <select id="${scope}-goal-type" onchange="setGoalType('${scope}', this.value)" style="${CLAN_SELECT_STYLE}">
-        ${Object.entries(GOAL_TYPES).filter(([k, T]) => k === type || !T.max || k === 'card' || (T.get(data, {}) ?? 0) < T.max).map(([k, T]) => `<option value="${k}"${k === type ? ' selected' : ''}>${T.icon} ${T.label}</option>`).join('')}
+        ${Object.entries(GOAL_TYPES).filter(([k, T]) => k === type || !T.max || k === 'card' || (T.get(data, {}) ?? 0) < T.max).map(([k, T]) => `<option value="${k}"${k === type ? ' selected' : ''}>${T.label}</option>`).join('')}
       </select>
       ${type === 'card' ? cardPickBtnHTML(`${scope}-goal`, { sel: goalPickCard(scope)?.id, under: () => jumpPin(`${scope}-account`) || document.getElementById(`${scope}-goals`), pick: id => setGoalCard(scope, id),
         items: goalCards(data).map(c => ({ id: c.id, name: c.name, img: c.iconUrls?.medium || '', note: `Lv ${cardDisplayLevel(c)}` })) }) : ''}
@@ -6241,17 +6279,13 @@ function renderOverview(data, battles, scope = 'p') {
 
     ${!missing && maxedCount === totalInGame ? `<div class="sbx sb"><b>Every card is level ${MAX_LEVEL}.</b> <small>Nothing left to upgrade.</small></div>` : (() => {
       // Suggested Upgrades — scoped to whole account or a specific recent deck.
-      const ctx = makePlanCtx(scope, data, planDeckOptions(data, battles, scope));
+      const ctx = makePlanCtx(scope, data, planDeckOptions(data, battles, scope), battles);
       if (_upsView[scope] === 'win') loadMeta();
-      const selStyle = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center;margin-bottom:10px";
       return `
         <div class="card">
           <div class="ups-head"><h3>Upgrades${infoBtn(`<b>Cheapest</b>: the next levels that cost the least gold.<br><br><b>Recommended</b>: the cards with the highest win rate in the top 1,000 players' ranked decks over the last 7 days, that ${scope === 'p' ? 'you haven\'t' : 'they haven\'t'} maxed. Only cards in 2% or more of those decks; an evolution or hero counts once it's unlocked. With a deck chosen: that deck's cards, best first.`)}</h3>
             <div class="seg" id="${scope}-ups-seg">${[['cheap', 'Cheapest'], ['win', 'Recommended']].map(([v, l]) => `<button data-v="${v}" class="${_upsView[scope] === v ? 'active' : ''}" onclick="setUpsView('${scope}','${v}')">${l}</button>`).join('')}</div></div>
-          <select onchange="setSuggestMode('${scope}', this.value)" style="${selStyle}">
-            <option value="account">Whole account</option>
-            ${ctx.decks.map(planDeckOptionHTML).join('')}
-          </select>
+          ${planPickHTML(ctx, 'ups', ctx.suggestMode, v => setSuggestMode(scope, v))}
           <div id="${scope}-suggested-output">${buildSuggestedOutput(ctx)}</div>
         </div>
         ${renderUpgradePlanner(ctx)}`;
@@ -6274,20 +6308,21 @@ function renderBudget() {
   }
   let gold = '';
   try { gold = localStorage.getItem(BUDGET_KEY) || ''; } catch(e) {}
-  const cur = data.currentDeck?.length, key = d => d.join('|');
-  const opts = [cur && ['current', 'Current deck'], ['cl', 'Most collection levels'],
-    ...planDeckOptions(data, prof.battles || [], 'p').map((d, i) => [key(d.cards), `Deck #${i + 1} · ${d.wins}W ${d.losses}L (${d.cards.slice(0, 2).join(', ')}…)`]),
-    ...loadSavedDecks().map(d => [key(d.cards.map(c => c.name)), `Saved · ${d.name || d.cards.slice(0, 2).map(c => c.name).join(', ') + '…'}`])].filter(Boolean);
+  const battles = prof.battles || [], deck = data.currentDeck || [], key = names => names.join('|');
+  const forms = deck.length ? currentDeckVariants(deck, battles, data.tag) : [];
+  const items = [deck.length && { v: 'current', label: 'Current deck', cards: deck.map((c, i) => ({ name: c.name, form: forms[i] || '' })) },
+    { v: 'cl', label: 'Most collection levels' },
+    ...planDeckItems(planDeckOptions(data, battles, 'p')).map(d => ({ ...d, v: key(d.names) })),
+    ...loadSavedDecks().map(d => ({ v: key(d.cards.map(c => c.name)), label: `\ue006 ${savedDeckTitle(d)}`, cards: d.cards }))].filter(Boolean);
   const before = _budget?.tag === data.tag ? _budget.focus : '';
-  _budget = { tag: data.tag, data, focus: opts.some(o => o[0] === before) ? before : opts[0][0], gold };
-  let picked = false;  // a deck can be both played and saved: mark one
+  _budget = { tag: data.tag, data, focus: items.some(o => o.v === before) ? before : items[0].v, gold };
   el.innerHTML = `
     <div class="card">
       <h3 style="margin-bottom:8px">Gold Budget${infoBtn('What to upgrade with the gold you have, only with cards you already collected. A deck gets its lowest card first, so it levels up evenly. For collection levels the cheapest upgrades come first: each one is +1. From the upgrade table, so approximate.')}</h3>
       <div class="field"><label for="budget-gold">Your gold</label>
         <input type="number" id="budget-gold" inputmode="numeric" min="0" step="1000" placeholder="e.g. 50000" value="${esc(gold)}" oninput="setBudgetGold(this.value)"></div>
-      <div class="field"><label for="budget-focus">Spend it on</label>
-        <select id="budget-focus" onchange="setBudgetFocus(this.value)">${opts.map(([v, l]) => { const on = !picked && v === _budget.focus; picked = picked || on; return `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select></div>
+      <div class="field"><label for="budget-pick">Spend it on</label>
+        ${optPickHTML('budget', { items, sel: _budget.focus, art: buildCardArtMap(battles), pick: setBudgetFocus, under: () => document.getElementById('up-head') })}</div>
       <div id="budget-output">${goldBudgetOutput()}</div>
     </div>`;
 }
@@ -8439,7 +8474,7 @@ function metaFilterPanelHTML() {
     ${country ? '' : label('Sort by') + chips('sort', metaSortsFor(v, P), _metaSort[v])}
     ${v === 'decks' && window._currentProfile?.data ? label(`Cards of ${esc(window._currentProfile.data.name || 'your profile')}`) + chips('mine', [['', 'All decks'], ['mine', 'Decks I can play']], _metaMine).replace('fp-chips', 'fp-chips two') : ''}
     ${v === 'decks' ? label('Average elixir') + chips('elixir', Object.entries(META_ELIXIR).map(([k, l]) => [k, l.replace(' elixir', '')]), _metaElixir)
-      + label('Archetype') + sel('arch', opt('', 'Any archetype', _metaArch) + metaArchOptions(P).map(a => opt(a, `${esc(a)}`, _metaArch)).join('')) : ''}
+      + label(`Archetype · <b style="color:var(--text)">${esc(_metaArch) || 'any'}</b>`) + metaArchPicksHTML(P) : ''}
     <div class="fp-foot">
       <button onclick="clearMetaFilters(true)">Reset</button>
       <button id="mfp-show" class="active" onclick="closeTabMenu()">${metaShowText()}</button>
@@ -9531,6 +9566,11 @@ function metaWeekHTML(P) {
 }
 
 // Win conditions in the top decks, most decks first (the archetype filter)
+// The win conditions as pictures; tapping the chosen one again takes it off
+function metaArchPicksHTML(P) {
+  const by = Object.fromEntries(allCards.map(c => [c.name, c.iconUrls?.medium]));
+  return `<div class="fp-cards">${metaArchOptions(P).map(a => `<button class="${a === _metaArch ? 'active' : ''}" aria-pressed="${a === _metaArch}" aria-label="${esc(a)}" title="${esc(a)}" data-v="${esc(a)}" onclick="pickMetaFilter('arch',this.classList.contains('active')?'':this.dataset.v)">${by[a] ? `<img src="${by[a]}" alt="">` : esc(a)}</button>`).join('')}</div>`;
+}
 function metaArchOptions(P) {
   const n = {};
   P.decks.forEach(d => d.names.forEach(x => { if (META_WIN_CONS.includes(x)) n[x] = (n[x] || 0) + d.n; }));
