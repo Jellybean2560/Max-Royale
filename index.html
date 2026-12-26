@@ -592,12 +592,14 @@
   #up-seg button { flex: 1 1 auto; padding: 5px 6px; white-space: nowrap; } /* four fit on a narrow phone */
   .seg .seg-n { display: inline-block; min-width: 17px; height: 17px; margin-left: 4px; padding: 0 4px; border-radius: 9px; background: #e0263c; color: #fff; font-size: 11px; line-height: 17px; vertical-align: 2px; }
   #news-seg button { flex: 1 1 auto; padding: 5px 4px; white-space: nowrap; }
-  .rw { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .rw { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--border); }
   .rw-tick { flex-shrink: 0; width: 34px; height: 44px; margin-left: -6px; padding: 0; background: none; border: none; cursor: pointer; }
   .rw-tick i { display: block; width: 22px; height: 22px; margin: auto; border: 2px solid var(--muted); border-radius: 3px; font: 16px/18px 'MR Icons'; color: var(--ink); }
   .rw.got .rw-tick i { background: var(--lime); border-color: var(--lime); }
-  .rw-pic { flex-shrink: 0; width: 34px; text-align: center; font: 24px/1 'MR Icons'; color: var(--accent); }
-  .rw-pic img { display: block; width: 34px; height: 41px; object-fit: contain; }
+  .rw-big { display: block; width: 220px; max-height: 200px; object-fit: contain; }
+  .rw-pic { padding: 0; border: none; background: none; cursor: pointer; flex-shrink: 0; width: 50px; min-height: 46px; display: flex; align-items: center; justify-content: center; text-align: center; font: 24px/1 'MR Icons'; color: var(--accent); }
+  .rw-pic img { display: block; width: 50px; height: 46px; object-fit: contain; }
+  .rw-pic img:not([src]) { visibility: hidden; }
   .rw-txt { flex: 1; min-width: 0; overflow: hidden; }
   .rw-txt > b { display: block; font-family: var(--fd); font-size: 18px; line-height: 1.15; }
   .rw-txt small { font-size: 13px; color: var(--accent); }
@@ -9189,7 +9191,7 @@ function redrawNews() {
   const sc = document.getElementById('content'), y = sc.scrollTop, secs = newsSecs();
   keepTyping(() => { el.innerHTML = Array.isArray(secs) ? `${newsSegHTML(secs)}<div id="news-list">${newsOpen(secs)?.[2] || ''}</div>` : secs; });
   sc.scrollTop = y;
-  if (Array.isArray(secs) && newsOpen(secs)?.[0] === 'rewards') readRewardsNow();
+  if (Array.isArray(secs) && newsOpen(secs)?.[0] === 'rewards') { drawRewardPics(); readRewardsNow(); }
   const unread = newsUnread();
   // Read once the balance changes are on screen, not from the other two parts
   if (!Array.isArray(secs) || newsOpen(secs)?.[0] !== 'changes' || !unread.length) return;
@@ -9492,15 +9494,121 @@ function rewardArt(name) {
   const c = allCards.filter(c => t.includes(` ${c.name.toLowerCase()} `)).sort((a, b) => b.name.length - a.name.length)[0];
   return c && ((/ evo(lution)? /.test(t) && c.iconUrls?.evolutionMedium) || (/ hero /.test(t) && c.iconUrls?.heroMedium) || c.iconUrls?.medium);
 }
+// The reward's own picture (/reward-img, the collector's copy). Brawl Network's are QR
+// codes with the reward in the middle: it's cut out here, once while the app is open
+const _rewardPics = new Map();  // key → data URL, a promise while loading, '' if it failed
+const rewardPicUrl = key => `${REWARDS_URL.replace(/rewards$/, 'reward-img')}?id=${encodeURIComponent(key)}`;
+async function loadRewardPic(key) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = rewardPicUrl(key);
+  await img.decode();
+  return cutFromQR(img).toDataURL();
+}
+function drawRewardPics() {
+  document.querySelectorAll('#news-list img[data-cut]').forEach(el => {
+    const key = el.dataset.cut;
+    if (!_rewardPics.has(key)) _rewardPics.set(key, loadRewardPic(key).catch(() => '').then(u => { _rewardPics.set(key, u); return u; }));
+    Promise.resolve(_rewardPics.get(key)).then(u => { if (u) el.src = u; else el.parentElement.innerHTML = rewardFallback(el.dataset.name, el.dataset.type); });
+  });
+}
+const rewardFallback = (name, type) => { const art = rewardArt(name); return art ? `<img src="${esc(art)}" alt="">` : (REWARD_TYPES[type] || REWARD_TYPES.other)[0]; };
+function rewardPicHTML(r) {
+  const key = r.pic && (_rewards?.data?.img || []).includes(r.pic.key) ? r.pic.key : '', done = _rewardPics.get(key);
+  if (!key || done === '') return rewardFallback(r.name, r.type);
+  if (key.startsWith('rt-')) return `<img src="${rewardPicUrl(key)}" alt="" loading="lazy">`;
+  return `<img ${typeof done === 'string' ? `src="${done}"` : `data-cut="${esc(key)}" data-name="${esc(r.name)}" data-type="${esc(r.type)}"`} alt="">`;
+}
+// Works on the code's own grid: from the outside in, every module that is one flat
+// black or white square is code, the largest group of other modules is the reward.
+// In the modules at its edge the grey pixels reached from outside go too.
+function cutFromQR(img) {
+  const N = 360, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  c.width = c.height = N;
+  x.drawImage(img, 0, 0, N, N);
+  const im = x.getImageData(0, 0, N, N), d = im.data, hi = k => Math.max(d[k], d[k + 1], d[k + 2]), lo = k => Math.min(d[k], d[k + 1], d[k + 2]);
+  // The corner square is 7 modules wide: that gives the grid
+  let q = 0;
+  while (q < N / 4 && hi((q * N + q) * 4) > 70) q++;
+  let e = q;
+  while (e < N / 2 && hi(((q + 2) * N + e) * 4) <= 70) e++;
+  const n = Math.round((N - 2 * q) / ((e - q) / 7)), p = (N - 2 * q) / n;
+  if (!(n >= 21 && n <= 120)) throw new Error('no QR code');
+  const flat = (a, b) => {
+    let dark = 0, light = 0, t = 0;
+    for (let j = Math.round(q + (b + .25) * p); j < q + (b + .75) * p; j++) for (let i = Math.round(q + (a + .25) * p); i < q + (a + .75) * p; i++, t++) {
+      const k = (j * N + i) * 4;
+      if (hi(k) < 45) dark++; else if (lo(k) > 215) light++;
+    }
+    return dark === t || light === t;
+  };
+  const code = new Uint8Array(n * n), todo = [];
+  for (let i = 0; i < n; i++) todo.push([i, 0], [i, n - 1], [0, i], [n - 1, i]);
+  while (todo.length) {
+    const [a, b] = todo.pop();
+    if (a < 0 || b < 0 || a >= n || b >= n || code[b * n + a] || !flat(a, b)) continue;
+    code[b * n + a] = 1;
+    for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) todo.push([a + u, b + v]);
+  }
+  const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1]], seen = new Uint8Array(n * n);
+  let best = [];
+  for (let s = 0; s < n * n; s++) {
+    if (code[s] || seen[s]) continue;
+    const group = [s];
+    seen[s] = 1;
+    for (let g = 0; g < group.length; g++) for (const [u, v] of NEXT) {
+      const a = group[g] % n + u, b = Math.floor(group[g] / n) + v, z = b * n + a;
+      if (a >= 0 && b >= 0 && a < n && b < n && !code[z] && !seen[z]) { seen[z] = 1; group.push(z); }
+    }
+    if (group.length > best.length) best = group;
+  }
+  const keep = new Uint8Array(n * n), gone = new Uint8Array(N * N);
+  best.forEach(s => { keep[s] = 1; });
+  let front = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const a = Math.floor((i - q) / p), b = Math.floor((j - q) / p);
+    if (a < 0 || b < 0 || a >= n || b >= n || !keep[b * n + a]) { gone[j * N + i] = 1; front.push(j * N + i); }
+  }
+  for (let r = 0; r < p * 1.1; r++) {
+    const next = [];
+    for (const s of front) for (const [u, v] of NEXT) {
+      const i = s % N + u, j = Math.floor(s / N) + v, z = j * N + i;
+      if (i < 0 || j < 0 || i >= N || j >= N || gone[z] || hi(z * 4) - lo(z * 4) >= 26) continue;
+      gone[z] = 1;
+      next.push(z);
+    }
+    front = next;
+  }
+  let x0 = N, y0 = N, x1 = -1, y1 = -1;
+  for (let z = 0; z < N * N; z++) {
+    if (gone[z]) { d[z * 4 + 3] = 0; continue; }
+    const i = z % N, j = Math.floor(z / N);
+    x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j);
+  }
+  if (x1 - x0 < 20 || y1 - y0 < 20 || x1 - x0 > N * .8) throw new Error('no picture in it');
+  x.putImageData(im, 0, 0);
+  const out = document.createElement('canvas');
+  out.width = x1 - x0 + 1;
+  out.height = y1 - y0 + 1;
+  out.getContext('2d').drawImage(c, -x0, -y0);
+  return out;
+}
+// Tap a picture: the same one large, in the i's text box
+window.showRewardPic = function(ev) {
+  const btn = ev.currentTarget, src = btn.querySelector('img')?.src;
+  if (!src) return;
+  btn.dataset.info = `<img class="rw-big" src="${esc(src)}" alt="">`;
+  showInfo(ev);
+};
 function rewardRowHTML(r, got) {
-  const [icon, type] = REWARD_TYPES[r.type] || REWARD_TYPES.other, art = rewardArt(r.name), on = rewardGot(r, got), store = r.id.startsWith('store:');
+  const type = (REWARD_TYPES[r.type] || REWARD_TYPES.other)[1], on = rewardGot(r, got), store = r.id.startsWith('store:');
   const left = r.end ? r.end - Date.now() : null, old = r.type === 'chest' && !store && Date.now() - r.added > CHEST_DAYS * 864e5;
   const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(new Date(t).getFullYear() !== new Date().getFullYear() && !(t > Date.now()) ? { year: 'numeric' } : {}) });
   const facts = [new RegExp(type, 'i').test(r.name) ? '' : type, store && 'in the Store', `since ${day(r.added)}`,
     left != null && `<b class="${left < 2 * 864e5 ? 'text-red' : 'text-need'}">${left < 864e5 ? `ends in ${Math.max(1, Math.floor(left / 36e5))} h` : `ends ${day(r.end)}`}</b>`, old && 'may have expired'].filter(Boolean);
   return `<div class="rw${on ? ' got' : ''}">
       <button class="rw-tick" role="checkbox" aria-checked="${on}" aria-label="Claimed: ${esc(r.name)}" onclick="tickReward('${esc(r.id)}')"><i>${on ? '\ue037' : ''}</i></button>
-      <span class="rw-pic">${art ? `<img src="${esc(art)}" alt="" loading="lazy" decoding="async">` : icon}</span>
+      <button class="rw-pic" aria-label="Show ${esc(r.name)} larger" onclick="showRewardPic(event)">${rewardPicHTML(r)}</button>
       <span class="rw-txt"><b>${esc(r.name)}${_rewardsNew.has(r.id) && !on ? ' <small>new</small>' : ''}</b><span class="facts">${facts.map(f => `<span>${f}</span>`).join('')}</span></span>
       ${on ? '' : `<a class="btn btn-secondary btn-sm" href="${newsLink(r.url)}" target="_blank" rel="noopener" aria-label="Claim ${esc(r.name)}">Claim ↗</a>`}</div>`;
 }

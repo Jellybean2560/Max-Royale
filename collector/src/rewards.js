@@ -1,6 +1,7 @@
 // Free rewards for /rewards: Brawl Network's list plus the newest ones from
 // RoyaleTools (both allow it in robots.txt and are credited in the app). Only the
-// name, dates and Supercell's own claim link are taken — no pictures or text.
+// name, dates, Supercell's own claim link and the reward's picture (Supercell's art,
+// see storePics()) are taken.
 // Read with fixed patterns: a page without any reward counts as changed, and that
 // site's rewards from the last good read stay.
 const DAY = 864e5;
@@ -35,6 +36,16 @@ function reward(name, href, added, end, src) {
   return link && name ? { id: link.id || storeId(name), name, type: typeOf(name), url: link.url, added, end: end || null, src: [src] } : null;
 }
 
+// The reward's picture on the page. Brawl Network's is a QR code with the reward in
+// the middle (the app cuts it out), RoyaleTools' is the reward itself.
+// key: the name it's kept and served under
+export function picOf(src, url) {
+  let u;
+  try { u = new URL(String(url).replace(/&amp;/g, '&'), 'https://brawlnetwork.com'); } catch (e) { return null; }
+  const ok = u.protocol === 'https:' && (src === 'bn' ? u.hostname === 'brawlnetwork.com' && u.pathname.startsWith('/assets/') : u.hostname === 'i.ibb.co');
+  const file = u.pathname.split('/').pop().replace(/\.\w+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 70);
+  return ok && file ? { key: `${src}-${file}`, url: u.origin + u.pathname } : null;
+}
 export function parseBrawlNetwork(html, now) {
   const i = html.indexOf('Expired Clash Royale Rewards');
   return html.slice(0, i < 0 ? undefined : i).split(/<div class="(?:card|upcoming-card)[ "]/).slice(1).map(b => {
@@ -42,15 +53,21 @@ export function parseBrawlNetwork(html, now) {
     const href = /href="(https:\/\/(?:link\.clashroyale|store\.supercell)\.com[^"]*)"/.exec(b)?.[1];
     // The store card without a gift on it has no date
     const added = rewardDate(/Added:\s*([^<]+)/.exec(b)?.[1], now);
-    return name && href && added ? reward(name, href, added, Date.parse(/data-countdown-deadline="([^"]+)"/.exec(b)?.[1]) || null, 'bn') : null;
+    const pic = picOf('bn', /(\/assets\/reward-thumbnails\/cr\/[\w.-]+)/.exec(b)?.[1] || /src="(\/assets\/cr\/[\w.-]+)"/.exec(b)?.[1]);
+    const r = name && href && added && reward(name, href, added, Date.parse(/data-countdown-deadline="([^"]+)"/.exec(b)?.[1]) || null, 'bn');
+    return r && { ...r, pic };
   }).filter(Boolean);
 }
 export function parseRoyaleTools(html, now) {
-  return html.split(/<h2\b/).slice(1).map(b => {
+  const parts = html.split(/<h2\b/);
+  return parts.slice(1).map((b, i) => {
     const name = /^[^>]*>([\s\S]*?)<\/h2>/.exec(b)?.[1];
     const href = /href="(https:\/\/(?:link\.clashroyale|store\.supercell)\.com[^"]*)"/.exec(b)?.[1];
     const added = rewardDate(/Posted ([A-Z][a-z]+ \d{1,2})/.exec(b)?.[1], now);
-    return name && href && added ? reward(name, href, added, Date.parse(/dateTime="([^"]+)"/i.exec(b)?.[1]) || null, 'rt') : null;
+    // Its picture comes just before the title; a chest has none there
+    const img = [...parts[i].slice(-9000).matchAll(/url=(https%3A%2F%2Fi\.ibb\.co%2F[^&"]+)/g)].pop()?.[1];
+    const r = name && href && added && reward(name, href, added, Date.parse(/dateTime="([^"]+)"/i.exec(b)?.[1]) || null, 'rt');
+    return r && { ...r, pic: img ? picOf('rt', decodeURIComponent(img)) : null };
   }).filter(Boolean);
 }
 // One list, newest first. first: when the collector saw it first (the app's "new").
@@ -62,6 +79,8 @@ export function mergeRewards(old, lists, now) {
       const x = out.get(r.id);
       if (!x) { out.set(r.id, { ...r, first: before.get(r.id)?.first ?? (old ? now : r.added) }); continue; }
       x.src = [...new Set([...x.src, ...r.src])];
+      if (r.pic?.key.startsWith('rt-')) x.pic = r.pic;  // the clean one
+      x.pic = x.pic || r.pic;
       x.added = Math.min(x.added, r.added);
       x.end = x.end && r.end ? Math.max(x.end, r.end) : x.end || r.end;  // they differ: don't hide a live one
     }
@@ -84,4 +103,22 @@ export async function readRewards(old, now) {
   }));
   if (!Object.values(lists).some(Boolean)) throw new Error(`rewards ${errors.join('; ')}`);
   return { items: mergeRewards(old?.items, { bn: lists.bn, rt: lists.rt }, now), error: errors.join('; ') };
+}
+
+// Every picture is fetched once and kept in KV, so the app never loads one from the
+// sites. `have`: the keys kept already. At most PICS_PER_RUN a run (50 subrequests)
+const PICS_PER_RUN = 30, PIC_MAX = 400e3;
+export const picKey = key => `reward-img:${key}`;
+export async function storePics(items, have, kv) {
+  const want = new Map(items.filter(r => r.pic && !have.includes(r.pic.key)).map(r => [r.pic.key, r.pic.url]));
+  const got = await Promise.all([...want].slice(0, PICS_PER_RUN).map(async ([key, url]) => {
+    try {
+      const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; rewards reader)' } });
+      const type = (res.headers.get('Content-Type') || '').split(';')[0], body = await res.arrayBuffer();
+      if (!res.ok || !/^image\/(png|webp|jpeg)$/.test(type) || !body.byteLength || body.byteLength > PIC_MAX) return null;
+      await kv.put(picKey(key), body, { metadata: { type } });
+      return key;
+    } catch (e) { return null; }
+  }));
+  return [...have, ...got.filter(Boolean)];
 }

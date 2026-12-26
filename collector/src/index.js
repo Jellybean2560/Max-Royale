@@ -22,11 +22,11 @@
 // GET /top     the top 1,000 with rank, rating, clan and main deck
 // GET /history one card tally per day, for the app's trend lines
 // GET /counters the top decks' records against each opponent card
-// GET /rewards free rewards with Supercell's claim links
+// GET /rewards free rewards with Supercell's claim links, /reward-img their pictures
 // GET /status  collection progress, reads used today and the last error
 
 import { readNews, NEWS_V } from './news.js';
-import { readRewards } from './rewards.js';
+import { readRewards, storePics, picKey } from './rewards.js';
 
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const BOARD_EVERY = 6 * HOUR;       // leaderboard refresh
@@ -180,6 +180,12 @@ export default {
       const k = url.pathname.slice(1);
       return serve(k, async () => (await env.DB.prepare(`SELECT v FROM state WHERE k = ?1`).bind(k).first())?.v, JSON.stringify({ empty: true }));
     }
+    if (url.pathname === '/reward-img') {
+      const id = url.searchParams.get('id') || '';
+      const { value, metadata } = /^[a-z0-9-]{1,80}$/.test(id) && env.BACKUP ? await env.BACKUP.getWithMetadata(picKey(id), 'arrayBuffer') : {};
+      if (!value) return new Response('{"error":"id"}', { status: 404, headers });
+      return new Response(value, { headers: { ...headers, 'Content-Type': metadata?.type || 'image/png', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=2592000, immutable' } });
+    }
     // The archive: the seasons kept, one season's stats, one card's daily tally since collection began
     if (url.pathname === '/seasons') {
       return serve('season_list', async () => (await env.DB.prepare(`SELECT v FROM state WHERE k = 'season_list'`).first())?.v, '{"seasons":[]}');
@@ -303,7 +309,7 @@ async function doTick(env, now, st) {
   if (due('war', WAR_EVERY) && fits('war')) return run('war', computeWar);
   // A round of news takes a few runs (news_more), 2 min apart unless one failed
   if (!writesFull && (st.news_more === '1' && +st.news_at >= +st.news_try_at ? now - +st.news_at > 90e3 : due('news', NEWS_EVERY) || (st.news_v !== NEWS_V && now - (+st.news_try_at || 0) > 18e5))) return run('news', computeNews);
-  if (!writesFull && due('rewards', REWARDS_EVERY)) return run('rewards', computeRewards);
+  if (!writesFull && (due('rewards', REWARDS_EVERY) || (st.rewards_v !== REWARDS_V && now - (+st.rewards_try_at || 0) > RETRY_AFTER / 3))) return run('rewards', computeRewards);
   if (due('scout', SCOUT_EVERY) && fits('scout') && fitsWrites('scout')) return run('scout', scout);
   // Near the day's write limit: wait for midnight UTC (a log polled late still has 30 battles)
   if (writesFull) return 'held';
@@ -571,11 +577,14 @@ async function computeNews(env, now) {
 }
 // Free rewards from two sites that keep a list (rewards.js), served at /rewards
 const REWARDS_EVERY = 6 * HOUR;
+const REWARDS_V = '2';  // raise when the reader changes: it's read again right away
 async function computeRewards(env, now) {
   const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'rewards'`).first();
-  const { items, error } = await readRewards(JSON.parse(old?.v || 'null'), now);
-  const v = JSON.stringify({ items }), changed = v !== old?.v;
-  await countReads(env, 'rewards', now, 1, { rewards_at: now, rewards_error: error || null, ...(changed ? { rewards: v } : {}) }, changed ? 3 : 2);
+  const was = JSON.parse(old?.v || 'null'), { items, error } = await readRewards(was, now);
+  // img: the pictures kept in KV, by pic.key (GET /reward-img?id=)
+  const img = env.BACKUP ? await storePics(items, was?.img || [], env.BACKUP) : [];
+  const v = JSON.stringify({ items, img }), changed = v !== old?.v;
+  await countReads(env, 'rewards', now, 1, { rewards_at: now, rewards_v: REWARDS_V, rewards_error: error || null, ...(changed ? { rewards: v } : {}) }, changed ? 3 : 2);
 }
 async function computeWar(env, now) {
   const since = Math.floor((now - WAR_DAYS * DAY) / 1000);
