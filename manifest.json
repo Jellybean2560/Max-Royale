@@ -5,8 +5,8 @@
   "start_url": "/Max-Royale/",
   "scope": "/Max-Royale/",
   "display": "standalone",
-  "background_color": "#0f0f1a",
-  "theme_color": "#0f0f1a",
+  "background_color": "#121413",
+  "theme_color": "#121413",
   "orientation": "portrait-primary",
   "icons": [
     {

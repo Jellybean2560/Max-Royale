@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-look="sb">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<meta name="theme-color" content="#0f0f1a">
+<meta name="theme-color" content="#121413">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,8 +16,7 @@
   const _lightQuery = matchMedia('(prefers-color-scheme: light)');
   function setBarColor() {
     const t = document.documentElement.dataset.theme;
-    document.querySelector('meta[name="theme-color"]').content = (t ? t === 'light' : _lightQuery.matches)
-      ? (document.documentElement.dataset.look ? '#eef0ea' : '#f2f2f7') : (document.documentElement.dataset.look ? '#121413' : '#0f0f1a');
+    document.querySelector('meta[name="theme-color"]').content = (t ? t === 'light' : _lightQuery.matches) ? '#eef0ea' : '#121413';
   }
   setBarColor();
   _lightQuery.addEventListener('change', setBarColor);
@@ -25,98 +24,94 @@
 <link rel="apple-touch-icon" href="icon.png">
 <title>Max Royale</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
-    --bg: #0f0f1a;
-    --surface: #1a1a2e;
-    --surface2: #22223a;
-    --surface3: #2a2a45;
-    --accent: #e8b84b;
-    --accent2: #f4d03f;
-    --blue: #4a9eff;
-    --green: #2ecc71;
-    --red: #e74c3c;
-    --purple: #9b59b6;
-    --text: #e8e8f0;
-    --muted: #888899;
-    --border: #33334d;
+    /* --lime is a fill, with --ink text on it; --accent is the same lime as text.
+       --fd: headings, names and numbers */
+    --bg: #121413;
+    --surface: #1d211e;
+    --surface2: #282d29;
+    --surface3: #343a35;
+    --accent: #d7ff3e;
+    --accent2: #e4ff80;
+    --lime: #d7ff3e;
+    --lime-dim: #7d9a3a;
+    --ink: #121413;
+    --cell: #3b423c;
+    --blue: #62b0ff;
+    --green: #d7ff3e;
+    --red: #ff5a4e;
+    --purple: #a96bd0;
+    --hero: #e8b84b;
+    --text: #eef0ea;
+    --muted: #9aa39a;
+    --border: #343a35;
     --nav-h: 64px;
-    --radius: 12px;
-    --badge-gold: #3d2f00;
-    --badge-blue: #002244;
-    --badge-green: #003322;
-    --badge-red: #330011;
-    --badge-purple: #220033;
+    --radius: 3px;
+    --fd: 'Barlow Condensed', 'Inter', sans-serif;
+    --badge-gold: #333d12;
+    --badge-blue: #15304a;
+    --badge-green: #333d12;
+    --badge-red: #47201d;
+    --badge-purple: #35214a;
     color-scheme: dark;
   }
   /* Light theme: the phone's setting (Auto), or picked in the Accounts menu —
      data-theme is set before the page draws, by the script in <head> */
   @media (prefers-color-scheme: light) {
     :root:not([data-theme="dark"]) {
-      --bg: #f2f2f7;
+      --bg: #eef0ea;
       --surface: #ffffff;
-      --surface2: #ebebf2;
-      --surface3: #dedeea;
-      --accent: #b8860b;
-      --accent2: #c99a10;
+      --surface2: #e4e7df;
+      --surface3: #d6dacf;
+      --accent: #557a00;
+      --accent2: #669000;
+      --lime: #c4ec2e;
+      --lime-dim: #8fae35;
+      --cell: #cfd4c8;
       --blue: #1f6fd1;
-      --green: #17924a;
-      --red: #cc3326;
+      --green: #557a00;
+      --red: #cf382c;
       --purple: #8a3fae;
-      --text: #1a1a2e;
-      --muted: #66667a;
-      --border: #d2d2df;
-      --badge-gold: #fbefcf;
+      --hero: #c98f14;
+      --text: #171a18;
+      --muted: #5c645c;
+      --border: #cdd2c5;
+      --badge-gold: #e6f3bf;
       --badge-blue: #dceaff;
-      --badge-green: #d8f3e3;
+      --badge-green: #e6f3bf;
       --badge-red: #fbe0dd;
       --badge-purple: #efe0f7;
       color-scheme: light;
     }
   }
   :root[data-theme="light"] {
-    --bg: #f2f2f7;
+    --bg: #eef0ea;
     --surface: #ffffff;
-    --surface2: #ebebf2;
-    --surface3: #dedeea;
-    --accent: #b8860b;
-    --accent2: #c99a10;
+    --surface2: #e4e7df;
+    --surface3: #d6dacf;
+    --accent: #557a00;
+    --accent2: #669000;
+    --lime: #c4ec2e;
+    --lime-dim: #8fae35;
+    --cell: #cfd4c8;
     --blue: #1f6fd1;
-    --green: #17924a;
-    --red: #cc3326;
+    --green: #557a00;
+    --red: #cf382c;
     --purple: #8a3fae;
-    --text: #1a1a2e;
-    --muted: #66667a;
-    --border: #d2d2df;
-    --badge-gold: #fbefcf;
+    --hero: #c98f14;
+    --text: #171a18;
+    --muted: #5c645c;
+    --border: #cdd2c5;
+    --badge-gold: #e6f3bf;
     --badge-blue: #dceaff;
-    --badge-green: #d8f3e3;
+    --badge-green: #e6f3bf;
     --badge-red: #fbe0dd;
     --badge-purple: #efe0f7;
     color-scheme: light;
-  }
-
-  /* ── Scoreboard look: the Player screen and the profile modal (setLook()).
-     --lime is a fill with dark text on it (--ink), --accent the same lime as text ── */
-  :root { --fd: 'Rajdhani', sans-serif; --hero: #e8b84b; --legend: var(--accent); }
-  :root[data-look="sb"] {
-    --bg: #121413; --surface: #1d211e; --surface2: #282d29; --surface3: #343a35;
-    --accent: #d7ff3e; --accent2: #e4ff80; --lime: #d7ff3e; --lime-dim: #7d9a3a; --cell: #3b423c; --ink: #121413; --loss: #ff5a4e; --legend: #e8b84b;
-    --text: #eef0ea; --muted: #9aa39a; --border: #343a35; --badge-gold: #333d12; --radius: 4px;
-    --fd: 'Barlow Condensed', 'Inter', sans-serif;
-  }
-  @media (prefers-color-scheme: light) { :root[data-look="sb"]:not([data-theme="dark"]) {
-    --bg: #eef0ea; --surface: #ffffff; --surface2: #e4e7df; --surface3: #d6dacf;
-    --accent: #557a00; --accent2: #669000; --lime: #c4ec2e; --lime-dim: #8fae35; --cell: #cfd4c8; --loss: #d63c30; --legend: #a87a0c;
-    --text: #171a18; --muted: #5c645c; --border: #cdd2c5; --badge-gold: #e6f3bf;
-  } }
-  :root[data-look="sb"][data-theme="light"] {
-    --bg: #eef0ea; --surface: #ffffff; --surface2: #e4e7df; --surface3: #d6dacf;
-    --accent: #557a00; --accent2: #669000; --lime: #c4ec2e; --lime-dim: #8fae35; --cell: #cfd4c8; --loss: #d63c30; --legend: #a87a0c;
-    --text: #171a18; --muted: #5c645c; --border: #cdd2c5; --badge-gold: #e6f3bf;
   }
 
   html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; font-size: 15px; overflow: hidden; }
@@ -140,40 +135,42 @@
 
   /* ── Typography ── */
   h1, h2, h3 { font-family: var(--fd); font-weight: 700; }
-  h1 { font-size: 28px; }
-  h2 { font-size: 22px; }
-  h3 { font-size: 18px; }
+  h1 { font-size: 34px; }
+  h2 { font-size: 32px; line-height: 1.1; font-weight: 800; font-style: italic; }
+  h3 { font-size: 20px; line-height: 1.25; }
 
   /* ── Cards / Surfaces ── */
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
-  .card-sm { background: var(--surface2); border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+  .card { background: var(--surface); border: 0 solid; padding: 14px; margin-bottom: 10px; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
+  .card[style*="border-color"] { border-left-width: 4px; } /* notes: their colour as a line on the left */
+  .card-sm { background: var(--surface2); padding: 12px; margin-bottom: 8px; }
 
   /* ── Inputs ── */
-  input, select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: 'Inter', sans-serif; font-size: 15px; padding: 10px 12px; outline: none; transition: border-color .2s; }
+  input, select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 3px; color: var(--text); font-family: 'Inter', sans-serif; font-size: 15px; padding: 10px 12px; outline: none; transition: border-color .2s; }
   input:focus, select:focus { border-color: var(--accent); }
   label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .field { margin-bottom: 14px; }
 
   /* ── Buttons ── */
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 20px; border-radius: 8px; border: none; font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .2s, transform .1s; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 20px; border-radius: 3px; border: none; font-family: var(--fd); font-size: 18px; font-weight: 700; cursor: pointer; transition: opacity .2s, transform .1s; }
+  .btn { line-height: 1.2; }
   .btn:active { transform: scale(0.97); }
-  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary { background: var(--lime); color: var(--ink); }
   .btn-secondary { background: var(--surface3); color: var(--text); }
-  .btn-sm { padding: 6px 12px; font-size: 13px; }
+  .btn-sm { padding: 5px 12px; font-size: 16px; }
   .btn-full { width: 100%; }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
 
   /* ── Tags / Badges ── */
-  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 12px; font-weight: 600; }
-  .badge-gold { background: var(--badge-gold); color: var(--accent); }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 3px; font-family: var(--fd); font-size: 15px; font-weight: 700; }
+  .badge-gold { background: var(--lime); color: var(--ink); }
   .badge-blue { background: var(--badge-blue); color: var(--blue); }
   .badge-green { background: var(--badge-green); color: var(--green); }
   .badge-red { background: var(--badge-red); color: var(--red); }
   .badge-purple { background: var(--badge-purple); color: var(--purple); }
 
   /* ── Progress bar ── */
-  .progress-wrap { background: var(--surface3); border-radius: 4px; height: 8px; overflow: hidden; }
-  .progress-bar { height: 100%; border-radius: 4px; transition: width .4s; }
+  .progress-wrap { background: var(--cell); height: 6px; overflow: hidden; }
+  .progress-bar { height: 100%; transition: width .4s; }
 
   /* ── Tabs ── */
   .tab-bar { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
@@ -183,7 +180,7 @@
   .tab-bar.fade-left { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
   .tab-bar.fade-left.fade-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
   /* Profile header + tab bar stay pinned while the tab content scrolls (#content scrolls) */
-  .ph-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); margin-top: -16px; padding-top: 16px; }
+  .ph-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); margin-top: -16px; padding-top: 10px; }
   .ph-sticky .ph-head { margin-bottom: 10px; }
   .clan-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
   .clan-head > img { width: 38px; height: 46px; object-fit: contain; flex-shrink: 0; }
@@ -199,26 +196,26 @@
   /* Unread balance updates on the News button, like the game's own red dots */
   .nav-btn { position: relative; }
   .nav-btn b { position: absolute; top: 5px; left: calc(50% + 4px); min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; background: #e0263c; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+  .tab-row .tab-bar { background: var(--surface); height: 42px; align-items: stretch; cursor: pointer; overflow: hidden; }
+  .tab-row .tab-bar::after { content: 'All tabs ▾'; margin-left: auto; align-self: center; padding-right: 14px; font: 500 17px var(--fd); color: var(--muted); }
   .tab-row .tab-btn { display: none; }
-  .tab-row .tab-btn.active { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 12px; font-size: 15px; }
-  .tab-row .tab-btn::before { content: attr(data-icon); font-size: 17px; }
-  .tab-row .tab-btn::after { content: '▾'; font-size: 13px; }
+  .tab-row .tab-btn.active { display: block; flex: none; border: none; border-radius: 0; background: var(--lime); color: var(--ink); font: 700 20px var(--fd); padding: 0 30px 0 16px; clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%); }
   .tab-menu-back { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,0.5); touch-action: none; }
   .tab-menu { position: fixed; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px; overflow-y: auto; touch-action: pan-y; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
-  .tab-menu button { min-width: 0; min-height: 68px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; }
-  .tab-menu button.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  .tab-menu button { min-width: 0; min-height: 68px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 3px; border: 1px solid transparent; background: var(--surface2); color: var(--text); font-family: var(--fd); font-size: 17px; font-weight: 500; cursor: pointer; }
+  .tab-menu button.active { background: var(--lime); color: var(--ink); border-color: var(--lime); font-weight: 700; }
   .tab-menu .tm-icon { font-size: 22px; line-height: 1.1; }
   .tab-menu button { text-align: center; line-height: 1.2; }
   /* Cards tab: search + Filters, pinned under the profile header (--pin-h: its height, see pinUnder()) */
   .card-tools { position: sticky; top: calc(var(--pin-h, 0px) - 1px); z-index: 1; display: flex; gap: 8px; background: var(--bg); padding: 4px 0 8px; }
-  .card-tools input { flex: 1; min-width: 0; border-radius: 20px; padding: 8px 14px; font-size: 14px; }
-  .card-tools button { flex-shrink: 0; max-width: 50%; padding: 8px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .card-tools button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .card-tools input { flex: 1; min-width: 0; border-radius:3px; padding: 8px 14px; font-size: 14px; }
+  .card-tools button { flex-shrink: 0; max-width: 50%; padding: 8px 14px; border-radius:3px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: var(--fd); font-size: 17px; line-height: 1.2; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-tools button.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
   .card-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
-  .card-count button { background: none; border: none; color: var(--accent); font-family: 'Inter', sans-serif; font-size: 13px; padding: 4px 0; cursor: pointer; white-space: nowrap; }
+  .card-count button { background: none; border: none; color: var(--accent); font-family: var(--fd); font-size: 16px; padding: 4px 0; cursor: pointer; white-space: nowrap; }
   .tab-menu.filter-panel { display: block; padding: 14px; }
   /* Battles tab: what the search text could be, each marked card or player */
-  .bs-drop { position: absolute; top: calc(100% - 4px); left: 0; right: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); overflow: hidden; }
+  .bs-drop { position: absolute; top: calc(100% - 4px); left: 0; right: 0; background: var(--surface); border: 1px solid var(--border); border-radius:3px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); overflow: hidden; }
   .card-tools .bs-drop button { display: flex; align-items: center; gap: 10px; width: 100%; max-width: none; min-height: 44px; padding: 6px 14px; border: none; border-radius: 0; background: none; font-size: 14px; text-align: left; }
   .card-tools .bs-drop button + button { border-top: 1px solid var(--border); }
   .bs-drop .bs-ico { width: 26px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; }
@@ -228,13 +225,13 @@
   .filter-panel .fp-label { font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
   .filter-panel .fp-label:first-child { margin-top: 0; }
   .filter-panel .fp-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .filter-panel .fp-chips button { min-height: 40px; padding: 4px; font-size: 13px; }
+  .filter-panel .fp-chips button { min-height: 40px; padding: 4px; font-size: 16px; }
   .filter-panel .fp-chips.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter-panel button.fp-deck { width: 100%; min-height: 46px; padding: 4px 10px; margin-bottom: 6px; flex-direction: row; justify-content: space-between; gap: 8px; }
   .fp-deck .fp-minis { display: flex; gap: 2px; min-width: 0; }
   .fp-deck .fp-minis img { width: 27px; height: 33px; object-fit: contain; }
   .fp-deck .fp-n { flex-shrink: 0; font-size: 12px; white-space: nowrap; }
-  .deck-pick { display: block; width: 100%; padding: 8px 12px; margin-bottom: 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+  .deck-pick { display: block; width: 100%; padding: 8px 12px; margin-bottom: 10px; border-radius:3px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
   .deck-pick .dp-label { display: flex; justify-content: space-between; gap: 6px; }
   .deck-pick .dp-label > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .deck-pick .fp-minis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
@@ -242,11 +239,11 @@
   .tab-menu.deck-pick-menu { grid-template-columns: 1fr; }
   /* News: one season back or forward, and the months to jump to */
   .fix-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; margin-top: 8px; }
-  .fix-tiles > div { cursor: pointer; text-align: center; background: var(--surface2); border-radius: 8px; padding: 6px 2px; min-width: 0; }
+  .fix-tiles > div { cursor: pointer; text-align: center; background: var(--surface2); border-radius:3px; padding: 6px 2px; min-width: 0; }
   .fix-tiles img { height: 42px; max-width: 100%; object-fit: contain; }
-  .fix-tiles span { display: block; font-size: 10px; line-height: 1.2; color: var(--muted); }
+  .fix-tiles span { display: block; font-family: var(--fd); font-size: 13px; line-height: 1.1; color: var(--muted); }
   .season-bar { display: flex; gap: 6px; margin-bottom: 8px; }
-  .season-bar button { height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .season-bar button { height: 40px; border-radius: 3px; border: none; background: var(--surface2); color: var(--text); font-family: var(--fd); font-size: 18px; font-weight: 700; cursor: pointer; }
   .season-bar button:first-child, .season-bar button:last-child { width: 48px; flex-shrink: 0; font-size: 20px; line-height: 1; }
   .season-bar button:nth-child(2) { flex: 1; min-width: 0; }
   .season-bar button:disabled { opacity: 0.35; cursor: default; }
@@ -260,17 +257,17 @@
   .tab-menu.deck-pick-menu button { display: block; text-align: left; padding: 8px 12px; margin: 0; }
   .tab-menu.deck-pick-menu button.active { background: var(--surface3); color: var(--text); border-color: var(--accent); }
   /* A card chosen from pictures: the button, and its menu with a search box on top */
-  .card-pick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+  .card-pick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 12px; border-radius:3px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
   .card-pick img { width: 30px; height: 36px; object-fit: contain; flex-shrink: 0; }
   .card-pick > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card-pick .cpk-note { font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
   .tab-menu.card-pick-menu { display: block; padding: 0 10px 10px; }
   .cpk-search { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 10px 0; }
   .cpk-search.multi { display: flex; gap: 8px; }
-  .tab-menu .cpk-search button { flex-shrink: 0; min-height: 38px; padding: 4px 14px; border-radius: 20px; background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
-  .cpk-search input { width: 100%; box-sizing: border-box; border-radius: 20px; padding: 8px 14px; font-size: 14px; }
+  .tab-menu .cpk-search button { flex-shrink: 0; min-height: 38px; padding: 4px 14px; border-radius: 3px; background: var(--lime); color: var(--ink); border-color: var(--lime); font-weight: 700; }
+  .cpk-search input { width: 100%; box-sizing: border-box; border-radius:3px; padding: 8px 14px; font-size: 14px; }
   .cpk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .tab-menu .cpk-grid button { padding: 6px 2px; gap: 2px; font-size: 11px; justify-content: flex-start; }
+  .tab-menu .cpk-grid button { padding: 6px 2px; gap: 2px; font-size: 14px; line-height: 1.1; justify-content: flex-start; }
   .tab-menu .cpk-grid button.active { background: var(--surface3); color: var(--text); border-color: var(--accent); }
   .cpk-grid img { width: 44px; height: 53px; object-fit: contain; }
   .cpk-grid .cpk-name { max-width: 100%; overflow-wrap: anywhere; }
@@ -281,7 +278,7 @@
   .filter-panel .fp-foot button { min-height: 42px; flex: 1; font-weight: 600; }
   /* Meta: the view button (and Stats / You's section button) stays pinned */
   .meta-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); padding: 8px 0; margin-bottom: 2px; }
-  .meta-jump { width: 100%; height: 38px; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .meta-jump { width: 100%; height: 38px; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 3px; border: none; background: var(--surface2); color: var(--text); font-family: var(--fd); font-size: 18px; font-weight: 700; cursor: pointer; }
   .jump-row .seg { margin-bottom: 0; }
   .meta-sticky .card-tools { position: static; padding: 8px 0 0; }
   /* The section button of the Account tab and Battle Stats, pinned like the Cards tab's search */
@@ -294,17 +291,18 @@
   .meta-info > button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 4px 0; background: none; border: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .meta-info > button span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ftab-sticky { position: sticky; z-index: 3; background: var(--bg); margin-left: -16px; margin-right: -16px; padding: 10px 16px; }
-  .tab-btn { flex-shrink: 0; padding: 10px 16px; border-radius: 22px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: all .2s; white-space: nowrap; }
-  .tab-btn.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  .tab-btn { flex-shrink: 0; padding: 7px 14px; border-radius: 3px; border: none; background: var(--surface); color: var(--text); font-family: var(--fd); font-size: 18px; font-weight: 500; line-height: 1.3; cursor: pointer; white-space: nowrap; }
+  .tab-btn.active { background: var(--lime); color: var(--ink); font-weight: 700; }
 
   /* ── Divider ── */
   .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 
   /* ── Stat row ── */
-  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
   .stat-row:last-child { border-bottom: none; }
   .stat-label { color: var(--muted); font-size: 14px; }
   .stat-value { font-weight: 600; }
+  .stat-row > strong, .stat-value { font-family: var(--fd); font-size: 18px; line-height: 1.2; font-weight: 700; }
   /* Overview numbers that open the matching list (ovGo) */
   .ov-link { cursor: pointer; }
   .ov-link > .stat-label { flex: 1; }
@@ -317,7 +315,7 @@
   .day-sec + .day-sec:last-child { min-height: calc(100vh - 280px); } /* room to scroll a short last day up to its place */
   #f-battle-list .day-sec + .day-sec:last-child { min-height: calc(100vh - 190px); } /* no bottom buttons there */
   .day-head { position: sticky; top: calc(var(--pin-h, 0px) + 44px); z-index: 1; background: var(--bg); padding-bottom: 8px; }
-  .day-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 7px 12px; background: var(--surface3); color: var(--text); border: none; border-left: 4px solid var(--accent); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; text-align: left; }
+  .day-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 7px 12px; background: var(--surface2); color: var(--text); border: none; border-left: 4px solid var(--lime); border-radius: 0; font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; text-align: left; }
   button.day-bar { cursor: pointer; }
   .day-bar .day-name, .day-menu .day-name { font-family: var(--fd); font-weight: 700; font-size: 19px; line-height: 1.2; white-space: nowrap; }
   .day-bar .day-name small { font-size: 13px; color: var(--muted); }
@@ -328,7 +326,7 @@
   /* ── Loading / Error states ── */
   .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 40px auto; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .error-msg { color: var(--red); background: var(--badge-red); border: 1px solid var(--red); border-radius: 8px; padding: 12px; margin: 12px 0; font-size: 14px; }
+  .error-msg { color: var(--red); background: var(--badge-red); border: 1px solid var(--red); border-radius:3px; padding: 12px; margin: 12px 0; font-size: 14px; }
   .empty-msg { color: var(--muted); text-align: center; padding: 40px 0; font-size: 14px; }
 
 
@@ -340,16 +338,16 @@
   .level-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); }
   .level-table tr:last-child td { border-bottom: none; }
   .level-table .highlight td { color: var(--accent); font-weight: 600; }
-  .totals-box { margin-top: 14px; background: var(--surface3); border-radius: 8px; padding: 12px; }
+  .totals-box { margin-top: 14px; background: var(--surface3); border-radius:3px; padding: 12px; }
 
 
   /* ── Player / Clan lookup ── */
-  .ph-head { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
+  .ph-head { margin-bottom: 12px; }
   .ph-name { background: none; border: none; padding: 0; color: var(--text); font-family: var(--fd); font-size: 22px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; }
   .ph-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .link-pop { position: fixed; z-index: 1000; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; width: 220px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+  .link-pop { position: fixed; z-index: 1000; background: var(--surface); border: 1px solid var(--border); border-radius:3px; padding: 10px; width: 220px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
   .ph-caret { font-size: 12px; color: var(--muted); }
-  .ph-icon { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 50%; width: 30px; height: 30px; cursor: pointer; font-size: 14px; line-height: 1; flex-shrink: 0; }
+  .ph-icon { display: grid; place-items: center; background: var(--surface2); color: var(--accent); border: none; border-radius: 3px; width: 34px; height: 34px; cursor: pointer; font-size: 14px; line-height: 1; flex-shrink: 0; }
   .ph-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .ph-updated { white-space: nowrap; }
   /* Slow card and badge art: a soft tile holds its place, then it fades in. Only
@@ -366,7 +364,7 @@
   /* Compare tab: label | you | them */
   .cmp-row { display: grid; grid-template-columns: minmax(0,1fr) 76px 76px; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; align-items: center; }
   .cmp-row > span:not(:first-child) { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cmp-head { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+  .cmp-head { font-family: var(--fd); font-size: 16px; color: var(--muted); font-weight: 500; }
   .cmp-road { grid-template-columns: minmax(0,1fr) 94px 94px; }
   .cmp-road small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 2px; }
   .cmp-road small.cmp-win { color: var(--green); }
@@ -387,16 +385,14 @@
   details.dr-fold > summary::-webkit-details-marker { display: none; }
   details.dr-fold > summary::after { content: '▼'; font-size: 10px; color: var(--muted); }
   details.dr-fold[open] > summary::after { content: '▲'; }
-  .mu-sub { font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 2px; }
+  .mu-sub { font-family: var(--fd); font-size: 19px; line-height: 1.15; font-weight: 700; color: var(--text); margin: 10px 0 2px; }
   .meta-more-btn { display: block; width: 100%; margin-top: 8px; background: none; border: none; border-top: 1px solid var(--border); padding: 7px 0 0; color: var(--blue); font-family: 'Inter', sans-serif; font-size: 12px; text-align: left; cursor: pointer; }
-  .acct-chip { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 16px; padding: 6px 12px; font-size: 13px; font-family: 'Inter', sans-serif; cursor: pointer; }
+  .acct-chip { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius:3px; padding: 6px 12px; font-size: 13px; font-family: 'Inter', sans-serif; cursor: pointer; }
 
   /* ── Card grid ── */
   .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px; }
-  .card-item { background: var(--surface2); border-radius: 8px; padding: 10px 8px; text-align: center; border: 1px solid var(--border); }
-  .card-item.maxed { border-color: var(--accent); }
-  .card-item.upgradable { border-color: var(--green); }
-  .card-item .card-name { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.3; }
+  .card-item { background: var(--surface2); border-radius:3px; padding: 10px 8px; text-align: center; }
+  .card-item .card-name { font-family: var(--fd); font-size: 15px; font-weight: 500; color: var(--text); margin-top: 5px; line-height: 1.1; }
   .card-item .card-level { font-size: 13px; font-weight: 700; }
   .card-item .card-count { font-size: 11px; color: var(--muted); }
 
@@ -417,8 +413,6 @@
   .variant-tag.v-hero, .variant-tag.v-champ { background: var(--hero); color: #1a1a2e; }
 
   /* Scoreboard: shared shapes */
-  [data-look="sb"] :is(.seg, .seg button, .card-tools input, .card-tools > button, .btn, .filter-btn, .tab-menu button, .day-bar) { border-radius: 3px; }
-  [data-look="sb"] .btn-primary, [data-look="sb"] .seg button.active, [data-look="sb"] .filter-btn.active, [data-look="sb"] .tab-menu button.active:not(.fp-deck) { background: var(--lime); color: var(--ink); border-color: var(--lime); }
   .sb { font-family: var(--fd); font-size: 16px; font-weight: 500; line-height: 1.25; font-variant-numeric: tabular-nums; }
   .sb small { font-size: 15px; color: var(--muted); }
   .sbx { background: var(--surface); padding: 11px 14px 12px; margin-bottom: 10px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
@@ -430,24 +424,27 @@
   .sb-tap:active { opacity: .65; }
   .sb-bar { height: 6px; background: var(--cell); margin-top: 7px; overflow: hidden; }
   .sb-bar i { display: block; height: 100%; background: var(--lime); }
-  .sb-win { color: var(--accent); } .sb-loss { color: var(--loss); }
+  .sb-win { color: var(--accent); } .sb-loss { color: var(--red); }
   /* Header: name left, trophies right, the tab strip under it */
-  .sb-head { background: none; border: none; padding: 0; }
-  .sb-head .ph-name { font-size: 30px; line-height: 1.1; font-weight: 800; font-style: italic; }
-  .sb-head .ph-name > span:first-child { padding-right: 5px; }
-  .sb-head .ph-sub { font-family: var(--fd); font-size: 16px; font-weight: 500; line-height: 1.25; margin-top: 2px; }
-  [data-look="sb"] #player-result .ph-sticky { padding-top: 10px; }
+  .ph-head .ph-name { font-size: 30px; line-height: 1.1; font-weight: 800; font-style: italic; }
+  .ph-head .ph-name > span:first-child { padding-right: 5px; }
+  .ph-head .ph-sub { font-family: var(--fd); font-size: 16px; font-weight: 500; line-height: 1.25; margin-top: 2px; }
   .sb-troph { font: italic 800 34px/.95 var(--fd); color: var(--accent); white-space: nowrap; }
   .sb-troph small { display: block; font: 500 13px/1 var(--fd); color: var(--muted); text-align: right; }
-  [data-look="sb"] #player-result .tab-row .tab-bar, [data-look="sb"] #friend-modal .tab-row .tab-bar { background: var(--surface); height: 42px; align-items: stretch; cursor: pointer; overflow: hidden; }
-  [data-look="sb"] :is(#player-result, #friend-modal) .tab-row .tab-bar::after { content: 'All tabs ▾'; margin-left: auto; align-self: center; padding-right: 14px; font: 500 17px var(--fd); color: var(--muted); }
-  [data-look="sb"] :is(#player-result, #friend-modal) .tab-row .tab-btn.active { flex: none; height: auto; border: none; border-radius: 0; background: var(--lime); color: var(--ink); font: 700 20px var(--fd); padding: 0 30px 0 16px; clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%); }
-  [data-look="sb"] :is(#player-result, #friend-modal) .tab-row .tab-btn::before, [data-look="sb"] :is(#player-result, #friend-modal) .tab-row .tab-btn::after { content: none; }
+  /* Card page */
+  .cp-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; height: 156px; margin: -16px -16px 10px; padding: 12px 10px 10px 16px; background: var(--lime); color: var(--ink); overflow: hidden; }
+  .cp-lv { flex-shrink: 0; font-size: 17px; line-height: 1.15; font-weight: 500; align-self: stretch; display: flex; flex-direction: column; }
+  .cp-lv b { margin-top: auto; font-size: 64px; line-height: .82; font-weight: 800; font-style: italic; }
+  .cp-forms { display: flex; justify-content: flex-end; min-width: 0; }
+  .cp-forms > div { flex: 0 1 92px; min-width: 0; text-align: center; }
+  .cp-forms img { display: block; width: 100%; height: 112px; object-fit: contain; }
+  .cp-forms .no img { filter: grayscale(1); opacity: .45; }
+  .cp-forms span { display: block; font-size: 15px; line-height: 1.2; white-space: nowrap; }
   /* Overview */
   .sb-line { display: block; width: 100%; height: auto; margin-top: 4px; }
   .sb-foot { display: flex; flex-wrap: wrap; gap: 2px 18px; color: var(--muted); }
   .sb-foot b { font-size: 19px; font-weight: 700; color: var(--text); }
-  .sb-foot .sb-loss b { color: var(--loss); }
+  .sb-foot .sb-loss b { color: var(--red); }
   .sb-cells { display: grid; gap: 3px; margin: 9px 0 8px; }
   .sb-cells i { height: 12px; background: var(--cell); }
   .sb-cells .m, .sb-key .m::before { background: var(--lime); }
@@ -468,10 +465,7 @@
   .sb-next img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; transform: scale(1.32); display: block; }
   .sb-next b { display: block; font-size: 18px; font-weight: 700; margin-top: 3px; }
   .sb-next span { display: block; font-size: 15px; line-height: 1.2; }
-  [data-look="sb"] .card { border-color: transparent; }
-  [data-look="sb"] :is(#tab-overview, #friend-pane) .card > select, [data-look="sb"] :is(#tab-overview, #friend-pane) .card select { border-radius: 3px !important; }
   /* Battle Log */
-  [data-look="sb"] :is(.card-count, .day-bar, .day-menu) { --green: var(--accent); --red: var(--loss); }
   .bt { background: var(--surface); margin-bottom: 10px; }
   .bt-top { display: grid; grid-template-columns: minmax(0, 1fr) 82px minmax(0, 1fr); align-items: center; min-height: 40px; }
   .bt-top > div { padding: 2px 10px; min-width: 0; }
@@ -480,13 +474,15 @@
   .bt-nm.tap { cursor: pointer; text-decoration: underline; text-decoration-color: var(--muted); text-decoration-thickness: 1px; text-underline-offset: 4px; }
   .bt-sc { align-self: stretch; display: grid; place-items: center; font: 800 30px/1 var(--fd); color: var(--ink); background: var(--cell); clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%); }
   .bt.win .bt-sc { background: var(--lime); }
-  .bt.loss .bt-sc { background: var(--loss); }
+  .bt.loss .bt-sc { background: var(--red); }
   .bt.draw .bt-sc { color: var(--text); }
-  .bt-dk { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; margin: 7px 9px 0 8px; padding: 0 0 0 6px; border-left: 3px solid var(--lime); }
-  .bt-dk.op { border-left-color: var(--cell); }
+  .bt-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px 0 0; }
+  .bt-two > div { padding: 0 10px; min-width: 0; }
+  .bt-two > div + div { border-left: 1px solid var(--border); }
+  .bt-dk { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
   .bt-dk .deck-card-chip { width: 100%; height: auto; aspect-ratio: 5 / 6; background: none; }
-  .bt-lb { display: flex; align-items: center; gap: 10px; margin: 8px 8px -2px; color: var(--muted); }
-  .bt-lb .bt-nm { flex: 1; min-width: 0; font-size: 16px; color: var(--text); }
+  .bt-lb { text-align: center; font-size: 16px; margin-bottom: 4px; }
+  .bt-un { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); margin-top: 6px; }
   .bt-cp { flex-shrink: 0; min-height: 30px; padding: 0 9px; border: none; border-radius: 3px; background: var(--surface2); color: var(--text); font: 500 15px var(--fd); cursor: pointer; white-space: nowrap; }
   .bt-ft { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 7px 8px 0; color: var(--muted); }
   .bt-ft > span { display: flex; align-items: center; gap: 8px; }
@@ -495,43 +491,47 @@
   .bt-more { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 2px 10px 3px; background: none; border: none; color: var(--muted); font: 500 15px var(--fd); text-align: left; }
   button.bt-more { cursor: pointer; }
   .bt-fold { padding: 4px 12px 12px; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 400; }
-  [data-look="sb"] .day-bar { background: var(--surface2); border-left-color: var(--lime); }
 
   /* ── Deck builder ── */
-  .deck-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .deck-item { background: var(--surface); border: 0 solid; padding: 12px; margin-bottom: 10px; }
+  .deck-item[style*="border-color"] { border-left-width: 4px; }
   .deck-stats { display: flex; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
   .deck-stat { text-align: center; }
-  .deck-stat .val { font-size: 20px; font-weight: 700; font-family: var(--fd); }
-  .deck-stat .lbl { font-size: 11px; color: var(--muted); }
+  .deck-stat .val { font-size: 25px; line-height: 1.05; font-weight: 800; font-style: italic; font-family: var(--fd); }
+  .dst { margin-bottom: 3px; text-align: center; font-family: var(--fd); }
+  .dst b { display: block; font-size: 20px; line-height: .95; font-weight: 800; font-style: italic; }
+  .dst b span { font-size: 14px !important; font-style: normal; }
+  .dst > span { display: block; font-size: 13px; line-height: 1; color: var(--muted); }
+  .deck-stat .lbl { font-family: var(--fd); font-size: 14px; color: var(--muted); }
   .winrate-bar { margin: 8px 0; }
 
   /* ── Achievements ── */
-  .ach-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .ach-item { background: var(--surface); padding: 12px 14px; margin-bottom: 10px; }
   .ach-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
-  .ach-name { font-family: var(--fd); font-size: 17px; font-weight: 700; }
+  .ach-name { font-family: var(--fd); font-size: 19px; font-weight: 700; }
   .ach-stars { color: var(--accent); font-size: 16px; letter-spacing: 2px; }
   .ach-info { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
 
   /* ── Clan ── */
-  .member-item { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; }
-  .member-name { font-weight: 600; font-size: 14px; }
-  .member-role { font-size: 11px; color: var(--muted); text-transform: capitalize; }
-  .member-stats { text-align: right; font-size: 13px; }
+  .member-item { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; background: var(--surface); margin-bottom: 6px; }
+  .member-name { font-family: var(--fd); font-weight: 700; font-size: 19px; line-height: 1.2; }
+  .member-role { font-size: 12px; color: var(--muted); text-transform: capitalize; }
+  .member-stats { text-align: right; font-family: var(--fd); font-size: 17px; }
 
   /* ── Sort / Filter bar ── */
-  .seg { display: flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 3px; margin-bottom: 12px; }
-  .seg button { flex: 1; background: none; border: none; color: var(--muted); font-family: 'Inter', sans-serif; font-size: 13px; padding: 6px 10px; border-radius: 16px; cursor: pointer; }
-  .seg button.active { background: var(--accent); color: #000; font-weight: 600; }
+  .seg { display: flex; background: var(--surface); border-radius: 3px; padding: 3px; margin-bottom: 12px; }
+  .seg button { flex: 1; background: none; border: none; color: var(--muted); font-family: var(--fd); font-size: 17px; line-height: 1.25; font-weight: 500; padding: 5px 8px; border-radius: 2px; cursor: pointer; }
+  .seg button.active { background: var(--lime); color: var(--ink); font-weight: 700; }
   .filter-bar { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   .filter-bar::-webkit-scrollbar { display: none; }
   /* A row that always fits the screen: its buttons share the width */
   .filter-bar.fit { gap: 4px; }
   .filter-bar.fit .filter-btn { flex: 1 1 auto; padding: 6px 3px; }
-  .filter-btn { flex-shrink: 0; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--border); background: none; color: var(--muted); font-size: 12px; cursor: pointer; transition: all .2s; white-space: nowrap; }
-  .filter-btn.active { background: var(--surface3); color: var(--text); border-color: var(--accent); }
+  .filter-btn { flex-shrink: 0; padding: 4px 12px; border-radius: 3px; border: none; background: var(--surface2); color: var(--muted); font-family: var(--fd); font-size: 16px; line-height: 1.3; cursor: pointer; transition: all .2s; white-space: nowrap; }
+  .filter-btn.active { background: var(--lime); color: var(--ink); font-weight: 700; }
   .switch { appearance: none; -webkit-appearance: none; width: 40px; height: 22px; margin: 0; border-radius: 11px; background: var(--surface3); border: 1px solid var(--border); position: relative; cursor: pointer; flex-shrink: 0; transition: background .2s; }
   .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
-  .switch:checked { background: var(--accent); border-color: var(--accent); }
+  .switch:checked { background: var(--lime); border-color: var(--lime); }
   .switch:checked::after { transform: translateX(18px); background: #1a1a2e; }
 
   /* ── Misc ── */
@@ -540,6 +540,7 @@
   .mt8 { margin-top: 8px; }
   .mt16 { margin-top: 16px; }
   .mb8 { margin-bottom: 8px; }
+  .mb8:last-child { margin-bottom: 0; }
   .text-accent { color: var(--accent); }
   .text-muted { color: var(--muted); }
   .text-green { color: var(--green); }
@@ -557,7 +558,7 @@
       <!-- Shared with the deck part (screen-deckup): moved to whichever is open -->
       <div id="up-head">
         <div class="flex-between" style="margin-bottom:12px;min-height:36px">
-          <h2>🧮 Upgrade</h2>
+          <h2>Upgrade</h2>
           <span id="up-side"></span>
         </div>
         <div class="seg" id="up-seg">
@@ -572,7 +573,7 @@
         <div class="field">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <label style="margin:0">Card</label>
-            <button onclick="resetCalculator()" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:14px;padding:3px 10px;font-size:11px;font-family:'Inter',sans-serif;cursor:pointer">↺ Reset</button>
+            <button onclick="resetCalculator()" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:3px;padding:3px 10px;font-size:11px;font-family:'Inter',sans-serif;cursor:pointer">↺ Reset</button>
           </div>
           <div id="calc-pick" style="margin-top:6px"></div>
           <div id="card-lookup-note" style="display:none;font-size:12px;color:var(--accent);margin-top:6px"></div>
@@ -632,7 +633,7 @@
       </div>
       <input type="file" id="backup-file" accept=".json,application/json" style="display:none" onchange="importBackup(this)">
       <div style="position:relative">
-        <div id="saved-accounts" style="display:none;position:absolute;left:0;top:76px;z-index:50;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;width:280px;max-width:calc(100vw - 32px);box-shadow:0 8px 24px rgba(0,0,0,0.4)"></div>
+        <div id="saved-accounts" style="display:none;position:absolute;left:0;top:76px;z-index:50;background:var(--surface);padding:12px;width:280px;max-width:calc(100vw - 32px);box-shadow:0 8px 24px rgba(0,0,0,0.4)"></div>
         <div id="player-result"></div>
       </div>
     </div>
@@ -640,8 +641,8 @@
     <!-- ═══════════════ CLAN LOOKUP ═══════════════ -->
     <div id="screen-clan" class="screen">
       <div class="flex-between" style="margin-bottom:12px;min-height:36px">
-        <h2 id="clan-title">🛡 Clan</h2>
-        <button class="ph-icon" id="clan-find" style="display:none" onclick="toggleClanSearch()" title="Look up another clan" aria-label="Look up another clan">🔍</button>
+        <h2 id="clan-title">Clan</h2>
+        <button class="ph-icon" id="clan-find" style="display:none" onclick="toggleClanSearch()" title="Look up another clan" aria-label="Look up another clan"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M20 20l-4.800-4.800"/></svg></button>
       </div>
       <div class="seg" id="clan-seg">
         <button class="active" data-v="clan" onclick="setClanView('clan')">Clan</button>
@@ -691,21 +692,21 @@
 
     <!-- ═══════════════ NEWS ═══════════════ -->
     <div id="screen-news" class="screen">
-      <h2 style="margin-bottom:12px">📰 News</h2>
+      <h2 style="margin-bottom:12px">News</h2>
       <div id="news-result"></div>
     </div>
 
     <!-- ═══════════════ META ═══════════════ -->
     <div id="screen-meta" class="screen">
-      <h2 style="margin-bottom:12px">📊 Top Player Meta</h2>
+      <h2 style="margin-bottom:12px">Top Player Meta</h2>
       <div id="meta-result"></div>
     </div>
 
     <!-- ═══════════════ FRIENDS ═══════════════ -->
     <div id="screen-friends" class="screen">
       <div class="flex-between" style="margin-bottom:12px;min-height:36px">
-        <h2>👥 Friends</h2>
-        <button class="ph-icon" id="friend-add-btn" onclick="toggleFriendAdd()" title="Add a friend" aria-label="Add a friend">➕</button>
+        <h2>Friends</h2>
+        <button class="ph-icon" id="friend-add-btn" onclick="toggleFriendAdd()" title="Add a friend" aria-label="Add a friend"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       </div>
       <div class="card" id="friend-add">
         <div class="field" style="margin-bottom:0">
@@ -758,13 +759,13 @@
 
   <!-- ═══════════════ FRIEND PROFILE MODAL ═══════════════ -->
   <div id="friend-modal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.65);overflow-y:auto" onclick="if(event.target===this)closeFriendModal()">
-    <div style="max-width:560px;margin:20px auto;background:var(--bg);border:1px solid var(--border);border-radius:14px;overflow:clip">
+    <div style="max-width:560px;margin:20px auto;background:var(--bg);border:1px solid var(--border);border-radius:3px;overflow:clip">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:4">
         <span style="display:flex;align-items:center;gap:10px">
-          <button id="friend-modal-back" onclick="history.back()" title="Back" style="display:none;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:16px;line-height:1">←</button>
+          <button id="friend-modal-back" onclick="history.back()" title="Back" style="display:none;background:var(--surface2);color:var(--text);border:none;border-radius:3px;width:34px;height:34px;cursor:pointer;font-size:16px;line-height:1">←</button>
           <span style="font-weight:700;font-family:var(--fd);font-size:18px">Player Profile</span>
         </span>
-        <button onclick="closeFriendModal()" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:18px;line-height:1">×</button>
+        <button onclick="closeFriendModal()" style="background:var(--surface2);color:var(--text);border:none;border-radius:3px;width:34px;height:34px;cursor:pointer;font-size:18px;line-height:1">×</button>
       </div>
       <div id="friend-modal-body" style="padding:16px"></div>
     </div>
@@ -1142,7 +1143,7 @@ function decorateCard(c) {
            normalizedPotential: totalCardsNeeded * (RARITY_WEIGHT[r] || 1) };
 }
 
-const RARITY_COLOR = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--legend)', champion:'#e74c3c' };
+const RARITY_COLOR = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--hero)', champion:'#e74c3c' };
 
 // Cards the player hasn't unlocked aren't in /players/{tag} at all, so synthesise
 // them from the catalog. Treated as level-1 with 0 copies purely so the sorts have
@@ -1156,12 +1157,12 @@ function unownedCardEntries(rawCards) {
 // Greyed-out row for a card the player doesn't have yet, matching how the
 // Evolutions and Heroes tabs show locked items.
 function unownedCardRowHTML(c) {
-  return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px;opacity:0.35;filter:grayscale(1)">
+  return `<div style="background:var(--surface);padding:12px;margin-bottom:8px;opacity:0.35;filter:grayscale(1)">
     <div class="flex-between">
       <div style="display:flex;align-items:center;gap:10px" data-card="${esc(c.name)}">
         ${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
         <div>
-          <span style="font-weight:600;font-size:15px">${esc(c.name)}<span class="cp-go">›</span></span><br>
+          <span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}<span class="cp-go">›</span></span><br>
           <span style="font-size:11px;color:${RARITY_COLOR[c.r]||'var(--muted)'}">${c.r.charAt(0).toUpperCase()+c.r.slice(1)}</span>
         </div>
       </div>
@@ -1242,12 +1243,6 @@ function drawUpHead() {
   document.querySelectorAll('#up-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
 }
 const _screenScroll = {};
-// The Player screen and the profile modal have the scoreboard look, the other screens the first one
-function setLook() {
-  const on = currentScreen === 'lookup' || document.getElementById('friend-modal').style.display === 'block';
-  if (on) document.documentElement.dataset.look = 'sb'; else delete document.documentElement.dataset.look;
-  setBarColor();
-}
 function goTo(name) {
   const sc = document.getElementById('content');
   if (name === currentScreen) {  // re-tapping the active bottom button: back to top
@@ -1261,7 +1256,6 @@ function goTo(name) {
   const navBtn = document.getElementById('nav-' + (UP_SCREENS.includes(name) ? 'upgrade' : name));
   if (navBtn) navBtn.classList.add('active');
   currentScreen = name;
-  setLook();
   if (UP_SCREENS.includes(name)) { _upLast = name; drawUpHead(); }
   if (name === 'calc') { drawCalcPick(); if (!allCards.length) maybeLoadCards().then(drawCalcPick); calcUpdate(); if (_calcView === 'drops') renderDropRates(); }
   if (name === 'friends') renderFriends();
@@ -1833,12 +1827,12 @@ function renderSavedAccounts() {
     <div style="border-top:1px solid var(--border);margin:0 0 10px"></div>` : ''}
     ${list.length ? `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-      <span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Accounts</span>
+      <span style="font-family:var(--fd);font-size:17px;line-height:1.2;color:var(--muted);">Accounts</span>
       <span onclick="toggleAccountsEdit(event)" style="cursor:pointer;font-size:14px;opacity:${_accountsEditMode?1:0.6}" title="Edit accounts &amp; export">⚙️</span>
     </div>
     <div style="display:flex;flex-direction:column;gap:6px">
       ${list.map(a => `
-        <span onclick="${_accountsEditMode ? '' : `loadPlayer('${a.tag}');toggleAccountsMenu(event)`}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:${_accountsEditMode?'default':'pointer'};background:${a.tag===current?'var(--accent)':'var(--surface2)'};color:${a.tag===current?'#1a1a2e':'var(--text)'};border:1px solid var(--border);border-radius:10px;padding:7px 10px;font-size:13px">
+        <span onclick="${_accountsEditMode ? '' : `loadPlayer('${a.tag}');toggleAccountsMenu(event)`}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:${_accountsEditMode?'default':'pointer'};background:${a.tag===current?'var(--lime)':'var(--surface2)'};color:${a.tag===current?'var(--ink)':'var(--text)'};border:1px solid var(--border);border-radius:3px;padding:7px 10px;font-size:13px">
           <span style="min-width:0;display:flex;flex-direction:column">
             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${esc(a.name)}</span>
             <span style="font-size:11px;font-family:monospace;opacity:0.7">${esc(a.tag)}</span>
@@ -2200,7 +2194,7 @@ function renderStartAccounts() {
   if (!el) return;
   const list = getSavedAccounts();
   el.innerHTML = list.length ? `
-    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:14px 0 8px">Your accounts</div>
+    <div style="font-family:var(--fd);font-size:17px;line-height:1.2;color:var(--muted);;margin:14px 0 8px">Your accounts</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">
       ${list.map(a => `<button class="acct-chip" onclick="loadPlayer('${a.tag}')">${esc(a.name)}</button>`).join('')}
     </div>` : '';
@@ -2288,7 +2282,6 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
   const modal = document.getElementById('friend-modal');
   const body  = document.getElementById('friend-modal-body');
   modal.style.display = 'block';
-  setLook();
   document.body.style.overflow = 'hidden';
   body.innerHTML = '<div class="spinner"></div>';
   try {
@@ -2307,7 +2300,7 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
     recordCoPlayers(window._currentProfile?.data?.tag, battles);
     if (!fromHistory) recordHistory(data, battles);
     body.innerHTML = `
-      <div class="ph-head sb-head">
+      <div class="ph-head">
         <div class="flex-between" style="gap:10px">
           <button class="ph-name" onclick="linkMenu(event,'player','${esc(data.tag)}')" title="Player tag and link"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
           <span class="sb-troph" style="flex-shrink:0"><small>Trophies</small>${fmtNum(roadTrophies(data))}</span>
@@ -2363,7 +2356,6 @@ function hideFriendModal() {
   _modalTabs = {};
   _friendSeq++;
   document.getElementById('friend-modal').style.display = 'none';
-  setLook();
   document.body.style.overflow = '';
   _friendData = null;
   _friendBattles = [];
@@ -2446,18 +2438,18 @@ function compareHTML(me, them) {
   return `
     ${headToHeadHTML(me, them)}
     <div class="card">
-      <h3 style="margin-bottom:6px">⚖️ You vs ${esc(them.name)}</h3>
+      <h3 style="margin-bottom:6px">You vs ${esc(them.name)}</h3>
       <div class="cmp-row cmp-head"><span></span><span>${esc(me.name)}</span><span>${esc(them.name)}</span></div>
       ${rows.map(([label, x, y, show]) => `<div class="cmp-row"><span>${label}</span>${cell(x, y, me, show)}${cell(y, x, them, show)}</div>`).join('')}
     </div>
     ${compareRoadHTML(me, them)}
     <div class="card" id="f-cmp-gains">${compareGainsBody(me, them)}</div>
     <div class="card">
-      <h3 style="margin-bottom:6px">🃏 Card Levels</h3>
+      <h3 style="margin-bottom:6px">Card Levels</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${esc(them.name)} is ahead on ${counts.them} card${counts.them === 1 ? '' : 's'}, you on ${counts.me}; ${counts.same} level.</div>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:8px">
-        <input type="search" id="f-cmp-search" placeholder="🔍 Search card…" aria-label="Search card" autocomplete="off" style="min-width:0;border-radius:20px;padding:8px 14px;font-size:14px" oninput="setCompareSearch(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
-        <select aria-label="Rarity" onchange="setCompareRarity(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer">${cardRarityOptionsHTML('all')}</select>
+        <input type="search" id="f-cmp-search" placeholder="🔍 Search card…" aria-label="Search card" autocomplete="off" style="min-width:0;border-radius:3px;padding:8px 14px;font-size:14px" oninput="setCompareSearch(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+        <select aria-label="Rarity" onchange="setCompareRarity(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer">${cardRarityOptionsHTML('all')}</select>
       </div>
       <div class="filter-bar fit" id="f-cmp-bar" style="margin-bottom:8px">${compareBarHTML(me, them)}</div>
       <div id="f-cmp-list">${compareCardListHTML(me, them)}</div>
@@ -2482,8 +2474,8 @@ function compareRoadHTML(me, them) {
   return `
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">
-        <h3>🛣️ Road to Level</h3>
-        <select aria-label="Target level" onchange="setCompareTarget(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer">
+        <h3>Road to Level</h3>
+        <select aria-label="Target level" onchange="setCompareTarget(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 14px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer">
           ${Array.from({ length: MAX_LEVEL - lowest + 1 }, (_, i) => MAX_LEVEL - i).map(lv => `<option value="${lv}"${lv === _cmpTarget ? ' selected' : ''}>Level ${lv}</option>`).join('')}
         </select>
       </div>
@@ -2513,7 +2505,7 @@ window.setCompareTarget = function(v) {
 let _cmpRange = '7';
 function compareGainsBody(me, them) {
   const now = Date.now(), lists = [me, them].map(d => progressList(d.tag));
-  const head = `<h3 style="margin-bottom:10px">🏃 Who's Catching Up</h3>
+  const head = `<h3 style="margin-bottom:10px">Who's Catching Up</h3>
     <div class="filter-bar fit" style="margin:0 0 8px">
       ${[['7', '7 days'], ['30', '30 days']].map(([k, l]) => `<button class="filter-btn ${_cmpRange === k ? 'active' : ''}" onclick="setCompareRange('${k}')">${l}</button>`).join('')}
     </div>`;
@@ -2678,11 +2670,11 @@ function friendRenderCards() {
     const showFullExpand = !c.isMaxed && c.disp <= 14;
     const toMax = showFullExpand ? computeUpgrade(c.r, c.disp, owned, MAX_LEVEL) : null;
     const domId   = `fcard-${c.id}`;
-    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px">
+    return `<div style="background:var(--surface);padding:12px;margin-bottom:8px">
       <div class="flex-between mb8" data-card="${esc(c.name)}">
         <div style="display:flex;align-items:center;gap:10px">
           ${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
-          <div><span style="font-weight:600;font-size:15px">${esc(c.name)}<span class="cp-go">›</span></span><br><span style="font-size:11px;color:${RARITY_COLOR[c.r]||'var(--muted)'}">${c.r.charAt(0).toUpperCase()+c.r.slice(1)}</span>${stars}</div>
+          <div><span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}<span class="cp-go">›</span></span><br><span style="font-size:11px;color:${RARITY_COLOR[c.r]||'var(--muted)'}">${c.r.charAt(0).toUpperCase()+c.r.slice(1)}</span>${stars}</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
           <span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${c.disp}</span>${statusLabel}
@@ -2691,7 +2683,7 @@ function friendRenderCards() {
       ${!c.isMaxed && c.nextStep ? `
         <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards: ${fmtNum(owned)} / ${fmtNum(needed)}</span><span>${fmtNum(c.nextStep.gold)} 💰 to Lv ${c.disp+1}</span></div>
         <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${c.isUpgradable?'var(--green)':'var(--blue)'}"></div></div>
-      ` : `<div style="font-size:12px;color:var(--accent);font-weight:600">Fully maxed! ✓</div>`}
+      ` : ''}
       ${!c.isMaxed && c.nextStep ? `
         <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
           <div class="flex-between" style="font-size:12px;color:var(--muted)"><span>Cards still needed to Lv ${c.disp+1}</span><span class="${stepDeficit > 0 ? 'text-red' : 'text-green'}">${stepDeficit > 0 ? '+'+fmtNum(stepDeficit) : '✓ Enough cards'}</span></div>
@@ -2730,18 +2722,18 @@ function friendTroopHTML(data) {
     const showMax = !isMaxed && disp <= 14;
     const toMax = showMax ? computeUpgrade(r, disp, owned, MAX_LEVEL) : null;
     const domId = `ftroop-${c.id}`;
-    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px">
+    return `<div style="background:var(--surface);padding:12px;margin-bottom:8px">
       <div class="flex-between mb8">
         <div style="display:flex;align-items:center;gap:10px">
           ${img ? `<img src="${img}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
-          <div><span style="font-weight:600;font-size:15px">${esc(c.name)}</span><br><span style="font-size:11px;color:var(--muted)">${r.charAt(0).toUpperCase()+r.slice(1)}</span></div>
+          <div><span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}</span><br><span style="font-size:11px;color:var(--muted)">${r.charAt(0).toUpperCase()+r.slice(1)}</span></div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${disp}</span>${statusLabel}</div>
       </div>
       ${!isMaxed && nextStep ? `
         <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards: ${fmtNum(owned)} / ${fmtNum(needed)}</span><span>${fmtNum(nextStep.gold)} 💰 to Lv ${disp+1}</span></div>
         <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${isUpgradable?'var(--green)':'var(--blue)'}"></div></div>
-      ` : `<div style="font-size:12px;color:var(--accent);font-weight:600">Fully maxed! ✓</div>`}
+      ` : ''}
       ${!isMaxed && nextStep ? `
         <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
           <div class="flex-between" style="font-size:12px;color:var(--muted)"><span>Cards still needed to Lv ${disp+1}</span><span class="${needed > owned ? 'text-red' : 'text-green'}">${needed > owned ? '+'+fmtNum(needed - owned) : '✓ Enough cards'}</span></div>
@@ -2873,10 +2865,10 @@ function _renderFriendsList() {
   const sort = friendSortMode();
   const header = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-      <span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Saved Friends · ${list.length}/${MAX_FRIENDS}</span>
+      <span style="font-family:var(--fd);font-size:17px;line-height:1.2;color:var(--muted);">Saved Friends · ${list.length}/${MAX_FRIENDS}</span>
       <span style="display:flex;align-items:center;gap:12px">
         ${prog ? `<span style="font-size:11px;color:var(--muted)">updating ${prog.done}/${prog.total}…</span>`
-               : `<span onclick="refreshFriendStats(true)" style="cursor:pointer;font-size:15px;opacity:0.6" title="Refresh trophies and last battles">🔄</span>`}
+               : `<span onclick="refreshFriendStats(true)" style="cursor:pointer;font-size:20px;line-height:1;color:var(--accent)" title="Refresh trophies and last battles">↻</span>`}
         <span onclick="toggleFriendsEdit()" style="cursor:pointer;font-size:16px;opacity:${_friendsEditMode?1:0.6}" title="Edit friends">⚙️</span>
       </span>
     </div>
@@ -2888,9 +2880,9 @@ function _renderFriendsList() {
   const rows = sortedFriends(found).map(f => {
     const active = f.lastBattle && Date.now() - parseApiTime(f.lastBattle) < DAY;
     return `
-    <div ${_friendsEditMode ? '' : `onclick="viewFriend('${f.tag}')"`} style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px;cursor:${_friendsEditMode?'default':'pointer'}">
+    <div ${_friendsEditMode ? '' : `onclick="viewFriend('${f.tag}')"`} style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);padding:12px;margin-bottom:8px;cursor:${_friendsEditMode?'default':'pointer'}">
       <div style="min-width:0">
-        <div style="font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</div>
+        <div style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</div>
         <div style="font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.clan ? `🛡 ${esc(f.clan)}` : `<span style="font-family:monospace">${esc(f.tag)}</span>`}</div>
         ${h2hLine(f.tag, coPlayers)}
       </div>
@@ -2898,7 +2890,7 @@ function _renderFriendsList() {
         ${_friendsEditMode
           ? `<span onclick="removeFriend('${f.tag}',event)" style="color:var(--red);font-weight:700;font-size:16px;padding:0 4px;cursor:pointer" title="Remove">🗑</span>`
           : `<div style="text-align:right">
-              <div style="color:var(--accent);font-weight:700;font-size:14px">${f.trophies != null ? '🏆 ' + fmtNum(f.trophies) : ''}</div>
+              <div style="color:var(--accent);font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${f.trophies != null ? '🏆 ' + fmtNum(f.trophies) : ''}</div>
               <div style="font-size:11px;color:${active ? 'var(--green)' : 'var(--muted)'}" title="Last battle">${f.lastBattle ? `${active ? '● ' : ''}played ${formatBattleTime(f.lastBattle)}` : ''}</div>
             </div>`}
       </div>
@@ -2955,7 +2947,7 @@ function friendsFeedHTML(list) {
   if (!items.length) return '';
   const shown = _feedAll ? items : items.slice(0, FEED_SHOWN);
   return `<div class="card">
-      <h3 style="margin-bottom:6px">🆕 What's new <span style="font-weight:400;font-size:12px;color:var(--muted)">· last ${FEED_DAYS} days</span></h3>
+      <h3 style="margin-bottom:6px">What's new <span style="font-weight:400;font-size:12px;color:var(--muted)">· last ${FEED_DAYS} days</span></h3>
       ${shown.map(x => `<div class="stat-row" style="cursor:pointer" onclick="viewFriend('${esc(x.tag)}')">
         <span class="stat-label" style="min-width:0;flex:1;color:var(--text);font-size:13px">${x.html}</span>
         <span style="font-size:11px;color:var(--muted);flex-shrink:0;margin-left:8px">${feedDay(x.at)}</span>
@@ -3052,7 +3044,7 @@ function headToHeadHTML(me, them) {
   const row = (label, r, note) => r ? ovRow(label, `${wldText(r)} · ${wldPct(r)}%`) : ovRow(label, `<span class="text-muted">${note}</span>`);
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">🤝 Head-to-Head</h3>
+      <h3 style="margin-bottom:6px">Head-to-Head</h3>
       ${h ? `
         ${row(`${esc(me.name)} vs ${esc(them.name)}`, h.vs, 'No friendly battles yet')}
         ${row('Together in 2v2', h.tm, 'No 2v2 games together yet')}
@@ -3065,7 +3057,7 @@ function headToHeadHTML(me, them) {
 function suggestedFriendsHTML() {
   const myTag = window._currentProfile?.data?.tag;
   const head = `<div style="display:flex;align-items:baseline;justify-content:space-between;margin:20px 0 8px">
-      <span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Suggested Friends</span>
+      <span style="font-family:var(--fd);font-size:17px;line-height:1.2;color:var(--muted);">Suggested Friends</span>
       <span style="font-size:11px;color:var(--muted)">2v2 teammates &amp; friendly battles</span>
     </div>`;
   if (!myTag) return head + '<div class="empty-msg">Load your profile on the Player tab to get suggestions.</div>';
@@ -3079,13 +3071,13 @@ function suggestedFriendsHTML() {
   const why = p => [p.mates ? `🤝 ${p.mates} game${p.mates === 1 ? '' : 's'} as teammate` : '',
                     p.friendlies ? `⚔️ ${p.friendlies} friendly` : ''].filter(Boolean).join(' · ');
   return head + list.map(([tag, p]) => `
-    <div onclick="viewFriend('${esc(tag)}')" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px dashed var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer">
+    <div onclick="viewFriend('${esc(tag)}')" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px dashed var(--border);border-radius:3px;padding:10px 12px;margin-bottom:8px;cursor:pointer">
       <div style="min-width:0">
-        <div style="font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</div>
+        <div style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</div>
         <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${why(p)}${p.clan ? ` · 🛡 ${esc(p.clan)}` : ''}</div>
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-        <button class="btn btn-primary btn-sm" style="font-size:12px;padding:4px 10px" onclick="event.stopPropagation();addSuggestedFriend('${esc(tag)}')">+ Add</button>
+        <button class="btn btn-primary btn-sm" style="font-size:15px;padding:4px 10px" onclick="event.stopPropagation();addSuggestedFriend('${esc(tag)}')">+ Add</button>
         <span onclick="event.stopPropagation();dismissSuggestion('${esc(tag)}')" style="color:var(--muted);font-size:16px;padding:0 4px;cursor:pointer" title="Hide this suggestion">✕</span>
       </div>
     </div>`).join('');
@@ -3314,12 +3306,12 @@ function renderProfile(data, battles) {
   // One compact block, the same on every tab: the name opens the Accounts menu
   el.innerHTML = `
     <div class="ph-sticky">
-    <div class="ph-head sb-head">
+    <div class="ph-head">
       <div class="flex-between" style="gap:10px">
         <button class="ph-name" onclick="toggleAccountsMenu(event)" title="Switch or add accounts"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
         <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
           <span class="sb-troph"><small>Trophies</small>${fmtNum(roadTrophies(data))}</span>
-          <button class="ph-icon" onclick="loadPlayer(localStorage.getItem('cr_player_tag'))" title="Refresh">🔄</button>
+          <button class="ph-icon" onclick="loadPlayer(localStorage.getItem('cr_player_tag'))" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 4v7h-7"/></svg></button>
         </div>
       </div>
       <div class="ph-sub">${profileFactsHTML(data)}<span id="ph-updated" class="ph-updated"></span></div>
@@ -3390,7 +3382,7 @@ function readyNote(data) {
   const names = fresh.map(id => byId[id]?.name).filter(Boolean);
   el.innerHTML = `<div class="card" style="padding:10px 12px;font-size:13px;border-color:var(--green);display:flex;justify-content:space-between;align-items:center;gap:8px">
       <span onclick="ovGo('p','cards','upgradable')" style="cursor:pointer;min-width:0">⬆️ <b>${names.length} card${names.length === 1 ? '' : 's'} ready to upgrade</b> since last time <span class="text-muted">· ${names.slice(0, 3).map(esc).join(', ')}${names.length > 3 ? ', …' : ''}</span> ›</span>
-      <button class="btn btn-secondary btn-sm" title="Dismiss" style="font-size:11px;padding:2px 7px;flex-shrink:0" onclick="dismissReadyNote('${esc(data.tag)}')">✕</button>
+      <button class="btn btn-secondary btn-sm" title="Dismiss" style="font-size:15px;padding:2px 7px;flex-shrink:0" onclick="dismissReadyNote('${esc(data.tag)}')">✕</button>
     </div>`;
 }
 window.dismissReadyNote = function(tag) {
@@ -3486,7 +3478,7 @@ function esc(str) {
 
 // ── Upgrade Planner ──
 const RARITY_DISPLAY_NAME = { common:'Common', rare:'Rare', epic:'Epic', legendary:'Legendary', champion:'Champion' };
-const RARITY_COLOR_MAP = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--legend)', champion:'#e74c3c' };
+const RARITY_COLOR_MAP = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--hero)', champion:'#e74c3c' };
 const RARITY_ORDER_KEYS = ['common','rare','epic','legendary','champion'];
 // The profile Overview and the friend modal's Overview each render Suggested
 // Upgrades and the Upgrade Planner, and both can be in the DOM at once. Each gets
@@ -3630,7 +3622,7 @@ function renderUpgradePlanner(ctx) {
   const minDisp = allDisp.length ? Math.min(...allDisp) : 1;
   const lowestTarget = Math.min(minDisp + 1, MAX_LEVEL);
 
-  const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
+  const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
   return `
     <div class="card">
       <h3 style="margin-bottom:6px">Upgrade Planner</h3>
@@ -3764,7 +3756,7 @@ function renderDeckUpgradeScreen() {
     current.push({ cards: deck2v2.map(c => c.name), current: '2v2' });
   const decks = [...current, ...tracked];
   const targetSel = `
-    <select onchange="setDeckUpTarget(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center">
+    <select onchange="setDeckUpTarget(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center">
       <option value="16" ${_deckUpTarget===16?'selected':''}>to Lv 16</option>
       <option value="15" ${_deckUpTarget===15?'selected':''}>to Lv 15</option>
       <option value="14" ${_deckUpTarget===14?'selected':''}>to Lv 14</option>
@@ -3879,7 +3871,7 @@ function deckCompareHTML(data, battles, decks, tracked) {
   const row = (label, vals, nums, better) => {
     const best = better && nums[0] != null && nums[1] != null && nums[0] !== nums[1] ? ((nums[0] > nums[1]) === (better > 0) ? 0 : 1) : -1;
     return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
-      <div style="grid-column:1 / -1;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">${label}</div>
+      <div style="grid-column:1 / -1;font-family:var(--fd);font-size:17px;line-height:1.2;color:var(--muted);">${label}</div>
       ${vals.map((v, i) => `<div style="font-size:13px;${best === i ? 'color:var(--green);font-weight:700' : ''}">${v}</div>`).join('')}
     </div>`;
   };
@@ -4084,10 +4076,10 @@ function takeSharedDeck() {
 function buildDeckUpSlots(selectedCards) {
   return Array.from({length:8}, (_,i) => {
     const c = selectedCards[i];
-    if (!c) return `<div onclick="openDeckCards()" title="Pick cards" style="background:var(--surface2);border:1px dashed var(--border);border-radius:8px;aspect-ratio:0.83;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:22px;cursor:pointer">+</div>`;
+    if (!c) return `<div onclick="openDeckCards()" title="Pick cards" style="background:var(--surface2);border:1px dashed var(--border);border-radius:3px;aspect-ratio:0.83;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:22px;cursor:pointer">+</div>`;
     const r = (c.rarity||'common').toLowerCase();
     const disp = toDisplayLevel(r, c.level);
-    return `<div onclick="removeDeckUpCard(${c.id})" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:4px;cursor:pointer;position:relative;aspect-ratio:0.83;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden">
+    return `<div onclick="removeDeckUpCard(${c.id})" style="background:var(--surface2);border:1px solid var(--border);border-radius:3px;padding:4px;cursor:pointer;position:relative;aspect-ratio:0.83;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden">
       ${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="${esc(c.name)}" style="max-width:100%;max-height:calc(100% - 16px);width:auto;height:auto;object-fit:contain;display:block" loading="lazy" decoding="async">` : '<div></div>'}
       <div style="font-size:10px;font-weight:700;color:var(--accent);text-align:center;width:100%">Lv ${disp}</div>
       <span style="position:absolute;top:2px;right:4px;color:var(--red);font-size:14px;font-weight:700">×</span>
@@ -4158,7 +4150,7 @@ function renderDeckBreakdown(cards) {
   return `
     ${rows}
     <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border)">
-      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Totals by rarity</div>
+      <div style="font-family:var(--fd);font-size:17px;line-height:1.2;color:var(--muted);;margin-bottom:6px">Totals by rarity</div>
       ${rarityRows}
       <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-weight:700;font-size:14px">
         <span>Total to Lv ${target}</span>
@@ -4170,7 +4162,7 @@ function renderDeckBreakdown(cards) {
 // ── Overview: account + battle stats ──
 // All straight from /players/{tag} (plus the battle log for the per-mode split),
 // the same fields stat sites like deckai.app show.
-const OV_SECTION_STYLE = "margin:14px 0 6px;font-size:12px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:.5px";
+const OV_SECTION_STYLE = "margin:11px 0 3px;font-family:var(--fd);font-size:18px;line-height:1.2;font-weight:700;color:var(--text)";
 const ovRow = (label, value, cls = '') =>
   `<div class="stat-row"><span class="stat-label">${label}</span><span class="stat-value ${cls}">${value}</span></div>`;
 const pct = (n, total) => total ? (n / total * 100).toFixed(1) + '%' : '—';
@@ -4223,7 +4215,7 @@ function accountStatsHTML(data, battles, scope = 'p') {
     ['records', '🏆', 'Records', recordsHTML(data, battles, scope)],
     ['trophies', '📈', 'Trophy history', trophyHistoryHTML(data, battles, scope)],
     ['account', '👤', 'Account', `<div class="card">
-      <h3 style="margin-bottom:6px">👤 Account</h3>
+      <h3 style="margin-bottom:6px">Account</h3>
       ${ovRow('Experience Level', `Lv ${fmtNum(data.expLevel)}`)}
       ${days ? ovRow('Account Age', fmtAge(days)) : ''}
       ${ovRow('Highest Trophies', `🏆 ${fmtNum(roadBest(data))}`)}
@@ -4597,7 +4589,7 @@ function trophyCardBody(scope) {
   const vals = pts.map(p => p[1]);
   const chart = trophyChartSVG(scope, pts);
   return `
-    <h3 style="margin-bottom:10px">📈 Trophy History</h3>
+    <h3 style="margin-bottom:10px">Trophy History</h3>
     ${both ? `<div class="seg" style="margin-bottom:10px">
       ${Object.entries(TROPHY_SERIES).map(([s, l]) => `<button class="${st.series === s ? 'active' : ''}" onclick="setTrophySeries('${scope}','${s}')">${l}</button>`).join('')}
     </div>` : ''}
@@ -4794,7 +4786,7 @@ function roadHTML(data) {
   const cards = compareRoadCards(data, data)[0], left = buildPlanSummary(cards, MAX_LEVEL);
   const total = cards.reduce((n, c) => { const r = (c.rarity || 'common').toLowerCase(); return n + computeUpgrade(r, MIN_LEVEL[r], 0, MAX_LEVEL).totalGold; }, 0);
   if (!total) return '';
-  const head = `<h3 style="margin-bottom:8px">🛣️ Road to Level ${MAX_LEVEL}</h3>`;
+  const head = `<h3 style="margin-bottom:8px">Road to Level ${MAX_LEVEL}</h3>`;
   if (!left.totalGold) return `<div class="card">${head}<div class="empty-msg" style="padding:10px 0">Every card is level ${MAX_LEVEL}! 🎉</div></div>`;
   const now = Date.now(), list = progressList(data.tag), cur = progressSnap(data, now), rar = rarityById(data);
   const paces = [30, 90].map(w => {
@@ -4844,7 +4836,7 @@ function progressCardBody(scope) {
   const chips = `<div class="filter-bar fit" style="margin:0 0 8px">
     ${ranges.map(([k, l]) => `<button class="filter-btn ${r === k ? 'active' : ''}" onclick="setProgressRange('${scope}','${k}')">${l}</button>`).join('')}
   </div>`;
-  const head = `<h3 style="margin-bottom:10px">🆕 Progress</h3>${chips}`;
+  const head = `<h3 style="margin-bottom:10px">Progress</h3>${chips}`;
   if (!base) return `${head}<div class="empty-msg" style="padding:10px 0;font-size:12px">Tracking started ${progressWhen(list[0]?.at || Date.now())}. What changes — upgrades, unlocks, levels, rating — shows up here after ${scope === 'p' ? 'your next refresh' : 'their profile is loaded again (opening it, or the Friends list refreshing them)'}.</div>`;
 
   const byId = Object.fromEntries([...(data.cards || []), ...(data.supportCards || [])].map(c => [c.id, c]));
@@ -4903,7 +4895,7 @@ function progressCardBody(scope) {
   const body = rows.join('')
     + grid('Upgraded', upgraded.map(([c, a, b]) => tile(c, c.iconUrls?.medium || '', `${a}→${b}`)))
     + grid('Unlocked', unlocked.map(([c, k]) => tile(c, k === 'evo' ? evoImg(c) : k === 'hero' ? heroImg(c) : c.iconUrls?.medium || '',
-        unlockLabel[k], k === 'evo' ? 'var(--purple)' : k === 'hero' ? 'var(--accent)' : 'var(--green)')));
+        unlockLabel[k], k === 'evo' ? 'var(--purple)' : k === 'hero' ? 'var(--hero)' : 'var(--green)')));
   return `${head}
     <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Since ${progressWhen(base.at)}</div>
     ${body || `<div class="empty-msg" style="padding:10px 0;font-size:12px">Nothing changed in this time.</div>`}`;
@@ -5055,7 +5047,7 @@ function recordsHTML(data, battles, scope) {
   if (mostPlayed && mostPlayed.n >= 5 && mostPlayed !== best) deckPart += `<div style="${OV_SECTION_STYLE}">Most played deck <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)">· ${mostPlayed.n} games · ${Math.round(mostPlayed.d.wins / mostPlayed.n * 100)}%</span></div>${tiles(mostPlayed.d)}`;
   const daysSeen = days.length;
   return `<div class="card">
-      <h3 style="margin-bottom:6px">🏆 Records</h3>
+      <h3 style="margin-bottom:6px">Records</h3>
       ${rows.join('') || `<div style="font-size:12px;color:var(--muted)">Fills in as ${scope === 'p' ? 'you play' : 'they play'} and the profile is refreshed.</div>`}
       ${deckPart}
       <div style="font-size:11px;color:var(--muted);margin-top:6px">From the battles this device has seen${daysSeen ? ` on ${daysSeen} day${daysSeen === 1 ? '' : 's'}` : ''} (the log keeps ~30) — highest trophies and best season from the game · days in your local time</div>
@@ -5096,7 +5088,7 @@ function seasonCardBody(scope) {
   const chips = keys.length > 1 ? `<div class="filter-bar" style="margin:0 0 8px">
     ${keys.map(k => `<button class="filter-btn ${k === key ? 'active' : ''}" onclick="setSeasonRecap('${scope}','${k}')">${label(k)}</button>`).join('')}
   </div>` : '';
-  const head = `<h3 style="margin-bottom:10px">🏁 Season ${key === cur ? 'so far' : 'recap'}</h3>${chips}`;
+  const head = `<h3 style="margin-bottom:10px">Season ${key === cur ? 'so far' : 'recap'}</h3>${chips}`;
   const s = play.seasons[key];
   const who = scope === 'p' ? 'you play' : 'they play';
   if (!s || !(s.g[0] + s.g[1] + s.g[2])) return `${head}<div class="empty-msg" style="padding:10px 0;font-size:12px">No battles this season on this device yet — it fills in as ${who} and the profile is refreshed.</div>`;
@@ -5295,7 +5287,7 @@ function goalsCardBody(scope) {
         <span style="font-size:13px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${T.icon} ${name}</span>
         <span style="display:flex;align-items:center;gap:8px;flex-shrink:0">
           <span style="font-size:12px;color:var(--muted)">${now == null ? '—' : fmtNum(now)} / ${fmtNum(g.target)}</span>
-          <button class="btn btn-secondary btn-sm" title="Remove this goal" style="font-size:11px;padding:2px 7px;line-height:1.4" onclick="removeGoal('${scope}',${i})">✕</button>
+          <button class="btn btn-secondary btn-sm" title="Remove this goal" style="font-size:15px;padding:2px 7px;line-height:1.4" onclick="removeGoal('${scope}',${i})">✕</button>
         </span>
       </div>
       <div class="progress-wrap" style="margin:5px 0 3px"><div class="progress-bar" style="width:${pct}%;background:${done ? 'var(--green)' : 'var(--accent)'}"></div></div>
@@ -5315,7 +5307,7 @@ function goalsCardBody(scope) {
       </div>
       <div id="${scope}-goal-msg" style="font-size:12px;color:var(--red)"></div>
     </div>` : (goals.length < GOALS_MAX ? `<button class="btn btn-secondary btn-sm" style="margin-top:10px" onclick="toggleGoalForm('${scope}')">＋ Add a goal</button>` : '');
-  return `<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">🎯 Goals</h3>${adding ? `<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 9px" onclick="toggleGoalForm('${scope}')">Cancel</button>` : ''}</div>
+  return `<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Goals</h3>${adding ? `<button class="btn btn-secondary btn-sm" style="font-size:15px;padding:3px 9px" onclick="toggleGoalForm('${scope}')">Cancel</button>` : ''}</div>
     ${rows || (adding ? '' : `<div style="font-size:12px;color:var(--muted);margin-top:6px">Set a target — a rating, King Tower or collection level, a card's level — and track what's left${scope === 'p' ? '' : ' for this player'}.</div>`)}
     ${form}`;
 }
@@ -5784,7 +5776,7 @@ function battleStatsHTML(data, battles, scope = 'p') {
   const best = data.leagueStatistics?.bestSeason;
   const secs = [
     ['total', '⚔️', 'All games', `
-      <h3 style="margin-bottom:6px">⚔️ Battle Stats</h3>
+      <h3 style="margin-bottom:6px">Battle Stats</h3>
       ${ovRow('Total Games', fmtNum(games))}
       ${ovRow('Wins', `${fmtNum(data.wins)} <span class="text-muted" style="font-weight:400">(${pct(data.wins, games)})</span>`, 'text-green')}
       ${ovRow('Losses', `${fmtNum(data.losses)} <span class="text-muted" style="font-weight:400">(${pct(data.losses, games)})</span>`, 'text-red')}
@@ -5834,7 +5826,7 @@ function formHTML(data, battles, scope) {
     const path = xy.map(p => p.join()).join(' ');
     line = `<svg class="sb-line" viewBox="0 0 320 66" role="img" aria-label="${ranked ? 'Rating' : 'Trophies'} over the last ${vals.length} ${ranked ? 'ranked' : 'Trophy Road'} battles, from ${fmtNum(vals[0])} to ${fmtNum(vals[vals.length - 1])}">
       <polygon points="6,66 ${path} 314,66" fill="var(--lime)" opacity=".13"/><polyline points="${path}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
-      ${xy.map(([x, y], i) => battleResult(pts[i]) === 'loss' ? `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--loss)"/>` : '').join('')}</svg>`;
+      ${xy.map(([x, y], i) => battleResult(pts[i]) === 'loss' ? `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--red)"/>` : '').join('')}</svg>`;
   }
   const n = { win: 0, loss: 0, draw: 0 };
   log.forEach(b => n[battleResult(b)]++);
@@ -5955,7 +5947,7 @@ function renderOverview(data, battles, scope = 'p') {
     ${(() => {
       // Suggested Upgrades — scoped to whole account or a specific recent deck.
       const ctx = makePlanCtx(scope, data, planDeckOptions(data, battles, scope));
-      const selStyle = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center;margin-bottom:10px";
+      const selStyle = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center;margin-bottom:10px";
       return `
         <div class="card">
           <h3 style="margin-bottom:8px">Cheapest upgrades <span class="text-muted" style="font-size:15px;font-weight:500">level and gold</span></h3>
@@ -5983,7 +5975,7 @@ function goldBudgetHTML(data, battles, scope, decks) {
   const prev = _budgetState[scope];
   const focus = prev?.tag === data.tag ? prev.focus : cur.length ? 'current' : 'cl';
   _budgetState[scope] = { tag: data.tag, data, decks, current: cur, focus, gold };
-  const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
+  const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
   return `
     <div class="card">
       <h3 style="margin-bottom:6px">Gold Budget</h3>
@@ -6151,12 +6143,12 @@ function renderCards() {
     const closedLabel = showFullExpand ? '▼ Total to Lv 16' : '▼ Options';
     const domId   = `card-${c.id}`;
 
-    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px">
+    return `<div style="background:var(--surface);padding:12px;margin-bottom:8px">
       <div class="flex-between mb8" data-card="${esc(c.name)}">
         <div style="display:flex;align-items:center;gap:10px">
           ${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
           <div>
-            <span style="font-weight:600;font-size:15px">${esc(c.name)}<span class="cp-go">›</span></span><br>
+            <span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}<span class="cp-go">›</span></span><br>
             <span style="font-size:11px;color:${RARITY_COLOR[c.r]||'var(--muted)'}">${c.r.charAt(0).toUpperCase()+c.r.slice(1)}</span>
             ${starsHTML(c)}
           </div>
@@ -6172,9 +6164,7 @@ function renderCards() {
           <span>${fmtNum(c.nextStep.gold)} 💰 to Lv ${c.disp+1}</span>
         </div>
         <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${c.isUpgradable?'var(--green)':'var(--blue)'}"></div></div>
-      ` : `
-        <div style="font-size:12px;color:var(--accent);font-weight:600">Fully maxed! ✓</div>
-      `}
+      ` : ''}
       ${!c.isMaxed && c.nextStep ? `
         <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
           <div class="flex-between" style="font-size:12px;color:var(--muted)">
@@ -6284,7 +6274,7 @@ function cardImgFallback(el) {
 // Evolutions and Heroes, profile ('p') and modal ('f'): one list each, with the
 // same search row and filter panel as Badges
 let _collectCards = [];  // the loaded profile's cards
-function collectList(word, has, owns, img, color, label) {
+function collectList(word, has, owns, img) {
   const player = scope => Object.fromEntries(((scope === 'f' ? _friendData?.cards : _collectCards) || []).map(c => [c.id, c]));
   const level = c => c ? toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level) : 0;
   const rarity = c => (c.rarity || 'common').toLowerCase();
@@ -6309,11 +6299,10 @@ function collectList(word, has, owns, img, color, label) {
       const mine = player(scope);
       return `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
     ${list.map(c => { const on = owns(mine[c.id]), lv = level(mine[c.id]);
-      return `<div data-card="${esc(c.name)}" style="display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:8px;padding:8px 4px;border:1px solid ${on ? color : 'transparent'}">
+      return `<div data-card="${esc(c.name)}" style="display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:3px;padding:8px 4px">
         <img src="${img(c)}" alt="${esc(c.name)}" style="width:60px;height:auto;display:block;margin:0 auto;${on ? '' : 'opacity:0.35;filter:grayscale(1)'}" loading="lazy" decoding="async" onerror="cardImgFallback(this)" onload="if(this.naturalWidth<4)cardImgFallback(this)">
-        <span style="font-size:10px;text-align:center;color:var(${on ? '--text' : '--muted'});line-height:1.2;min-height:24px;display:flex;align-items:center;justify-content:center">${esc(c.name)}</span>
-        <span style="font-size:10px;color:var(--muted)">${lv ? `Lv ${lv}` : 'No card yet'}</span>
-        <span style="font-size:9px;color:${color};font-weight:600;min-height:11px">${on ? label : ''}</span>
+        <span style="font-family:var(--fd);font-size:15px;font-weight:500;text-align:center;color:var(${on ? '--text' : '--muted'});line-height:1.05;min-height:30px;display:flex;align-items:center;justify-content:center">${esc(c.name)}</span>
+        <span style="font-family:var(--fd);font-size:14px;line-height:1.1;color:var(${on ? '--accent' : '--muted'})">${lv ? `Lv ${lv}` : 'No card yet'}${on ? ' ✓' : ''}</span>
       </div>`; }).join('')}
   </div>`;
     },
@@ -6321,8 +6310,8 @@ function collectList(word, has, owns, img, color, label) {
     all: (list, scope) => { const mine = player(scope); return `${list.filter(c => owns(mine[c.id])).length} / ${list.length} ${word}s unlocked`; },
   };
 }
-LISTS.evo  = collectList('evolution', hasEvoForm, c => !!ownsEvo(c), c => evoImg(c), 'var(--blue)', '⚡ Evolved');
-LISTS.hero = collectList('hero form', hasHeroForm, c => !!ownsHero(c), c => heroImg(c), 'var(--purple)', '🦸 Hero');
+LISTS.evo  = collectList('evolution', hasEvoForm, c => !!ownsEvo(c), c => evoImg(c));
+LISTS.hero = collectList('hero form', hasHeroForm, c => !!ownsHero(c), c => heroImg(c));
 const collectShell = (kind, scope, data) => {
   listState(kind, scope, data.tag);
   return `${listToolsHTML(kind, scope, kind === 'evo' ? 'Search an evolution' : 'Search a hero')}
@@ -6387,7 +6376,7 @@ async function loadTowerTroopsGrid() {
     }
 
     // Build enriched troop data (mirrors renderCards logic)
-    const rarityColor = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--legend)', champion:'#e74c3c' };
+    const rarityColor = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--hero)', champion:'#e74c3c' };
     const enriched = troops.map(c => {
       const r       = (c.rarity || 'legendary').toLowerCase();
       const disp    = toDisplayLevel(r, c.level);
@@ -6422,12 +6411,12 @@ async function loadTowerTroopsGrid() {
       const closedLabel = showFullExpand ? '▼ Total to Lv 16' : '▼ Options';
       const domId   = `troop-${c.id}`;
       return `
-        <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px">
+        <div style="background:var(--surface);padding:12px;margin-bottom:8px">
           <div class="flex-between mb8">
             <div style="display:flex;align-items:center;gap:10px">
               ${c.imgUrl ? `<img src="${c.imgUrl}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
               <div>
-                <span style="font-weight:600;font-size:15px">${esc(c.name)}</span><br>
+                <span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}</span><br>
                 <span style="font-size:11px;color:${rarityColor[c.r]||'var(--muted)'}">${c.r.charAt(0).toUpperCase()+c.r.slice(1)}</span>
               </div>
             </div>
@@ -6442,7 +6431,7 @@ async function loadTowerTroopsGrid() {
               <span>${fmtNum(c.nextStep.gold)} 💰 to Lv ${c.disp+1}</span>
             </div>
             <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${c.isUpgradable?'var(--green)':'var(--blue)'}"></div></div>
-          ` : `<div style="font-size:12px;color:var(--accent);font-weight:600">Fully maxed! ✓</div>`}
+          ` : ''}
           ${!c.isMaxed && c.nextStep ? `
             <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
               <div class="flex-between" style="font-size:12px;color:var(--muted)">
@@ -6659,7 +6648,7 @@ window.badgeImgFallback = function(el) {
   const alt = el.getAttribute('data-fallback');
   if (alt) { el.removeAttribute('data-fallback'); el.src = alt; return; }
   const d = document.createElement('div');
-  d.style.cssText = 'width:56px;height:56px;border-radius:8px;background:var(--surface)';
+  d.style.cssText = 'width:56px;height:56px;border-radius:3px;background:var(--surface)';
   el.replaceWith(d);
 };
 
@@ -6682,7 +6671,7 @@ function badgeTilesHTML(list) {
       const showBar = b.isMastery ? !b.atMax : !!b.target;
       const nearly = pct >= 90 && showBar;
       return `
-        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:8px;padding:10px 6px;${b.earned ? '' : 'opacity:0.35;filter:grayscale(1)'}">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:3px;padding:10px 6px;${b.earned ? '' : 'opacity:0.35;filter:grayscale(1)'}">
           ${b.icon
             ? `<img src="${b.icon}" ${b.fallbackIcon ? `data-fallback="${esc(b.fallbackIcon)}"` : ''} alt="${esc(b.name)}" style="width:56px;height:56px;object-fit:contain" loading="lazy" decoding="async" onerror="badgeImgFallback(this)">`
             : `<div style="width:56px;height:56px"></div>`}
@@ -7096,10 +7085,11 @@ function _renderBattleList(scope) {
     };
     const elixir = p => avgElixirText(p.cards) ? `<span title="Average elixir cost">${avgElixirText(p.cards)} elixir</span>` : '';
     const copy = p => (p.cards||[]).length ? `<button class="bt-cp" onclick="copyDeckLink('${esc(p.cards.map(c => c.name).join(', '))}',this)" title="Copy ${esc(p.name||'')}'s deck">Copy</button>` : '';
-    const deck = (p, cls = '') => (p.cards||[]).length ? `<div class="bt-dk ${cls}">${deckRow(p)}</div>` : '';
-    // 1v1: both decks, yours first, with elixir and Copy under them, yours left. 2v2: both
-    // teammates' decks, each named, and the opponents' two in the fold-out.
-    const named = (p, cls) => (p.cards||[]).length ? `<div class="bt-lb"><span class="bt-nm">${esc(p.name||'?')}</span>${elixir(p)}${copy(p)}</div>${deck(p, cls)}` : '';
+    const deck = p => `<div>${(p.cards||[]).length ? `<div class="bt-dk">${deckRow(p)}</div>` : ''}</div>`;
+    // 1v1: both decks side by side under their player's name, elixir and Copy under them.
+    // 2v2: the teammates' decks, each named, and the opponents' two in the fold-out.
+    const named = p => `<div><div class="bt-nm bt-lb">${esc(p.name||'?')}</div>${(p.cards||[]).length ? `<div class="bt-dk">${deckRow(p)}</div><div class="bt-un">${elixir(p)}${copy(p)}</div>` : ''}</div>`;
+    const two = (players, fn) => `<div class="bt-two">${players.map(fn).join('')}</div>`;
     const change = trophyChange != null ? `<em class="${trophyChange >= 0 ? 'sb-win' : 'sb-loss'}" title="Trophies">${trophyChange > 0 ? '+' : ''}${trophyChange}</em>` : '<em></em>';
     const oppId = `${scope}-battle-${bi}-opp`;
     const showOppDecks = is2v2 && oppPlayers.some(p => (p.cards||[]).length);
@@ -7110,10 +7100,10 @@ function _renderBattleList(scope) {
     return `
       <div class="battle-item bt sb ${res}">
         <div class="bt-top"><div>${teamPlayers.map(nameHTML).join('')}</div><div class="bt-sc" role="img" aria-label="${{ win: 'Won', loss: 'Lost', draw: 'Draw' }[res]} ${tCrowns} to ${oCrowns}">${tCrowns}–${oCrowns}</div><div>${oppPlayers.map(nameHTML).join('')}</div></div>
-        ${is2v2 ? teamPlayers.map(p => named(p)).join('') + (trophyChange != null ? `<div class="bt-ft"><span></span>${change}<span></span></div>` : '')
-          : `${deck(team)}${deck(opp, 'op')}<div class="bt-ft"><span>${copy(team)}${elixir(team)}</span>${change}<span>${elixir(opp)}${copy(opp)}</span></div>`}
+        ${is2v2 ? two(teamPlayers, named) + (trophyChange != null ? `<div class="bt-ft"><span></span>${change}<span></span></div>` : '')
+          : `${two([team, opp], deck)}<div class="bt-ft"><span>${copy(team)}${elixir(team)}</span>${change}<span>${elixir(opp)}${copy(opp)}</span></div>`}
         ${showOppDecks || details ? `<button class="bt-more" onclick="toggleCardMax('${oppId}')">${when}<span id="${oppId}-toggle" style="flex-shrink:0" data-closed="${foldLabel} ▾" data-open="Hide ▴">${foldLabel} ▾</span></button>
-        <div id="${oppId}-max" class="bt-fold" style="display:none">${showOppDecks ? `<div class="sb" style="margin:0 -8px 12px">${oppPlayers.map(p => named(p, 'op')).join('')}</div>` : ''}${details}</div>` : `<div class="bt-more">${when}</div>`}
+        <div id="${oppId}-max" class="bt-fold" style="display:none">${showOppDecks ? `<div class="sb" style="margin:0 -12px 12px">${two(oppPlayers, named)}</div>` : ''}${details}</div>` : `<div class="bt-more">${when}</div>`}
       </div>`;
   });
   const days = battleDays(filtered);
@@ -7450,7 +7440,7 @@ function _renderDeckList(scope) {
     const cardChips = slots.map(c => deckTileHTML(c, d.variants[c], st.art[c], 'deck-list-tile')).join('');
     const names = slots.join(', ');
     const statRow = (lbl, val, cls) =>
-      `<div style="margin-bottom:5px;text-align:center"><div class="${cls}" style="font-size:15px;font-weight:700;line-height:1.1">${val}</div><div style="font-size:10px;color:var(--muted)">${lbl}</div></div>`;
+      `<div class="dst"><b class="${cls}">${val}</b><span>${lbl}</span></div>`;
     return `
       <div class="deck-item"${inUse ? ' style="border-color:var(--accent)"' : ''}>
         ${!d.unplayed || inUse ? `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
@@ -7461,7 +7451,7 @@ function _renderDeckList(scope) {
             </div>
             ${d.modes?.length ? `<div class="deck-modes" title="Played in">⚔️ ${d.modes.map(m => `<span style="white-space:nowrap">${esc(m)}</span>`).join(' · ')}</div>` : ''}
           </div>
-          ${!d.unplayed ? `<button class="btn btn-secondary btn-sm" title="Delete this deck's history" style="font-size:11px;padding:2px 8px;line-height:1.4;flex-shrink:0" onclick="deleteDeck('${scope}','${esc(d.key)}')">🗑️</button>` : ''}
+          ${!d.unplayed ? `<button class="btn btn-secondary btn-sm" title="Delete this deck's history" style="font-size:15px;padding:2px 8px;line-height:1.4;flex-shrink:0" onclick="deleteDeck('${scope}','${esc(d.key)}')">🗑️</button>` : ''}
         </div>` : ''}
         <div style="display:flex;gap:12px;align-items:center">
           <div style="flex:1;min-width:0">
@@ -7482,8 +7472,8 @@ function _renderDeckList(scope) {
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px">
-          <button class="btn btn-secondary btn-sm" style="width:100%;font-size:11px;padding:6px 8px;justify-content:center" onclick="copyDeckLink('${esc(names)}', this)">📋 Copy Deck</button>
-          <button class="btn btn-secondary btn-sm" style="width:100%;font-size:11px;padding:6px 8px;justify-content:center" onclick="upgradeDeck('${esc(names)}')">💰 Upgrade Cost</button>
+          <button class="btn btn-secondary btn-sm" style="width:100%;font-size:15px;padding:6px 8px;justify-content:center" onclick="copyDeckLink('${esc(names)}', this)">📋 Copy Deck</button>
+          <button class="btn btn-secondary btn-sm" style="width:100%;font-size:15px;padding:6px 8px;justify-content:center" onclick="upgradeDeck('${esc(names)}')">💰 Upgrade Cost</button>
           ${starBtnHTML(slots.map(n => ({ name: n, form: d.variants[n] || '' })), `${st.data.name || 'Player'}'s decks`)}
         </div>
       </div>`;
@@ -7522,7 +7512,7 @@ function starBtnHTML(cards, from) {
   const key = savedDeckKey(cards);
   _starDecks.set(key, { cards, from });
   const on = loadSavedDecks().some(d => d.key === key);
-  return `<button class="btn btn-secondary btn-sm" data-star="${esc(key)}" title="${on ? 'Saved — tap to remove' : 'Save this deck'}" style="font-size:13px;padding:4px 10px;justify-content:center${on ? ';color:var(--accent);border-color:var(--accent)' : ''}" onclick="toggleSavedDeck(this.dataset.star)">${on ? '★' : '☆'}</button>`;
+  return `<button class="btn btn-secondary btn-sm" data-star="${esc(key)}" title="${on ? 'Saved — tap to remove' : 'Save this deck'}" style="font-size:16px;padding:4px 10px;justify-content:center${on ? ';color:var(--accent);border-color:var(--accent)' : ''}" onclick="toggleSavedDeck(this.dataset.star)">${on ? '★' : '☆'}</button>`;
 }
 window.toggleSavedDeck = function(key) {
   let list = loadSavedDecks();
@@ -7588,9 +7578,9 @@ function savedListHTML() {
       <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px">${d.cards.map(c => deckTileHTML(c.name, c.form, art[c.name], 'deck-list-tile')).join('')}</div>
       ${missing.length ? `<div style="font-size:11px;color:var(--red);margin-top:6px">Not unlocked: ${missing.map(esc).join(', ')}</div>` : ''}
       <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px">
-        <button class="btn btn-secondary btn-sm" style="width:100%;font-size:11px;padding:6px 8px;justify-content:center" onclick="copyDeckLink('${esc(names.join(', '))}', this)">📋 Copy Deck</button>
-        <button class="btn btn-secondary btn-sm" style="width:100%;font-size:11px;padding:6px 8px;justify-content:center" onclick="upgradeDeck('${esc(names.join(', '))}')">💰 Upgrade Cost</button>
-        <button class="btn btn-secondary btn-sm" title="Remove from saved decks" style="font-size:12px;padding:4px 10px" onclick="removeSavedDeck('${esc(d.key)}')">🗑️</button>
+        <button class="btn btn-secondary btn-sm" style="width:100%;font-size:15px;padding:6px 8px;justify-content:center" onclick="copyDeckLink('${esc(names.join(', '))}', this)">📋 Copy Deck</button>
+        <button class="btn btn-secondary btn-sm" style="width:100%;font-size:15px;padding:6px 8px;justify-content:center" onclick="upgradeDeck('${esc(names.join(', '))}')">💰 Upgrade Cost</button>
+        <button class="btn btn-secondary btn-sm" title="Remove from saved decks" style="font-size:15px;padding:4px 10px" onclick="removeSavedDeck('${esc(d.key)}')">🗑️</button>
       </div>
     </div>`;
   }).join('');
@@ -7884,7 +7874,7 @@ function metaHealthHTML() {
     paused: `⏸️ <b>Collection is paused.</b> The stats below are from ${h.stats_at ? metaStatsTime(h.stats_at) : 'the last run'}.`,
     down: `⚠️ <b>The stats service's database isn't responding.</b> Showing the last saved stats${_meta?.data?.updated ? `, from ${metaStatsTime(_meta.data.updated)}` : ''}; anything not saved before it stopped loads once it's back.`,
   }[h.status];
-  return msg ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface2);border-left:3px solid var(--accent);font-size:12px">${msg}</div>` : '';
+  return msg ? `<div style="margin-top:8px;padding:8px 10px;border-radius:3px;background:var(--surface2);border-left:3px solid var(--accent);font-size:12px">${msg}</div>` : '';
 }
 
 async function renderMetaScreen() {
@@ -7963,8 +7953,8 @@ function drawMeta() {
       <div style="margin-top:4px"><b>${fmtNum(m.matches)}</b> matches · stats from ${metaStatsTime(m.updated)}${young ? ` · collecting since ${dateOf(m.started)} (full week from ${dateOf(m.started + m.window_days * 864e5)})` : ''}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:4px">${metaNextText(m)}</div>
       ${metaHealthHTML()}
-      ${P.season ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface2);font-size:12px">📅 <b>${metaSeasonName(P.season.start)} season${P.season.end > Date.now() ? ' so far' : ''}</b> on ${view === 'decks' ? 'Decks' : 'Cards'}: ${fmtNum(P.season.matches)} matches, ${[...new Set([metaUtcDay(P.season.from), metaUtcDay(Math.min(P.season.to, P.season.end) - 1)])].join(' – ')}${P.season.from > P.season.start + 864e5 ? ` (collected from ${metaUtcDay(P.season.from)})` : ''}. Stats, Players and You stay on the last 7 days.</div>` : ''}
-      ${m.board?.held ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface2);font-size:12px">🔄 <b>New season.</b> The leaderboard reset on ${dateOf(seasonStartOf(Date.now()))} and only ${fmtNum(m.board.size)} players are back in Ultimate Champion. Until it fills up, last season's top 1,000 are still followed — some now play in lower leagues — so these stats lean on games from before the reset.</div>` : ''}
+      ${P.season ? `<div style="margin-top:8px;padding:8px 10px;border-radius:3px;background:var(--surface2);font-size:12px">📅 <b>${metaSeasonName(P.season.start)} season${P.season.end > Date.now() ? ' so far' : ''}</b> on ${view === 'decks' ? 'Decks' : 'Cards'}: ${fmtNum(P.season.matches)} matches, ${[...new Set([metaUtcDay(P.season.from), metaUtcDay(Math.min(P.season.to, P.season.end) - 1)])].join(' – ')}${P.season.from > P.season.start + 864e5 ? ` (collected from ${metaUtcDay(P.season.from)})` : ''}. Stats, Players and You stay on the last 7 days.</div>` : ''}
+      ${m.board?.held ? `<div style="margin-top:8px;padding:8px 10px;border-radius:3px;background:var(--surface2);font-size:12px">🔄 <b>New season.</b> The leaderboard reset on ${dateOf(seasonStartOf(Date.now()))} and only ${fmtNum(m.board.size)} players are back in Ultimate Champion. Until it fills up, last season's top 1,000 are still followed — some now play in lower leagues — so these stats lean on games from before the reset.</div>` : ''}
     </div>
     <div id="meta-top"></div>
     <div class="meta-sticky">
@@ -8197,7 +8187,7 @@ function redrawMetaList() {
   if (list) keepMetaSec(() => { list.innerHTML = metaListHTML(); });
 }
 
-const metaStat = (lbl, val, cls) => `<div style="margin-bottom:5px;text-align:center"><div class="${cls}" style="font-size:15px;font-weight:700;line-height:1.1">${val}</div><div style="font-size:10px;color:var(--muted)">${lbl}</div></div>`;
+const metaStat = (lbl, val, cls) => `<div class="dst"><b class="${cls}">${val}</b><span>${lbl}</span></div>`;
 // One top-player deck: tiles, games / elixir / 3-crowns / players, win rate, Copy + Upgrade Cost
 function metaDeckItemHTML(d, P, head) {
   const art = buildCardArtMap([]);
@@ -8226,8 +8216,8 @@ function metaDeckItemHTML(d, P, head) {
       ${P.season ? '' : `<button class="meta-more-btn" onclick="toggleMetaDeck('${d.key}')">${_metaDeckOpen.has(d.key) ? 'Hide details ▴' : 'Matchups, close games, ratings & players ▾'}</button>
       ${_metaDeckOpen.has(d.key) ? metaDeckMoreHTML(d, P) : ''}`}
       <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px">
-        <button class="btn btn-secondary btn-sm" style="width:100%;font-size:11px;padding:6px 8px;justify-content:center" onclick="copyDeckLink('${esc(names)}', this)">📋 Copy Deck</button>
-        <button class="btn btn-secondary btn-sm" style="width:100%;font-size:11px;padding:6px 8px;justify-content:center" onclick="upgradeDeck('${esc(names)}')">💰 Upgrade Cost</button>
+        <button class="btn btn-secondary btn-sm" style="width:100%;font-size:15px;padding:6px 8px;justify-content:center" onclick="copyDeckLink('${esc(names)}', this)">📋 Copy Deck</button>
+        <button class="btn btn-secondary btn-sm" style="width:100%;font-size:15px;padding:6px 8px;justify-content:center" onclick="upgradeDeck('${esc(names)}')">💰 Upgrade Cost</button>
         ${starBtnHTML(d.cards.map(c => ({ name: c.name, form: c.form })), `Top players · ${wr}% win rate`)}
       </div>
     </div>`;
@@ -8243,7 +8233,7 @@ window.toggleMetaDeck = function(key) {
 };
 const META_BAND_NAMES = ['#1–100 level', '#101–1000 level', 'Lower'];
 // One small labelled figure in a row of three or four
-const metaMini = (val, lbl, cls = '') => `<div style="flex:1;min-width:0;text-align:center"><div class="${cls}" style="font-size:14px;font-weight:700">${val}</div><div style="font-size:10px;color:var(--muted);line-height:1.2">${lbl}</div></div>`;
+const metaMini = (val, lbl, cls = '') => `<div style="flex:1;min-width:0;text-align:center"><div class="${cls}" style="font:italic 800 21px/1.1 var(--fd)">${val}</div><div style="font-family:var(--fd);font-size:14px;color:var(--muted);line-height:1.1">${lbl}</div></div>`;
 const metaRateCls = (w, n) => n ? winCls(w / n) : 'text-muted';
 const metaRateTxt = (w, n) => n ? mPct(w / n, 0) : '—';
 function metaDeckMoreHTML(d, P) {
@@ -8484,9 +8474,9 @@ function drawCardPage(top) {
     el.setAttribute('onclick', 'if(event.target===this)leaveCardPage()');
     document.body.appendChild(el);
   }
-  const round = 'background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:50%;width:30px;height:30px;cursor:pointer;line-height:1;flex-shrink:0';
+  const round = 'background:var(--surface2);color:var(--text);border:none;border-radius:3px;width:34px;height:34px;cursor:pointer;line-height:1;flex-shrink:0';
   el.innerHTML = `
-    <div style="max-width:560px;margin:20px auto;background:var(--bg);border:1px solid var(--border);border-radius:14px;overflow:clip">
+    <div style="max-width:560px;margin:20px auto;background:var(--bg);border:1px solid var(--border);border-radius:3px;overflow:clip">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1">
         ${_cardStack.length > 1 ? `<button onclick="history.back()" title="Back" style="${round};font-size:16px">←</button>` : ''}
         <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-family:var(--fd);font-size:18px">${esc(c.name)}</span>
@@ -8523,13 +8513,12 @@ function cardPageHTML(c, scope) {
   const data = scope === 'f' ? _friendData : window._currentProfile?.data;
   const pc = (data?.cards || []).find(x => x.id === c.id), rar = (c.rarity || 'common').toLowerCase();
   const small = t => `<div style="font-size:11px;color:var(--muted);margin-top:8px">${t}</div>`;
-  // Art per form, with whether the player has it
-  const form = (img, label, has) => `<div style="text-align:center;width:76px">
-      <img src="${img}" alt="" decoding="async" style="width:68px;height:82px;object-fit:contain;${data && !has ? 'filter:grayscale(1);opacity:.45' : ''}">
-      <div style="font-size:11px;color:var(--muted)">${label}${data ? has ? ' <span class="text-green">✓</span>' : ' 🔒' : ''}</div></div>`;
-  const head = `<div class="card" style="text-align:center">
-      <div style="display:flex;justify-content:center;gap:8px">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc)) : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc)) : ''}</div>
-      <div style="margin-top:8px;font-size:13px"><span style="color:${RARITY_COLOR[rar] || 'var(--muted)'};font-weight:600">${rar.charAt(0).toUpperCase() + rar.slice(1)}</span>${c.elixirCost != null ? ` · 💧 ${c.elixirCost} elixir` : ''}</div>
+  // Art per form, with whether the player has it, and the level in big numbers
+  const form = (img, label, has) => `<div${data && !has ? ' class="no"' : ''}><img src="${img}" alt="" decoding="async"><span>${label}${data ? has ? ' ✓' : ' 🔒' : ''}</span></div>`;
+  const lv = pc ? toDisplayLevel(rar, pc.level) : 0;
+  const head = `<div class="cp-hero sb">
+      <div class="cp-lv"><div>${rar.charAt(0).toUpperCase() + rar.slice(1)}${c.elixirCost != null ? `,<br>${c.elixirCost} elixir` : ''}</div>${data ? pc ? `<b>${lv}</b><div>${lv >= MAX_LEVEL ? 'max level' : 'level'}</div>` : '<div>Not unlocked</div>' : ''}</div>
+      <div class="cp-forms">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc)) : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc)) : ''}</div>
     </div>`;
   return head + (data ? cardPageOwnHTML(c, pc, data, scope) + cardPageDecksHTML(c, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
 }
@@ -8555,7 +8544,7 @@ function cardPageOwnHTML(c, pc, data, scope) {
   if (used[0] + used[1] + used[2]) rows.push(ovRow('Decks with it', rec(used)));
   const vs = loadMatchups(data.tag)?.cards?.[c.name];
   if (vs && vs[0] + vs[1] + vs[2]) rows.push(ovRow('Against it', rec(vs)));
-  return `<div class="card"><h3 style="margin-bottom:6px">${scope === 'f' ? `🎴 ${esc(data.name)}'s card` : '🎴 Your card'}</h3>
+  return `<div class="card"><h3 style="margin-bottom:6px">${scope === 'f' ? `${esc(data.name)}'s card` : 'Your card'}</h3>
       ${rows[0]}${bar}${rows.slice(1).join('')}
       ${calc}</div>`;
 }
@@ -8581,11 +8570,11 @@ function cardPageDecksHTML(c, data, scope) {
       <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:6px 0">${slots.map(x => deckTileHTML(x, v[x], art[x], 'deck-list-tile')).join('')}</div>
       <div style="display:flex;align-items:center;gap:6px;font-size:12px">
         <span style="flex:1;min-width:0">${n ? `<span class="text-green">${d.wins || 0}W</span> <span class="text-red">${d.losses || 0}L</span>${d.draws ? ` <span class="text-muted">${d.draws}D</span>` : ''} · ${Math.round((d.wins || 0) / n * 100)}%` : '<span class="text-muted">No games on this device yet</span>'}</span>
-        <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 9px" onclick="copyDeckLink('${names}',this)">📋 Copy</button>
-        <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 9px" onclick="leaveCardPage(() => upgradeDeck('${names}'))">💰 Cost</button>
+        <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 9px" onclick="copyDeckLink('${names}',this)">📋 Copy</button>
+        <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 9px" onclick="leaveCardPage(() => upgradeDeck('${names}'))">💰 Cost</button>
       </div></div>`;
   };
-  return `<div class="card"><h3 style="margin-bottom:2px">🃏 ${scope === 'f' ? `${esc(data.name)}'s` : 'Your'} decks with it</h3>
+  return `<div class="card"><h3 style="margin-bottom:2px">${scope === 'f' ? `${esc(data.name)}'s` : 'Your'} decks with it</h3>
       ${(all ? list : list.slice(0, CARD_DECKS_SHOWN)).map(row).join('')}
       <div style="display:flex;gap:8px;margin-top:10px">
         ${list.length > CARD_DECKS_SHOWN ? `<button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="toggleCardDecks(${c.id})">${all ? 'Show fewer' : `Show all ${list.length}`}</button>` : ''}
@@ -8621,7 +8610,7 @@ function cardPageFriendsHTML(c) {
   rows.forEach(x => x.pos = 1 + rows.filter(y => y.v >> 2 > x.v >> 2).length);
   const top = _cardFriendsAll ? rows : rows.filter((x, i) => i < CARD_FRIENDS_SHOWN || x.me);
   const forms = v => `${v & 1 ? ' <span title="Evolution">⚡</span>' : ''}${v & 2 ? ' <span title="Hero">🦸</span>' : ''}`;
-  return `<div class="card"><h3 style="margin-bottom:6px">👥 ${me ? 'You and your friends' : 'Your friends'}</h3>
+  return `<div class="card"><h3 style="margin-bottom:6px">${me ? 'You and your friends' : 'Your friends'}</h3>
       ${top.map(x => `<div class="stat-row"${x.me ? '' : ` style="cursor:pointer" onclick="cardPageFriend('${esc(x.tag)}')"`}>
         <span class="stat-label" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap${x.me ? ';color:var(--accent);font-weight:700' : ''}">${x.v ? `#${x.pos} ` : ''}${esc(x.name)}${x.me ? ' (you)' : ''}</span>
         <span class="stat-value" style="white-space:nowrap">${x.v ? `Lv ${x.v >> 2}${forms(x.v)}` : '<span class="text-muted">Not unlocked</span>'}</span></div>`).join('')}
@@ -8633,13 +8622,13 @@ window.cardPageFriend = tag => leaveCardPage(() => viewFriend(tag));
 const CARD_PAGE_MIN_GAMES = 100;  // a "best deck" needs this many games
 function cardPageMetaHTML(c, small) {
   const title = t => `<h3 style="margin-bottom:8px">${t}</h3>`;
-  if (!_meta?.data?.matches) return `<div class="card">${title('📊 Top players')}${metaWaitRetry(META_URL) && _metaError ? `<div class="error-msg">${esc(_metaError)}</div>` : _meta?.data ? '<div class="empty-msg">No matches collected yet.</div>' : '<div class="spinner"></div>'}</div>`;
+  if (!_meta?.data?.matches) return `<div class="card">${title('Top players')}${metaWaitRetry(META_URL) && _metaError ? `<div class="error-msg">${esc(_metaError)}</div>` : _meta?.data ? '<div class="empty-msg">No matches collected yet.</div>' : '<div class="spinner"></div>'}</div>`;
   const P = metaParsed(_meta.data), totals = metaCardTotals(P).sort((a, b) => b.share - a.share);
   const at = totals.findIndex(t => t.id === c.id), t = totals[at];
-  if (!t) return `<div class="card">${title('📊 Top players')}<div style="font-size:13px;color:var(--muted)">None of the global top 1,000 played it in ranked in the last ${_meta.data.window_days} days.</div></div>`;
+  if (!t) return `<div class="card">${title('Top players')}<div style="font-size:13px;color:var(--muted)">None of the global top 1,000 played it in ranked in the last ${_meta.data.window_days} days.</div></div>`;
   const three = t.forms.reduce((a, f) => a + f.three * f.n, 0) / Math.max(t.n, 1);
   const trend = P.hasPrev ? t.forms.reduce((a, f) => a + f.trend, 0) * 100 : null;
-  const use = `<div class="card">${title('📊 Top players')}
+  const use = `<div class="card">${title('Top players')}
       <div style="display:flex;gap:6px">
         ${metaMini(mPct(t.share), 'of decks')}${metaMini(`#${at + 1}`, 'most used')}
         ${metaMini(`${mPct(t.rate, 0)}<span style="font-size:10px;font-weight:600;color:var(--muted)"> ${metaPm(t.rate, t.n)}</span>`, 'win rate', winCls(t.rate))}${metaMini(mPct(three, 0), '3-crown wins')}
@@ -8659,30 +8648,30 @@ function cardPageMetaHTML(c, small) {
       <div style="display:flex">${metaDeckStrip(d.cards)}</div>
       <div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted)">
         <span style="flex:1;min-width:0"><b class="${winCls(d.rate)}" style="font-size:13px">${mPct(d.rate, 0)}</b> wins ${metaPm(d.rate, d.n)}<br>${fmtNum(d.n)} games · <span style="white-space:nowrap">💧 ${(d.cards.reduce((a, x) => a + x.elixir, 0) / 8).toFixed(1)}</span></span>
-        <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 9px" onclick="copyDeckLink('${names}',this)">📋 Copy</button>
-        <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 9px" onclick="leaveCardPage(() => upgradeDeck('${names}'))">💰 Cost</button>
+        <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 9px" onclick="copyDeckLink('${names}',this)">📋 Copy</button>
+        <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 9px" onclick="leaveCardPage(() => upgradeDeck('${names}'))">💰 Cost</button>
       </div></div>`; };
-  const deckCard = decks.length ? `<div class="card">${title('🃏 Best decks with it')}
+  const deckCard = decks.length ? `<div class="card">${title('Best decks with it')}
       ${best.map(deckRow).join('') || `<div style="font-size:12px;color:var(--muted)">No top deck with it has ${CARD_PAGE_MIN_GAMES}+ games yet.</div>`}
       <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="cardPageDecks('${esc(c.name)}')">${decks.length === 1 ? 'The top deck' : `All ${decks.length} top decks`} with it →</button>
     </div>` : '';
 
   const { list, games } = metaPairs(P);
   const partners = list.filter(x => (x.a === c.id || x.b === c.id) && x.n >= META_FEW).sort((a, b) => b.n - a.n).slice(0, 6);
-  const pairCard = partners.length ? `<div class="card">${title('🤝 Played together with')}
+  const pairCard = partners.length ? `<div class="card">${title('Played together with')}
       ${partners.map(x => metaRateRow(metaCardOf(String(x.a === c.id ? x.b : x.a)), `in ${mPct(x.n / Math.max(games[c.id] || 1, 1), 0)} of its decks`, x.w / x.n)).join('')}
       ${small('The last column is their win rate together.')}</div>` : '';
 
   let counterCard = '';
   if (decks.length) {
     const C = metaCountersMap();
-    if (!C) counterCard = _metaCounters?.data?.empty ? '' : `<div class="card">${title('🛡️ Counters')}${_metaCounters?.error ? `<div class="error-msg">${esc(_metaCounters.error)}</div>` : '<div class="spinner"></div>'}</div>`;
+    if (!C) counterCard = _metaCounters?.data?.empty ? '' : `<div class="card">${title('Counters')}${_metaCounters?.error ? `<div class="error-msg">${esc(_metaCounters.error)}</div>` : '<div class="spinner"></div>'}</div>`;
     else {
       const k = metaCounterRows(C, c.id);
       // Shown from this card's side: how often its decks win against the other card
       const part = (t, arr) => `<div class="mu-sub">${t}</div>${arr.map(x => metaRateRow(x.c, `${fmtNum(x.n)} games`, 1 - x.rate)).join('')}`;
       const asc = k.rows.sort((a, b) => b.rate - a.rate);
-      if (asc.length >= 10) counterCard = `<div class="card">${title('🛡️ Counters')}
+      if (asc.length >= 10) counterCard = `<div class="card">${title('Counters')}
           ${part('😈 Loses most against', asc.slice(0, 5))}${part('😎 Wins most against', asc.slice(-5).reverse())}
           ${small(`How often decks with ${esc(c.name)} win when the other side plays the card, from ${fmtNum(Math.round(k.games))} games of ${k.decks} top deck${k.decks === 1 ? '' : 's'}.`)}</div>`;
     }
@@ -8738,7 +8727,7 @@ function metaFamiliesHTML(P) {
           <div style="display:flex;align-items:center;gap:8px">
             ${metaDeckStrip(f.core)}
             <div style="width:74px;text-align:right;flex-shrink:0;${metaFew(f.n)}">
-              <div class="${winCls(f.rate)}" style="font-size:14px;font-weight:700">${mPct(f.rate, 0)}<span style="font-size:10px;color:var(--muted);font-weight:500"> ${metaPm(f.rate, f.n)}</span></div>
+              <div class="${winCls(f.rate)}" style="font-family:var(--fd);font-size:19px;line-height:1.1;font-weight:700">${mPct(f.rate, 0)}<span style="font-size:10px;color:var(--muted);font-weight:500"> ${metaPm(f.rate, f.n)}</span></div>
               <div style="font-size:10px;color:var(--muted)">${fmtNum(f.n)} games · ${f.members.length} versions</div>
             </div>
           </div>
@@ -8748,7 +8737,7 @@ function metaFamiliesHTML(P) {
               <span style="font-size:12px;color:var(--muted);white-space:nowrap">${fmtNum(m.d.n)} games</span>
               <span class="${winCls(m.d.rate)}" style="font-weight:700;min-width:56px;text-align:right;white-space:nowrap;${metaFew(m.d.n)}" title="${metaPmTitle(m.d.rate, m.d.n)}">${mPct(m.d.rate, 0)}<span style="font-size:10px;color:var(--muted);font-weight:500"> ${metaPm(m.d.rate, m.d.n)}</span></span>
             </div>`).join('')}
-          <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 10px;margin-top:4px" onclick="metaDecksWith('${esc(f.core.map(c => c.name).join(', '))}')">Decks →</button>
+          <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:3px 10px;margin-top:4px" onclick="metaDecksWith('${esc(f.core.map(c => c.name).join(', '))}')">Decks →</button>
         </div>`).join('')}
       ${!_metaFamAll && fams.length > META_FAMILIES_SHOWN ? `<button class="btn btn-secondary" style="width:100%;margin-top:10px" onclick="metaFamiliesAll()">Show all (${fams.length - META_FAMILIES_SHOWN} more)</button>` : ''}
       <div style="font-size:11px;color:var(--muted);margin-top:6px">± is the range the true win rate likely sits in; faded under ${META_FEW} games.</div>
@@ -9029,7 +9018,7 @@ function newsCardRow([name, kind, lines], at, decks = [], badge = false, impact 
   const img = x ? (x.form === 'evo' ? evoImg(x.c) : x.form === 'hero' ? heroImg(x.c) : x.c.iconUrls?.medium) : troop?.[2];
   return `<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div${x ? ` data-card="${esc(x.c.name)}"` : ''} style="display:flex;gap:10px${x ? ';cursor:pointer' : ''}">
       ${img ? `<img src="${img}" alt="" loading="lazy" decoding="async" style="width:38px;height:46px;object-fit:contain;flex-shrink:0">` : '<span style="width:38px;flex-shrink:0"></span>'}
-      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px"><span style="min-width:0">${esc(name)}${x ? '<span class="cp-go">›</span>' : ''}</span>${at ? `<span style="flex-shrink:0;font-size:12px;font-weight:400;color:var(--muted)">${newsShort(at)}</span>` : ''}</div>${badge || decks.length ? `<div style="margin:2px 0;display:flex;flex-wrap:wrap;gap:4px">${badge ? newsBadge(kind) : ''}${decks.length ? `<span class="badge badge-gold" style="font-size:10px">In your ${decks.join(' and ')} deck</span>` : ''}</div>` : ''}${newsLines(lines, kind)}</div>
+      <div style="flex:1;min-width:0"><div style="font-family:var(--fd);font-size:18px;line-height:1.2;font-weight:700;display:flex;justify-content:space-between;gap:8px"><span style="min-width:0">${esc(name)}${x ? '<span class="cp-go">›</span>' : ''}</span>${at ? `<span style="flex-shrink:0;font-size:12px;font-weight:400;color:var(--muted)">${newsShort(at)}</span>` : ''}</div>${badge || decks.length ? `<div style="margin:2px 0;display:flex;flex-wrap:wrap;gap:4px">${badge ? newsBadge(kind) : ''}${decks.length ? `<span class="badge badge-gold" style="font-size:10px">In your ${decks.join(' and ')} deck</span>` : ''}</div>` : ''}${newsLines(lines, kind)}</div>
     </div>${impact}</div>`;
 }
 // What a change did with top players, folded out under its card like the Cards tab's
@@ -9068,8 +9057,8 @@ function newsSecs() {
   const row = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);color:var(--text);text-decoration:none';
   const news = `<div class="card">
       ${posts.map(p => `<a href="${newsLink(p.url)}" target="_blank" rel="noopener" style="${row}">
-          ${p.img ? `<img src="${newsLink(p.img)}?w=240&amp;fm=webp&amp;q=70" alt="" loading="lazy" decoding="async" style="width:92px;height:54px;object-fit:cover;border-radius:8px;flex-shrink:0;background:var(--surface2)">` : ''}
-          <span style="flex:1;min-width:0"><span style="display:block;font-size:14px;font-weight:600;line-height:1.3">${esc(p.title)}</span><span style="font-size:12px;color:var(--muted)">${newsDay(p.t)}${Date.now() - p.t < 7 * 864e5 ? ' · <b class="text-accent">new</b>' : ''}</span></span>
+          ${p.img ? `<img src="${newsLink(p.img)}?w=240&amp;fm=webp&amp;q=70" alt="" loading="lazy" decoding="async" style="width:92px;height:54px;object-fit:cover;border-radius:3px;flex-shrink:0;background:var(--surface2)">` : ''}
+          <span style="flex:1;min-width:0"><span style="display:block;font-family:var(--fd);font-size:18px;font-weight:700;line-height:1.2">${esc(p.title)}</span><span style="font-size:12px;color:var(--muted)">${newsDay(p.t)}${Date.now() - p.t < 7 * 864e5 ? ' · <b class="text-accent">new</b>' : ''}</span></span>
           <span style="color:var(--muted)">↗</span></a>`).join('')}
       ${d.posts.length > NEWS_SHOWN ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="toggleNews()">${_newsAll ? 'Show fewer' : 'Show older news'}</button>` : ''}
       <div style="font-size:11px;color:var(--muted);margin-top:8px">From Supercell's Clash Royale blog; tap to read it on their site.</div></div>`;
@@ -9087,7 +9076,7 @@ function newsSecs() {
 }
 // A card's balance changes on its page: the last one, the ones before folded away
 function cardPageBalanceHTML(c) {
-  const d = metaNews(), title = '<h3 style="margin-bottom:6px">⚖️ Balance changes</h3>';
+  const d = metaNews(), title = '<h3 style="margin-bottom:6px">Balance changes</h3>';
   if (!d) return _metaNews?.error ? `<div class="card">${title}<div style="font-size:12px;color:var(--muted)">${esc(_metaNews.error)}</div></div>` : '';
   const ups = d.balance || [];
   if (!ups.length) return '';
@@ -9126,7 +9115,7 @@ const troopEffectHTML = (id, at, ups) => effectHTML(d => d[4] && [d[4][id]?.[0] 
 function effectHTML(tally, at, ups) {
   const D = 864e5, days = (_metaHist?.data?.days || []).filter(d => d[1] > 0), A = metaBefore(days, at);
   if (!A || !tally(A)) return '';  // from before it was collected
-  const box = t => `<div style="background:var(--surface2);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12px">${t}</div>`;
+  const box = t => `<div style="background:var(--surface2);border-radius:3px;padding:8px 10px;margin-top:8px;font-size:12px">${t}</div>`;
   const B = metaAfter(days, at, ups);
   if (!B) return at === ups[ups.length - 1] ? box(`<span class="text-muted">Too early to see what it did with top players. Ready around ${metaDay(at + 8 * D)}.</span>`) : '';
   if (!tally(B)) return '';
@@ -9347,7 +9336,7 @@ const META_WIN_CONS = ['Hog Rider', 'Golem', 'X-Bow', 'Mortar', 'Lava Hound', 'G
   'Balloon', 'Miner', 'Goblin Barrel', 'P.E.K.K.A', 'Mega Knight', 'Electro Giant', 'Ram Rider', 'Battle Ram',
   'Royal Hogs', 'Goblin Drill', 'Three Musketeers', 'Elixir Golem', 'Wall Breakers', 'Skeleton Barrel',
   'Goblin Giant', 'Sparky', 'Giant Skeleton', 'Royal Recruits', 'Rune Giant', 'Goblin Machine', 'Boss Bandit'];
-const META_FORM_COLOR = { '': 'var(--blue)', evo: 'var(--purple)', hero: 'var(--accent)' };
+const META_FORM_COLOR = { '': 'var(--blue)', evo: 'var(--purple)', hero: 'var(--hero)' };
 const META_FORM_NAME = { '': 'Plain', evo: 'Evo', hero: 'Hero' };
 let _metaHist = null, _metaHistLoading = false, _metaTrendId = null, _metaScatter = null, _metaTrend = null, _metaTrendMode = 'share';
 const mPct = (v, d = 1) => (v * 100).toFixed(d) + '%';
@@ -9431,7 +9420,7 @@ window.metaScatterHover = function(e) {
   const c = best.c;
   out.innerHTML = `<div style="display:flex;align-items:center;gap:8px">
       <span style="flex:1;min-width:0"><b style="color:var(--text)">${esc(c.name)}</b>${metaFormTag(c.form)} · in ${mPct(c.share)} of decks · <span class="${winCls(c.rate)}" style="font-weight:600">${mPct(c.rate)} win rate</span></span>
-      <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 8px;flex-shrink:0" onclick="metaDecksWith('${esc(c.name)}')">Decks →</button>
+      <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:3px 8px;flex-shrink:0" onclick="metaDecksWith('${esc(c.name)}')">Decks →</button>
     </div>`;
 };
 // Decks view, searched for one card
@@ -10042,7 +10031,7 @@ function metaYouHTML(P) {
     const ordered = metaDeckCards(myKey);
     add('deck', '🃏', 'Your deck', `
       <div class="card">
-        <h3 style="margin-bottom:6px">🃏 Your deck</h3>
+        <h3 style="margin-bottom:6px">Your deck</h3>
         <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${exact
           ? `Top players played this exact deck <b style="color:var(--text)">${fmtNum(exact.n)}</b> times, winning <b class="${exact.rate >= 0.5 ? 'text-green' : 'text-red'}">${Math.round(exact.rate * 100)}%</b>.`
           : `Top players haven't played this exact deck — here's how each card does with them:`}</div>
@@ -10102,7 +10091,7 @@ function metaYouHTML(P) {
   if (todo.length) {
     add('upgrade', '⬆️', 'Cards to upgrade', `
       <div class="card" style="margin-top:12px">
-        <h3 style="margin-bottom:4px">⬆️ Meta cards to upgrade</h3>
+        <h3 style="margin-bottom:4px">Meta cards to upgrade</h3>
         <div style="font-size:12px;color:var(--muted);margin-bottom:6px">The cards top players use most that you haven't maxed. Tap one for the full cost.</div>
         ${todo.map(x => {
           const r = (x.pc.rarity || 'common').toLowerCase(), lvl = toDisplayLevel(r, x.pc.level);
@@ -10165,7 +10154,7 @@ function metaYourGamesHTML(P, prof, mine, exact) {
   const pct = v => mPct(v, 0), num = v => fmtNum(Math.round(v)), dec = v => v.toFixed(1);
   return `
     <div class="card">
-      <h3 style="margin-bottom:4px">📊 Your games with it</h3>
+      <h3 style="margin-bottom:4px">Your games with it</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Your last ${n} game${n === 1 ? '' : 's'} with these eight cards, against ${exact ? 'top players with this exact deck' : 'all top-player decks'}.</div>
       <div style="display:flex;justify-content:flex-end;gap:10px;font-size:11px;color:var(--muted);padding-bottom:3px;border-bottom:1px solid var(--border)"><span style="width:64px;text-align:right">You</span><span style="width:64px;text-align:right">Top players</span></div>
       ${row('Win rate', wins / n, top.rate, pct, true)}
@@ -10285,7 +10274,7 @@ function counterPickHTML(P, data) {
   const art = buildCardArtMap([]);
   const intro = `<div class="card" style="padding:10px 12px">
       <div style="font-size:12px;color:var(--muted);margin-bottom:6px">The cards you lose to most, from your Opponent Cards record:</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px">${weak.map(x => `<span style="display:flex;align-items:center;gap:4px;font-size:12px;background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:3px 8px 3px 4px">
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${weak.map(x => `<span style="display:flex;align-items:center;gap:4px;font-size:12px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;padding:3px 8px 3px 4px">
         ${art[x.name]?.medium ? `<img src="${art[x.name].medium}" alt="" style="width:18px;height:22px;object-fit:contain">` : ''}${esc(x.name)} <span class="text-red">${x.r[0]}–${x.r[1]}</span></span>`).join('')}</div>
     </div>`;
   if (!picks.length) return head + intro + `<div style="font-size:12px;color:var(--muted);margin:0 0 12px">No top deck has played these cards ${COUNTER_MIN_GAMES}+ times yet.</div>`;
@@ -10305,10 +10294,10 @@ const FINISH_MAX = 4;
 let _finishIds = [];
 function deckFinisherHTML(P) {
   return `<div class="card" style="margin-top:4px">
-      <h3 style="margin-bottom:6px">🧩 Deck finisher</h3>
+      <h3 style="margin-bottom:6px">Deck finisher</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Pick up to ${FINISH_MAX} cards you want to play — the top-player decks with all of them, best fit for your cards first.</div>
       <input type="search" id="finish-search" placeholder="🔍 Add a card…" autocomplete="off" oninput="finishSearch(this.value)"
-        style="width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:9px 12px;font-size:14px;font-family:'Inter',sans-serif">
+        style="width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:9px 12px;font-size:14px;font-family:'Inter',sans-serif">
       <div id="finish-sugg"></div>
     </div>
     <div id="finish-box">${deckFinisherBox(P)}</div>`;
@@ -10341,7 +10330,7 @@ function deckFinisherBox(P) {
   const art = buildCardArtMap([]);
   const chips = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px">${_finishIds.map(id => {
     const c = allCards.find(x => x.id === id);
-    return `<button class="btn btn-secondary btn-sm" style="font-size:12px;padding:4px 10px" onclick="finishDrop(${id})" title="Remove">${esc(c?.name || id)} ✕</button>`;
+    return `<button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 10px" onclick="finishDrop(${id})" title="Remove">${esc(c?.name || id)} ✕</button>`;
   }).join('')}</div>`;
   const data = window._currentProfile?.data;
   const owned = Object.fromEntries((data?.cards || []).map(c => [c.id, c]));
@@ -10522,7 +10511,7 @@ function warSetHTML(P, data) {
     : _metaWar?.error ? `War games couldn't be loaded (${esc(_metaWar.error)}) — using top ranked decks.` : 'Loading war games…';
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">⚔️ War decks</h3>
+      <h3 style="margin-bottom:6px">War decks</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${_warSize} decks without a card in two of them, from your unlocked cards. Ranked by win rate (pulled toward 50% for decks with few games), minus ${Math.round(WAR_LEVEL_PENALTY * 100)} points per level your cards sit below the level the deck is usually played at — war has no level cap. ${note}</div>
       ${sizeChips}
       <div class="filter-bar" style="margin-bottom:10px">
@@ -10535,8 +10524,8 @@ function warSetHTML(P, data) {
             <div style="font-size:11px;color:var(--muted);margin-bottom:6px"><b style="color:var(--text)">Deck ${i + 1}</b> · ${d.src === 'war' ? `war: ${fmtNum(d.n)} games, usually at level ${d.level?.toFixed(1) ?? '?'}` : `ranked top decks: ${fmtNum(d.n)} games`} · <span class="${wr >= 50 ? 'text-green' : 'text-red'}">${wr}%</span> · your avg level ${d.mine.toFixed(1)}${d.missing.length ? ` · <span class="text-red">no ${d.missing.map(c => `${c.form === 'evo' ? 'Evo' : 'Hero'} ${esc(c.name)}`).join(', ')}</span>` : ''}</div>
             <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px">${d.cards.map(c => deckTileHTML(c.name, c.form, art[c.name], 'deck-list-tile')).join('')}</div>
             <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px">
-              <button class="btn btn-secondary btn-sm" style="width:100%;font-size:11px;padding:6px 8px;justify-content:center" onclick="copyDeckLink('${esc(names)}', this)">📋 Copy Deck</button>
-              <button class="btn btn-secondary btn-sm" style="width:100%;font-size:11px;padding:6px 8px;justify-content:center" onclick="upgradeDeck('${esc(names)}')">💰 Upgrade Cost</button>
+              <button class="btn btn-secondary btn-sm" style="width:100%;font-size:15px;padding:6px 8px;justify-content:center" onclick="copyDeckLink('${esc(names)}', this)">📋 Copy Deck</button>
+              <button class="btn btn-secondary btn-sm" style="width:100%;font-size:15px;padding:6px 8px;justify-content:center" onclick="upgradeDeck('${esc(names)}')">💰 Upgrade Cost</button>
               ${starBtnHTML(d.cards.map(c => ({ name: c.name, form: c.form })), `War set · ${wr}% win rate`)}
             </div>
           </div>`;
@@ -10573,7 +10562,7 @@ function boatDecksHTML(W, owned, lvl, data, sizeChips) {
     : 'Loading boat attacks…';
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">⚔️ War decks</h3>
+      <h3 style="margin-bottom:6px">War decks</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Boat attack decks you can build: an attack counts as won when it destroys at least one tower. Ranked by win rate (pulled toward the average for decks with few attacks), minus ${Math.round(WAR_LEVEL_PENALTY * 100)} points per level your cards sit below the level the deck is usually played at. ${note}</div>
       ${sizeChips}
       ${!list.length ? (B?.attacks ? `<div style="font-size:12px;color:var(--muted)">No boat deck with ${BOAT_MIN_ATTACKS}+ attacks uses only cards you've unlocked yet.</div>` : '')
@@ -10583,8 +10572,8 @@ function boatDecksHTML(W, owned, lvl, data, sizeChips) {
             <div style="font-size:11px;color:var(--muted);margin-bottom:6px"><b style="color:var(--text)">#${i + 1}</b> · ${fmtNum(d.n)} attacks by ${fmtNum(d.p)} player${d.p === 1 ? '' : 's'} · <span class="${rateCls(d.w / d.n)}">${pc(d.w, d.n)} won</span> · ${(d.t / d.n).toFixed(1)} towers each${d.fn && d.fn < d.n ? ` · untouched boats ${pc(d.fw, d.fn)}` : ''} · usually level ${d.v?.toFixed(1) ?? '?'}, yours ${d.my.toFixed(1)}${d.missing.length ? ` · <span class="text-red">no ${d.missing.map(c => `${c.form === 'evo' ? 'Evo' : 'Hero'} ${esc(c.name)}`).join(', ')}</span>` : ''}${d.own ? ` · <b style="color:var(--text)">you: ${d.own[1]}/${d.own[0]}</b>` : ''}</div>
             <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px">${d.cards.map(c => deckTileHTML(c.name, c.form, art[c.name], 'deck-list-tile')).join('')}</div>
             <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px">
-              <button class="btn btn-secondary btn-sm" style="width:100%;font-size:11px;padding:6px 8px;justify-content:center" onclick="copyDeckLink('${esc(names)}', this)">📋 Copy Deck</button>
-              <button class="btn btn-secondary btn-sm" style="width:100%;font-size:11px;padding:6px 8px;justify-content:center" onclick="upgradeDeck('${esc(names)}')">💰 Upgrade Cost</button>
+              <button class="btn btn-secondary btn-sm" style="width:100%;font-size:15px;padding:6px 8px;justify-content:center" onclick="copyDeckLink('${esc(names)}', this)">📋 Copy Deck</button>
+              <button class="btn btn-secondary btn-sm" style="width:100%;font-size:15px;padding:6px 8px;justify-content:center" onclick="upgradeDeck('${esc(names)}')">💰 Upgrade Cost</button>
               ${starBtnHTML(d.cards.map(c => ({ name: c.name, form: c.form })), `Boat attacks · ${pc(d.w, d.n)} won`)}
             </div>
           </div>`;
@@ -10777,7 +10766,7 @@ async function loadCountryBoard(id) {
 function pastSeasonHTML(id, players) {
   const s = pastSeasons(), i = s.indexOf(id), at = n => players[n - 1]?.[4];
   const bar = `<div class="season-bar"><button onclick="setMetaCountry('${s[i + 1] || ''}')" aria-label="Season before"${s[i + 1] ? '' : ' disabled'}>‹</button><button onclick="openMetaFilters()">${pastSeasonName(id)}</button><button onclick="setMetaCountry('${s[i - 1] || ''}')" aria-label="Season after"${s[i - 1] ? '' : ' disabled'}>›</button></div>`;
-  return bar + `<div class="card" style="padding:12px"><div style="display:flex;gap:6px;text-align:center">${[1, 10, 100, 1000].filter(n => at(n)).map(n => `<div style="flex:1"><div style="font-weight:700;font-size:16px" class="text-accent">${fmtNum(at(n))}</div><div style="font-size:11px;color:var(--muted)">#${fmtNum(n)}</div></div>`).join('')}</div></div>`
+  return bar + `<div class="card" style="padding:12px"><div style="display:flex;gap:6px;text-align:center">${[1, 10, 100, 1000].filter(n => at(n)).map(n => `<div style="flex:1"><div style="font:italic 800 25px/1.05 var(--fd)" class="text-accent">${fmtNum(at(n))}</div><div style="font-size:11px;color:var(--muted)">#${fmtNum(n)}</div></div>`).join('')}</div></div>`
     + metaModeRankHTML(players, { name: `the ${pastSeasonName(id)} season` });
 }
 function metaCountryHTML(id) {
@@ -11054,7 +11043,7 @@ window.setClanView = function(v) {
   document.getElementById('clan-view').style.display = v === 'clan' ? '' : 'none';
   document.getElementById('tourn-view').style.display = v === 'tourn' ? '' : 'none';
   document.getElementById('rank-view').style.display = v === 'rank' ? '' : 'none';
-  document.getElementById('clan-title').textContent = { tourn: '🏆 Tournament', rank: '🏅 Clan leaderboards' }[v] || '🛡 Clan';
+  document.getElementById('clan-title').textContent = { tourn: 'Tournament', rank: 'Clan leaderboards' }[v] || 'Clan';
   if (v === 'rank') drawClanRank();
   updateClanSearch();
 };
@@ -11124,7 +11113,7 @@ function tournamentHTML(t) {
   const typeText = { open: 'Open', passwordProtected: 'Private (password)' }[t.type] || t.type || '';
   return `<div class="card">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
-        <h3 style="margin:0;min-width:0;overflow-wrap:anywhere">🏆 ${esc(t.name || t.tag)}</h3>
+        <h3 style="margin:0;min-width:0;overflow-wrap:anywhere">${esc(t.name || t.tag)}</h3>
         ${tournStatusBadge(t)}
       </div>
       <div style="font-size:12px;color:var(--muted);margin:4px 0 8px">${esc(t.tag)} · ${tournTimeText(t)}</div>
@@ -11141,7 +11130,7 @@ function tournamentHTML(t) {
       <h3 style="margin-bottom:8px">Standings <span style="font-weight:400;font-size:12px;color:var(--muted)">· ${members.length}</span></h3>
       ${members.length ? members.map(m => {
         const label = mine.has(m.tag) ? 'You' : friends.has(m.tag) ? 'Friend' : '';
-        return `<div class="stat-row" style="cursor:pointer${label ? ';background:rgba(232,184,75,0.08);border-radius:8px;padding-left:6px;padding-right:6px' : ''}" onclick="viewFriend('${esc(m.tag)}')">
+        return `<div class="stat-row" style="cursor:pointer${label ? ';background:var(--badge-gold);border-radius:3px;padding-left:6px;padding-right:6px' : ''}" onclick="viewFriend('${esc(m.tag)}')">
           <span class="stat-label" style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
             <span class="text-muted" style="font-size:12px">#${m.rank ?? '–'}</span> <span style="color:var(--text);font-weight:600">${esc(m.name || m.tag)}</span>
             ${label ? `<span class="badge badge-gold" style="font-size:10px;margin-left:4px">${label}</span>` : ''}
@@ -11322,7 +11311,7 @@ function clanHeaderHTML(data) {
       <div style="flex:1;min-width:0">
         <div class="flex-between" style="gap:10px">
           <button class="ph-name" onclick="linkMenu(event,'clan','${esc(data.tag)}')" title="Clan tag and link"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
-          <span title="Clan score" style="color:var(--accent);font-weight:700;font-size:15px;flex-shrink:0">🏆 ${fmtNum(data.clanScore)}</span>
+          <span class="sb-troph" style="flex-shrink:0"><small>Clan score</small>${fmtNum(data.clanScore)}</span>
         </div>
         <div class="ph-sub">${sub}</div>
         ${data.description ? `<div class="clan-about" role="button" tabindex="0" onclick="this.classList.toggle('open')" title="Tap to read it all">${esc(data.description)}</div>` : ''}
@@ -11330,7 +11319,7 @@ function clanHeaderHTML(data) {
     </div>`;
 }
 
-const CLAN_SELECT_STYLE = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
+const CLAN_SELECT_STYLE = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
 
 window.clanTab = async function(name) {
   _clanTab = name;
@@ -11393,7 +11382,7 @@ function clanToolsHTML() {
           <span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)">
             <input type="number" inputmode="numeric" min="1" max="${AWAY_MAX}" step="1" value="${awayAfter()}"
               onchange="setClanTool('awayAfter', clampAway(this.value))" onkeydown="if(event.key==='Enter')this.blur()"
-              style="width:64px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:5px 10px;font-size:13px;font-family:'Inter',sans-serif;text-align:center">
+              style="width:64px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:5px 10px;font-size:13px;font-family:'Inter',sans-serif;text-align:center">
             days away
           </span>
         </div>` : ''}`).join('')}
@@ -11422,18 +11411,18 @@ function decksLeftHTML(ours) {
   const left = _clanMembers.map(m => ({ name: m.name, tag: m.tag, left: WAR_DECKS_PER_DAY - (parts[m.tag]?.decksUsedToday || 0) }))
     .filter(r => r.left > 0)
     .sort((a, b) => b.left - a.left || a.name.localeCompare(b.name));
-  if (!left.length) return `<div class="card"><h3 style="margin-bottom:4px">⏳ Decks Left Today</h3><div class="text-green" style="font-size:13px">✓ Everyone has played all ${WAR_DECKS_PER_DAY} decks today.</div></div>`;
+  if (!left.length) return `<div class="card"><h3 style="margin-bottom:4px">Decks Left Today</h3><div class="text-green" style="font-size:13px">✓ Everyone has played all ${WAR_DECKS_PER_DAY} decks today.</div></div>`;
   const decks = left.reduce((s, r) => s + r.left, 0);
   _decksLeftText = `War decks still to play today (${decks}): ` + left.map(r => `${r.name} ${r.left}`).join(', ');
   return `
     <div class="card">
       <div class="flex-between" style="margin-bottom:4px">
-        <h3 style="margin:0">⏳ Decks Left Today</h3>
+        <h3 style="margin:0">Decks Left Today</h3>
         <button class="btn btn-secondary btn-sm" onclick="copyDecksLeft(this)">📋 Copy list</button>
       </div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${left.length} member${left.length === 1 ? '' : 's'} · ${decks} deck${decks === 1 ? '' : 's'} still to play</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">
-        ${left.map(r => `<span onclick="viewFriend('${esc(r.tag)}')" style="cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:4px 10px;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)} <b style="color:${r.left === WAR_DECKS_PER_DAY ? 'var(--red)' : 'var(--accent)'}">${r.left}</b></span>`).join('')}
+        ${left.map(r => `<span onclick="viewFriend('${esc(r.tag)}')" style="cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:3px;padding:4px 10px;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)} <b style="color:${r.left === WAR_DECKS_PER_DAY ? 'var(--red)' : 'var(--accent)'}">${r.left}</b></span>`).join('')}
       </div>
     </div>`;
 }
@@ -11468,7 +11457,7 @@ function participationHTML(log, tag) {
   const color = p => p >= 0.9 ? 'var(--green)' : p >= 0.5 ? 'var(--accent)' : 'var(--red)';
   return `
     <div class="card">
-      <h3 style="margin-bottom:4px">📋 War Participation</h3>
+      <h3 style="margin-bottom:4px">War Participation</h3>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Decks used in the last ${races} race${races === 1 ? '' : 's'}, out of ${WAR_DECKS_PER_RACE} for each race they were in the clan for</div>
       <div class="seg" style="margin-bottom:6px">
         <button class="${_partSort === 'low' ? 'active' : ''}" onclick="setPartSort('low')">Lowest first</button>
@@ -11480,7 +11469,7 @@ function participationHTML(log, tag) {
             <span style="display:block;color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</span>
             <span style="font-size:11px">${r.races ? `🃏 ${r.decks} / ${r.races * WAR_DECKS_PER_RACE} · ${r.races} race${r.races === 1 ? '' : 's'} · ⭐ ${fmtNum(Math.round(r.fame / r.races))} a race` : 'Joined after the last race'}</span>
           </span>
-          <span style="font-weight:700;font-size:15px;flex-shrink:0;margin-left:8px;color:${r.pct == null ? 'var(--muted)' : color(r.pct)}">${r.pct == null ? '—' : Math.round(r.pct * 100) + '%'}</span>
+          <span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2;flex-shrink:0;margin-left:8px;color:${r.pct == null ? 'var(--muted)' : color(r.pct)}">${r.pct == null ? '—' : Math.round(r.pct * 100) + '%'}</span>
         </div>`).join('')}
       ${rows.length > shown.length ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px" onclick="setPartAll()">Show all ${rows.length}</button>` : ''}
     </div>`;
@@ -11541,7 +11530,7 @@ const RACE_FINISH_FAME = 10000;
 function clanStandingRow(c, rank, ourTag, extra = '', showBar = false) {
   const badge = clanBadgeUrl(c.badgeId);
   const ours = c.tag === ourTag;
-  return `<div class="stat-row" style="${ours ? 'background:rgba(232,184,75,0.08);border-radius:8px;padding-left:6px;padding-right:6px' : ''}">
+  return `<div class="stat-row" style="${ours ? 'background:var(--badge-gold);border-radius:3px;padding-left:6px;padding-right:6px' : ''}">
     <span class="stat-label" style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
       <span style="color:var(--muted);font-size:12px;width:18px">#${rank}</span>
       ${badge ? `<img src="${badge}" alt="" style="width:22px;height:26px;object-fit:contain;flex-shrink:0">` : ''}
@@ -11624,9 +11613,9 @@ function raceForecastHTML(race, tag) {
     : `<span class="text-accent">🏁 ${x.finishDay === today ? 'today' : x.finishDay === today + 1 ? 'tomorrow' : `day ${x.finishDay}`}</span>`;
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">📈 Forecast</h3>
+      <h3 style="margin-bottom:6px">Forecast</h3>
       ${pass ? `<div style="font-size:13px;margin-bottom:8px">${pass}</div>` : ''}
-      ${order.map(x => `<div class="stat-row" style="${x === ours ? 'background:rgba(232,184,75,0.08);border-radius:8px;padding-left:6px;padding-right:6px' : ''}">
+      ${order.map(x => `<div class="stat-row" style="${x === ours ? 'background:var(--badge-gold);border-radius:3px;padding-left:6px;padding-right:6px' : ''}">
         <span class="stat-label" style="min-width:0;flex:1">
           <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${x === ours ? 'color:var(--accent);font-weight:700' : 'color:var(--text)'}">${esc(x.c.name)}</span>
           <span style="font-size:11px">Today ${fmtNum(x.today)} medals · ${x.decks} deck${x.decks === 1 ? '' : 's'} · ~${fmtNum(Math.round(x.expected / 100) * 100)} expected</span>
@@ -11649,7 +11638,7 @@ function riverRaceHTML(race, tag) {
     ${clanTools().decksLeft && race.periodType !== 'training' ? decksLeftHTML(ours) : ''}
     <div class="card">
       <div class="flex-between" style="margin-bottom:6px">
-        <h3 style="margin:0">⛵ River Race</h3>
+        <h3 style="margin:0">River Race</h3>
         <span style="font-size:12px;color:var(--muted)">Week ${(race.sectionIndex||0) + 1} · ${raceDayLabel(race)}</span>
       </div>
       ${standings.map((c, i) => c.tag === tag ? clanStandingRow(c, i + 1, tag, '', !isColosseum) : `
@@ -11660,7 +11649,7 @@ function riverRaceHTML(race, tag) {
     </div>
     ${race.periodType !== 'training' && (race.periodIndex || 0) % 7 >= 3 ? raceForecastHTML(race, tag) : ''}
     <div class="card">
-      <h3 style="margin-bottom:6px">🃏 Member Attacks</h3>
+      <h3 style="margin-bottom:6px">Member Attacks</h3>
       <div id="war-members">${warMembersHTML(ours, race)}</div>
     </div>`;
 }
@@ -11676,10 +11665,10 @@ function rivalScoutHTML(c, race) {
   const week = parts.reduce((s, p) => s + (p.decksUsed || 0), 0);
   const warDay = race.periodType !== 'training' && (race.periodIndex || 0) % 7 >= 3;
   const top = [...parts].sort((a, b) => (b.fame || 0) - (a.fame || 0)).slice(0, 5);
-  return `<div style="margin:2px 0 8px;padding:8px 10px;background:var(--surface2);border-radius:10px;font-size:12px">
+  return `<div style="margin:2px 0 8px;padding:8px 10px;background:var(--surface2);border-radius:3px;font-size:12px">
     ${warDay ? ovRow('Decks used today', `${fmtNum(today)} <span class="text-muted">· ${attacked} player${attacked === 1 ? '' : 's'}${c.periodPoints && today ? ` · ~${fmtNum(Math.round(c.periodPoints / today))} medals each` : ''}</span>`) : ''}
     ${ovRow('Decks this week', `${fmtNum(week)} <span class="text-muted">· ${parts.length} player${parts.length === 1 ? '' : 's'} took part</span>`)}
-    ${top.length ? `<div style="margin:6px 0 2px;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px">Top attackers</div>
+    ${top.length ? `<div style="margin:6px 0 2px;font-weight:700;font-family:var(--fd);font-size:17px;line-height:1.2;">Top attackers</div>
     ${top.map(p => `<div class="stat-row" style="cursor:pointer" onclick="event.stopPropagation();viewFriend('${esc(p.tag)}')">
       <span class="stat-label" style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)">${esc(p.name)}</span>
       <span style="flex-shrink:0;margin-left:8px">⭐ ${fmtNum(p.fame || 0)}${warDay ? ` · <span style="color:${p.decksUsedToday >= 4 ? 'var(--green)' : p.decksUsedToday ? 'var(--accent)' : 'var(--red)'}">${p.decksUsedToday || 0}/4</span>` : ''}</span>
@@ -11715,7 +11704,7 @@ function warMembersHTML(ours, race) {
           <span style="display:block;color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</span>
           <span style="font-size:11px">🃏 ${r.decksUsed} this week · ⭐ ${fmtNum(r.fame)} fame${r.boatAttacks ? ` · ⛵ ${r.boatAttacks}` : ''}</span>
         </span>
-        <span style="font-weight:700;font-size:15px;color:${todayColor(r.decksUsedToday)};flex-shrink:0;margin-left:8px">${r.decksUsedToday}/4</span>
+        <span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2;color:${todayColor(r.decksUsedToday)};flex-shrink:0;margin-left:8px">${r.decksUsedToday}/4</span>
       </div>`).join('')}`;
 }
 window.setWarSort = function(v) {
@@ -11750,7 +11739,7 @@ function warMvpHTML(log, tag) {
   const shown = _mvpAll ? rows : rows.slice(0, MVP_SHOWN);
   const rising = rows.filter(r => r.trend > 0).sort((a, b) => b.trend - a.trend)[0];
   return `<div class="card">
-      <h3 style="margin-bottom:6px">🏅 War MVPs <span style="font-weight:400;font-size:12px;color:var(--muted)">· last ${log.length} races</span></h3>
+      <h3 style="margin-bottom:6px">War MVPs <span style="font-weight:400;font-size:12px;color:var(--muted)">· last ${log.length} races</span></h3>
       ${rising && rising.trend >= 100 ? `<div style="font-size:12px;margin-bottom:6px">📈 Most improved: <b>${esc(rising.name)}</b> <span class="text-green">+${fmtNum(Math.round(rising.trend))}</span> fame a race lately</div>` : ''}
       ${shown.map((r, i) => `<div class="stat-row" style="cursor:pointer" onclick="viewFriend('${esc(r.tag)}')">
         <span class="stat-label" style="min-width:0;flex:1">
@@ -11808,7 +11797,7 @@ function warHistoryHTML(log, tag) {
         <div id="${id}-max" style="display:none;margin-top:8px">
           ${standings.map(s => clanStandingRow(s.clan, s.rank, tag,
             `<span class="${(s.trophyChange||0) >= 0 ? 'text-green' : 'text-red'}" style="font-size:11px">${(s.trophyChange||0) >= 0 ? '+' : ''}${s.trophyChange||0} 🏆</span>`)).join('')}
-          <div style="margin:12px 0 4px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px">Members (${parts.length})</div>
+          <div style="margin:12px 0 4px;font-family:var(--fd);font-size:17px;line-height:1.2;font-weight:700;">Members (${parts.length})</div>
           ${parts.length ? parts.map(p => `
             <div class="stat-row">
               <span class="stat-label" style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${memberTags.has(p.tag) ? 'color:var(--text)' : ''}">${esc(p.name)}${memberTags.has(p.tag) ? '' : ' <span style="font-size:10px">(left)</span>'}</span>
@@ -11851,7 +11840,7 @@ function memberRowsHTML(members, sort, highlightTag = '', markAway = false) {
       <div class="member-stats">
         <div${m.trophies >= ROAD_END ? ' title="The clan list stops at 14,000; the profile shows the rest"' : ''}>🏆 ${fmtNum(m.trophies)}${m.trophies >= ROAD_END ? '+' : ''}</div>
         <div style="color:var(--muted);font-size:12px">${fmtNum(m.donations)} donations</div>
-        <div style="color:var(--blue);font-size:11px;margin-top:2px">View profile →</div>
+        <div style="color:var(--muted);font-size:15px;line-height:1.1">View profile ›</div>
       </div>
     </div>`;
   }).join('');
