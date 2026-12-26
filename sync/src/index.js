@@ -15,11 +15,23 @@ const CODE_RE = /^[a-z0-9]{4}(-[a-z0-9]{4}){3}$/;
 const MAX_BODY = 20 * 1024 * 1024;
 const CHUNK = 400000;   // characters per stored row (a row holds at most 2 MB)
 
+// Card art for the app's share pictures: Supercell's image host sends no CORS header,
+// so a page may show its images but not draw them into a picture. Card images only.
+const IMG_RE = /^https:\/\/api-assets\.clashroyale\.com\/[\w-]+\/\d+\/[\w-]+\.png$/;
+async function cardImage(req, u) {
+  if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  if (!IMG_RE.test(u)) return json({ error: 'Not a card image' }, 400);
+  const res = await fetch(u, { cf: { cacheEverything: true, cacheTtl: 604800 } });
+  if (!res.ok || !(res.headers.get('Content-Type') || '').startsWith('image/')) return json({ error: 'No image' }, 404);
+  return new Response(res.body, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800', ...CORS } });
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const url = new URL(req.url);
     if (url.pathname === '/') return json({ ok: true, service: 'max-royale-sync' });
+    if (url.pathname === '/img') return cardImage(req, url.searchParams.get('u') || '');
     const m = url.pathname.match(/^\/s\/([^/]+)$/);
     if (!m) return json({ error: 'Not found' }, 404);
     const code = decodeURIComponent(m[1]).toLowerCase();
