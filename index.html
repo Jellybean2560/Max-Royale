@@ -298,10 +298,18 @@
   .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 
   /* ── Stat row ── */
-  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .stat-row { font-family: var(--fd); display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
   .stat-row:last-child { border-bottom: none; }
-  .stat-label { color: var(--muted); font-size: 14px; }
+  .stat-label { color: var(--muted); font-family: var(--fd); font-size: 17px; line-height: 1.2; }
+  .stat-label > span[style*="display:block"] { line-height: 1.1; }
+  .stat-label > span[style*="display:block"] + span { display: block; }  /* else the line keeps the row's full height */
+  /* small print inside a list row: the condensed font needs a bigger size to read the same */
+  :is(.mu-row, .stat-row, .cmp-row) [style*="font-size:9px"], :is(.mu-row, .stat-row, .cmp-row) [style*="font-size:10px"] { font-size: 13px !important; }
+  :is(.mu-row, .stat-row, .cmp-row) [style*="font-size:11px"] { font-size: 14px !important; line-height: 1.15; }
+  :is(.mu-row, .stat-row, .cmp-row) [style*="font-size:12px"] { font-size: 15px !important; }
+  :is(.mu-row, .stat-row, .cmp-row) [style*="font-size:13px"] { font-size: 17px !important; }
   .stat-value { font-weight: 600; }
+  .stat-value { text-align: right; }
   .stat-row > strong, .stat-value { font-family: var(--fd); font-size: 18px; line-height: 1.2; font-weight: 700; }
   /* Overview numbers that open the matching list (ovGo) */
   .ov-link { cursor: pointer; }
@@ -362,31 +370,31 @@
   @media (prefers-reduced-motion: reduce) { img.ld-fade { animation: none; } }
   .ph-updated.stale { color: var(--accent); }
   /* Compare tab: label | you | them */
-  .cmp-row { display: grid; grid-template-columns: minmax(0,1fr) 76px 76px; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; align-items: center; }
+  .cmp-row { display: grid; grid-template-columns: minmax(0,1fr) 76px 76px; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-family: var(--fd); font-size: 17px; line-height: 1.15; align-items: center; }
   .cmp-row > span:not(:first-child) { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cmp-head { font-family: var(--fd); font-size: 16px; color: var(--muted); font-weight: 500; }
   .cmp-road { grid-template-columns: minmax(0,1fr) 94px 94px; }
-  .cmp-road small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .cmp-road small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 2px; }
   .cmp-road small.cmp-win { color: var(--green); }
   .cmp-card { grid-template-columns: 30px minmax(0,1fr) 52px 52px; }
   .cmp-card > span:nth-child(2) { text-align: left; }
   .cmp-card img { width: 30px; height: 36px; object-fit: contain; display: block; }
   .cmp-win { color: var(--green); font-weight: 700; }
   /* Opponent-card matchups */
-  .mu-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .mu-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--border); font-family: var(--fd); font-size: 17px; line-height: 1.15; }
   .mu-row img { width: 26px; height: 32px; object-fit: contain; flex-shrink: 0; }
   .mu-row .mu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dr-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .dr-table th { font-weight: 600; color: var(--muted); font-size: 11px; text-align: right; padding: 4px 2px; border-bottom: 1px solid var(--border); }
+  .dr-table { width: 100%; border-collapse: collapse; font-family: var(--fd); font-size: 16px; line-height: 1; }
+  .dr-table th { font-weight: 600; color: var(--muted); font-size: 15px; text-align: right; padding: 4px 2px; border-bottom: 1px solid var(--border); }
   .dr-table td { text-align: right; padding: 5px 2px; border-bottom: 1px solid var(--border); white-space: nowrap; }
   .dr-table th:first-child, .dr-table td:first-child { text-align: left; white-space: normal; }
   .dr-table tr.dr-me td { color: var(--accent); font-weight: 700; }
-  details.dr-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 8px 0; list-style: none; display: flex; justify-content: space-between; }
+  details.dr-fold > summary { cursor: pointer; font-family: var(--fd); font-size: 17px; line-height: 1; font-weight: 700; padding: 8px 0; list-style: none; display: flex; justify-content: space-between; }
   details.dr-fold > summary::-webkit-details-marker { display: none; }
   details.dr-fold > summary::after { content: '▼'; font-size: 10px; color: var(--muted); }
   details.dr-fold[open] > summary::after { content: '▲'; }
   .mu-sub { font-family: var(--fd); font-size: 19px; line-height: 1.15; font-weight: 700; color: var(--text); margin: 10px 0 2px; }
-  .meta-more-btn { display: block; width: 100%; margin-top: 8px; background: none; border: none; border-top: 1px solid var(--border); padding: 7px 0 0; color: var(--blue); font-family: 'Inter', sans-serif; font-size: 12px; text-align: left; cursor: pointer; }
+  .meta-more-btn { display: block; width: 100%; margin-top: 8px; background: none; border: none; border-top: 1px solid var(--border); padding: 7px 0 0; color: var(--accent); font-family: var(--fd); font-size: 16px; line-height: 1.1; text-align: left; cursor: pointer; }
   .acct-chip { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius:3px; padding: 6px 12px; font-size: 13px; font-family: 'Inter', sans-serif; cursor: pointer; }
 
   /* ── Card grid ── */
@@ -532,7 +540,7 @@
   .switch { appearance: none; -webkit-appearance: none; width: 40px; height: 22px; margin: 0; border-radius: 11px; background: var(--surface3); border: 1px solid var(--border); position: relative; cursor: pointer; flex-shrink: 0; transition: background .2s; }
   .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
   .switch:checked { background: var(--lime); border-color: var(--lime); }
-  .switch:checked::after { transform: translateX(18px); background: #1a1a2e; }
+  .switch:checked::after { transform: translateX(18px); background: var(--ink); }
 
   /* ── Misc ── */
   .flex-row { display: flex; align-items: center; gap: 10px; }
@@ -664,7 +672,7 @@
       </div>
       <div id="rank-view" style="display:none">
         <div class="seg" id="rank-kind">
-          <button class="active" data-v="clanwars" onclick="setClanRank('kind','clanwars')">⚔️ War trophies</button>
+          <button class="active" data-v="clanwars" onclick="setClanRank('kind','clanwars')">War trophies</button>
           <button data-v="clans" onclick="setClanRank('kind','clans')">🏆 Clan score</button>
         </div>
         <div class="flex-row" style="gap:8px;margin-bottom:10px">
@@ -731,27 +739,27 @@
 
   <!-- ═══════════════ BOTTOM NAV ═══════════════ -->
   <nav id="nav">
-    <button class="nav-btn active" id="nav-lookup" onclick="goTo('lookup')">
+    <button class="nav-btn active" id="nav-lookup" onclick="dropLinks();goTo('lookup')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       Player
     </button>
-    <button class="nav-btn" id="nav-upgrade" onclick="goUpgrade()">
+    <button class="nav-btn" id="nav-upgrade" onclick="dropLinks();goUpgrade()">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="6" y="4" width="12" height="5" rx="1"/><line x1="9" y1="13" x2="9" y2="20"/><line x1="6" y1="16.5" x2="12" y2="16.5"/><line x1="14" y1="15" x2="19" y2="15"/><line x1="14" y1="19" x2="19" y2="19"/></svg>
       Upgrade
     </button>
-    <button class="nav-btn" id="nav-meta" onclick="goTo('meta')">
+    <button class="nav-btn" id="nav-meta" onclick="dropLinks();goTo('meta')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="20" x2="20" y2="20"/><rect x="5" y="11" width="3" height="6" rx="1"/><rect x="10.5" y="5" width="3" height="12" rx="1"/><rect x="16" y="8" width="3" height="9" rx="1"/></svg>
       Meta
     </button>
-    <button class="nav-btn" id="nav-clan" onclick="goTo('clan')">
+    <button class="nav-btn" id="nav-clan" onclick="dropLinks();goTo('clan')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3L4 7v5c0 5.25 3.5 10.15 8 11.5 4.5-1.35 8-6.25 8-11.5V7l-8-4z"/></svg>
       Clan
     </button>
-    <button class="nav-btn" id="nav-friends" onclick="goTo('friends')">
+    <button class="nav-btn" id="nav-friends" onclick="dropLinks();goTo('friends')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       Friends
     </button>
-    <button class="nav-btn" id="nav-news" onclick="goTo('news')">
+    <button class="nav-btn" id="nav-news" onclick="dropLinks();goTo('news')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 8h4v10a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18V4h14v14a2.5 2.5 0 0 0 1.5 2.3"/><rect x="6.5" y="7.5" width="7" height="4.5"/><line x1="6.5" y1="15.5" x2="13.5" y2="15.5"/></svg>
       News
     </button>
@@ -1315,7 +1323,7 @@ function openPopMenu(under, html, cls = '') {
   _tabMenu = back;
   // Android Back closes it. The entry keeps the modal's own state (its depth), so
   // popping it never steps back through the modal's profiles.
-  history.pushState({ ...history.state, tabMenu: true }, '');
+  pushNav({ tabMenu: true });
 }
 // A card chosen from pictures with a search box, instead of a long list of names.
 // opts: { items: [{ id, name, img, note }], sel, under: () => the element to open
@@ -1356,6 +1364,150 @@ window.pickTab = function(scope, name) {
   if (scope === 'f') friendTab(name); else if (scope === 'm') setMetaView(name); else switchTab(name);
 };
 window.addEventListener('popstate', removeTabMenu);
+
+// ── Quick links: a tap that takes you somewhere else in the app (an Overview number →
+// the Cards tab, a card's "See in Decks tab", a rival clan) remembers the place it was
+// tapped, so the phone's Back button returns there: screen, tab, filters, scroll, and
+// the profile or card page that was open. Every link function starts with goLink(),
+// before it changes anything. The profile's and card page's own history entries stay
+// under the link's; their state is put away in _links until Back. The bottom bar and
+// the tab buttons aren't links: the bar forgets them (dropLinks).
+// Every entry carries pos, how many this page load has put on the history.
+let _links = [], _linking = false, _friendOpens = 0;
+const navPos = (st = history.state) => st?.navSession === _modalSession ? st.pos : 0;
+const pushNav = more => history.pushState({ ...history.state, tabMenu: false, ...more, pos: navPos() + 1, navSession: _modalSession }, '');
+window.dropLinks = function() {
+  if (!_links.length) return;
+  _links = [];
+  const pos = navPos();
+  if (pos) history.go(-pos);
+};
+const LINK_FIELDS = ['tourn-input', 'clan-tag', 'calc-rarity', 'calc-current', 'calc-count', 'calc-target'];
+function linkView() {
+  const html = id => document.getElementById(id).innerHTML, note = document.getElementById('card-lookup-note');
+  return {
+    cards: [_cardFilter, _cardRarity, _cardLevel, _cardSort, _cardSearch],
+    decks: _deckState.p?.fl,
+    friend: [_fCardStatus, _fCardRarity, _fCardLevel, _fCardSort, _fCardSearch, _fCardSearchText],
+    friendLists: ['badge', 'member', 'evo', 'hero'].map(k => [`${k}-f`, _lists[`${k}-f`]]),
+    friendFl: [_battleState.f, _battleState.f?.fl, _deckState.f, _deckState.f?.fl],
+    meta: [_metaView, _metaQuery, _metaKind, _metaShown, _metaElixir, _metaArch, _metaMine, _metaPeriod, _metaCardQuery, _metaTopQuery, { ..._metaSort }],
+    clan: { view: _clanView, tab: _clanTab, tag: _clanTag, data: _clanShown, search: _clanSearchOpen, found: html('clan-found'), tourn: _tournTag, tournHTML: html('tourn-result') },
+    up: [_deckUpMode, _deckUpSelectedDeckIdx, _deckUpCustomIds, _deckUpTarget, _calcView, _calcCard, note?.textContent, note?.style.display],
+    fields: LINK_FIELDS.map(id => document.getElementById(id)?.value),
+  };
+}
+// inModal: the link stays in the open profile (another tab of it)
+function goLink(inModal = false) {
+  if (_linking) return;  // one link calling another is one step
+  _linking = true;
+  setTimeout(() => { _linking = false; });
+  const el = id => document.getElementById(id);
+  const place = { pos: navPos(), opens: _friendOpens, screen: currentScreen, scroll: el('content').scrollTop,
+                  tab: document.querySelector('.tab-btn[data-tab].active')?.dataset.tab, view: linkView(), cards: _cardStack };
+  if (_cardStack.length) { _cardStack[_cardStack.length - 1].top = el('card-page').scrollTop; hideCardPage(); }
+  if (_modalStack.length) {
+    const m = place.modal = { stay: inModal, stack: _modalStack, profiles: _modalProfiles, tabs: _modalTabs, base: _modalBase, data: _friendData,
+                              battles: _friendBattles, tab: _fTab, clan: _fClan, scroll: el('friend-modal').scrollTop };
+    const box = el(inModal ? 'friend-pane' : 'friend-modal-body');
+    m.dom = [...box.childNodes];
+    box.replaceChildren();
+    if (!inModal) hideFriendModal();
+  }
+  _links.push(place);
+  pushNav({ link: _links.length, cardPage: 0, ...(inModal ? {} : { modal: 0 }) });
+}
+async function backToPlace(p) {
+  const el = id => document.getElementById(id), v = p.view, m = p.modal, still = () => currentScreen === p.screen && _links.length === at;
+  const at = _links.length, sc = el('content');
+  const field = id => { const x = el(id), val = v.fields[LINK_FIELDS.indexOf(id)]; if (x && val != null) x.value = val; };
+  // The screen underneath
+  _screenScroll[p.screen] = p.scroll;
+  const moved = currentScreen !== p.screen;
+  let wait = null;
+  if (p.screen === 'meta') {
+    [_metaView, _metaQuery, _metaKind, _metaShown, _metaElixir, _metaArch, _metaMine, _metaPeriod, _metaCardQuery, _metaTopQuery] = v.meta;
+    _metaSort = v.meta[10];
+  }
+  if (UP_SCREENS.includes(p.screen)) {
+    if (_calcView !== v.up[4]) setCalcView(v.up[4]);
+    [_deckUpMode, _deckUpSelectedDeckIdx, _deckUpCustomIds, _deckUpTarget, , _calcCard] = v.up;
+    LINK_FIELDS.slice(2).forEach(field);
+    const note = el('card-lookup-note');
+    if (note) { note.textContent = v.up[6]; note.style.display = v.up[7]; }
+  }
+  if (moved) goTo(p.screen);
+  else if (p.screen === 'meta') drawMeta();
+  else if (p.screen === 'deckup') renderDeckUpgradeScreen();
+  else if (p.screen === 'calc') { drawCalcPick(); calcUpdate(); }
+  if (p.screen === 'meta') wait = maybeLoadCards();
+  if (p.screen === 'lookup' && p.tab) {
+    if (p.tab === 'cards') {
+      [_cardFilter, _cardRarity, _cardLevel, _cardSort, _cardSearch] = v.cards;
+      if (el('card-name-search')) el('card-name-search').value = _cardSearch;
+    }
+    if (document.querySelector('.tab-btn[data-tab].active')?.dataset.tab !== p.tab) switchTab(p.tab);
+    else if (p.tab === 'cards') renderCards();
+    if (p.tab === 'decks' && _deckState.p && _deckState.p.fl !== v.decks) {
+      _deckState.p.fl = v.decks || noDeckFilters();
+      if (el('p-deck-search')) el('p-deck-search').value = _deckState.p.fl.q || '';
+      redrawDecks('p');
+    }
+  }
+  if (p.screen === 'clan') {
+    const c = v.clan;
+    _loadClanSeq++; _tournSeq++;  // whatever was still loading
+    field('clan-tag'); field('tourn-input');
+    if (_tournTag !== c.tourn || el('tourn-result').innerHTML !== c.tournHTML) { _tournTag = c.tourn; el('tourn-result').innerHTML = c.tournHTML; }
+    if (c.data && (c.tag !== _clanTag || !el('clan-tabs'))) { _clanTag = c.tag; _clanTab = c.tab; renderClan(c.data); wait = clanTab(c.tab); }
+    else if (c.data && c.tab !== _clanTab) wait = clanTab(c.tab);
+    else if (!c.data) { _clanShown = null; _clanTag = ''; el('clan-result').innerHTML = ''; }
+    _clanSearchOpen = c.search;
+    setClanView(c.view);
+    el('clan-found').innerHTML = c.found;
+  }
+  sc.scrollTop = p.scroll;
+  // The profile that was open
+  if (m) {
+    const same = p.opens === _friendOpens;  // else its tabs' settings now belong to another profile: draw it again
+    [_friendData, _friendBattles, _fTab, _fClan] = [m.data, m.battles, m.tab, m.clan];
+    if (!m.stay) {
+      [_modalStack, _modalProfiles, _modalTabs, _modalBase] = [m.stack, m.profiles, m.tabs, m.base];
+      el('friend-modal').style.display = 'block';
+      document.body.style.overflow = 'hidden';
+      el('friend-modal-back').style.display = m.stack.length > 1 ? '' : 'none';
+      el('friend-modal-body').replaceChildren(...m.dom);
+    }
+    if (same) {
+      [_fCardStatus, _fCardRarity, _fCardLevel, _fCardSort, _fCardSearch, _fCardSearchText] = v.friend;
+      for (const [k, st] of v.friendLists) if (st) _lists[k] = st; else delete _lists[k];
+      const [b, bf, d, df] = v.friendFl;
+      if (b) { _battleState.f = b; b.fl = bf; }
+      if (d) { _deckState.f = d; d.fl = df; }
+      if (m.stay) {
+        _modalTabs[m.data.tag] = m.tab;
+        document.querySelectorAll('#friend-modal-body .tab-btn').forEach(x => x.classList.toggle('active', x.dataset.ftab === m.tab));
+        el('friend-pane').replaceChildren(...m.dom);
+      }
+      pinUnder('f', document.querySelector('#friend-modal-body .ftab-sticky'), el('friend-pane'));
+      updateJumps();
+    } else friendTab(m.tab);
+    el('friend-modal').scrollTop = m.scroll;
+  }
+  // The card page that was open
+  _cardStack = p.cards;
+  if (_cardStack.length) drawCardPage(_cardStack[_cardStack.length - 1].top);
+  // What draws a moment later
+  if (wait) { await wait; await 0; if (still()) sc.scrollTop = p.scroll; }
+}
+// Before the modal's and card page's own popstate handlers, which then find everything back
+window.addEventListener('popstate', e => {
+  const n = e.state?.navSession === _modalSession ? e.state.link || 0 : 0;
+  if (n >= _links.length) return;
+  const p = _links[n];
+  _links.length = n;
+  if (navPos(e.state) === p.pos) backToPlace(p);
+});
 // Turning the phone closes it; a change in height alone (the keyboard going away
 // after a search) only changes how tall it may be
 let _menuWidth = innerWidth;
@@ -2269,9 +2421,11 @@ let _modalTabs = {};      // tag → the tab it was on, so Back returns to it
 // next profile stepped back onto the stale entry and the modal stayed open.
 const _modalSession = Math.random().toString(36).slice(2);
 const modalDepth = state => state?.modalSession === _modalSession ? state.modal : 0;
-if (history.state?.modal || history.state?.cardPage) history.replaceState(null, '');
-const pushModalEntry = () => history.pushState({ modal: _modalStack.length, modalSession: _modalSession }, '');
+if (history.state?.modal || history.state?.cardPage || history.state?.link) history.replaceState(null, '');
+let _modalBase = 0;  // how many entries deep the modal was opened, for closing it in one go
+const pushModalEntry = () => { if (_modalStack.length === 1) _modalBase = navPos(); pushNav({ modal: _modalStack.length, modalSession: _modalSession, cardPage: 0 }); };
 async function viewFriend(tag, { fromHistory = false } = {}) {
+  _friendOpens++;
   if (!fromHistory) {
     if (!_modalStack.length) { _modalStack = [tag]; pushModalEntry(); }
     else if (_modalStack[_modalStack.length - 1] !== tag) { _modalStack.push(tag); pushModalEntry(); }
@@ -2337,8 +2491,8 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
 }
 function closeFriendModal() {
   // Unwind this modal's history entries; the popstate handler hides it
-  const depth = modalDepth(history.state);
-  if (_modalStack.length && depth) history.go(-depth);
+  const depth = navPos() - _modalBase;
+  if (_modalStack.length && depth > 0) history.go(-depth);
   else hideFriendModal();
 }
 window.addEventListener('popstate', e => {
@@ -2400,9 +2554,10 @@ async function friendClanTab() {
   redrawList('member', 'f');
 }
 window.openClanScreen = function(tag) {
-  closeFriendModal();
+  goLink();
   document.getElementById('clan-tag').value = tag;
   goTo('clan');
+  setClanView('clan');
   loadClan();
 };
 
@@ -2449,7 +2604,7 @@ function compareHTML(me, them) {
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${esc(them.name)} is ahead on ${counts.them} card${counts.them === 1 ? '' : 's'}, you on ${counts.me}; ${counts.same} level.</div>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:8px">
         <input type="search" id="f-cmp-search" placeholder="🔍 Search card…" aria-label="Search card" autocomplete="off" style="min-width:0;border-radius:3px;padding:8px 14px;font-size:14px" oninput="setCompareSearch(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
-        <select aria-label="Rarity" onchange="setCompareRarity(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer">${cardRarityOptionsHTML('all')}</select>
+        <select aria-label="Rarity" onchange="setCompareRarity(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer">${cardRarityOptionsHTML('all')}</select>
       </div>
       <div class="filter-bar fit" id="f-cmp-bar" style="margin-bottom:8px">${compareBarHTML(me, them)}</div>
       <div id="f-cmp-list">${compareCardListHTML(me, them)}</div>
@@ -2474,8 +2629,8 @@ function compareRoadHTML(me, them) {
   return `
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">
-        <h3>Road to Level</h3>
-        <select aria-label="Target level" onchange="setCompareTarget(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 14px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer">
+        <h3 style="white-space:nowrap">Road to Level</h3>
+        <select aria-label="Target level" onchange="setCompareTarget(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 14px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer">
           ${Array.from({ length: MAX_LEVEL - lowest + 1 }, (_, i) => MAX_LEVEL - i).map(lv => `<option value="${lv}"${lv === _cmpTarget ? ' selected' : ''}>Level ${lv}</option>`).join('')}
         </select>
       </div>
@@ -2682,7 +2837,7 @@ function friendRenderCards() {
       </div>
       ${!c.isMaxed && c.nextStep ? `
         <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards: ${fmtNum(owned)} / ${fmtNum(needed)}</span><span>${fmtNum(c.nextStep.gold)} 💰 to Lv ${c.disp+1}</span></div>
-        <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${c.isUpgradable?'var(--green)':'var(--blue)'}"></div></div>
+        <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${c.isUpgradable?'var(--green)':'var(--muted)'}"></div></div>
       ` : ''}
       ${!c.isMaxed && c.nextStep ? `
         <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
@@ -2732,7 +2887,7 @@ function friendTroopHTML(data) {
       </div>
       ${!isMaxed && nextStep ? `
         <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards: ${fmtNum(owned)} / ${fmtNum(needed)}</span><span>${fmtNum(nextStep.gold)} 💰 to Lv ${disp+1}</span></div>
-        <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${isUpgradable?'var(--green)':'var(--blue)'}"></div></div>
+        <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${isUpgradable?'var(--green)':'var(--muted)'}"></div></div>
       ` : ''}
       ${!isMaxed && nextStep ? `
         <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
@@ -3422,7 +3577,7 @@ async function warReminder(data) {
 }
 // Opens the Clan screen on a clan's River Race tab
 window.openClanWar = async function(tag) {
-  if (document.getElementById('friend-modal').style.display === 'block') closeFriendModal();
+  goLink();
   goTo('clan');
   setClanView('clan');
   if (_clanTag !== tag || !document.getElementById('clan-tabs')) {
@@ -3622,7 +3777,7 @@ function renderUpgradePlanner(ctx) {
   const minDisp = allDisp.length ? Math.min(...allDisp) : 1;
   const lowestTarget = Math.min(minDisp + 1, MAX_LEVEL);
 
-  const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
+  const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
   return `
     <div class="card">
       <h3 style="margin-bottom:6px">Upgrade Planner</h3>
@@ -3756,7 +3911,7 @@ function renderDeckUpgradeScreen() {
     current.push({ cards: deck2v2.map(c => c.name), current: '2v2' });
   const decks = [...current, ...tracked];
   const targetSel = `
-    <select onchange="setDeckUpTarget(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center">
+    <select onchange="setDeckUpTarget(this.value)" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center">
       <option value="16" ${_deckUpTarget===16?'selected':''}>to Lv 16</option>
       <option value="15" ${_deckUpTarget===15?'selected':''}>to Lv 15</option>
       <option value="14" ${_deckUpTarget===14?'selected':''}>to Lv 14</option>
@@ -3872,7 +4027,7 @@ function deckCompareHTML(data, battles, decks, tracked) {
     const best = better && nums[0] != null && nums[1] != null && nums[0] !== nums[1] ? ((nums[0] > nums[1]) === (better > 0) ? 0 : 1) : -1;
     return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
       <div style="grid-column:1 / -1;font-family:var(--fd);font-size:17px;line-height:1.2;color:var(--muted);">${label}</div>
-      ${vals.map((v, i) => `<div style="font-size:13px;${best === i ? 'color:var(--green);font-weight:700' : ''}">${v}</div>`).join('')}
+      ${vals.map((v, i) => `<div style="font-family:var(--fd);font-size:17px;line-height:1.15;${best === i ? 'color:var(--green);font-weight:700' : ''}">${v}</div>`).join('')}
     </div>`;
   };
   const rec = d => d ? `${d.wins}W ${d.losses}L${d.draws ? ` ${d.draws}D` : ''} · ${Math.round(d.wins / Math.max(d.wins + d.losses + d.draws, 1) * 100)}%` : '—';
@@ -4282,11 +4437,13 @@ function cardLevelChartHTML(data, [found, total], scope) {
 // A bar of the level chart: the Cards tab with only that level, other filters cleared
 window.openCardsAtLevel = function(scope, level) {
   if (scope === 'f') {
+    goLink(true);
     resetFriendFilters();
     friendTab('cards');
     friendSetCard(String(level), 'level');
     return;
   }
+  goLink();
   ovGo('p', 'cards', 'all');
   _cardLevel = String(level);
   renderCards();
@@ -4441,7 +4598,7 @@ function renderDropRates() {
     </div>
 
     <div class="card">
-      <div class="mu-sub" style="margin-top:0">✨ Magic Lucky Chest <span style="font-weight:400">· 4 spins</span></div>
+      <div class="mu-sub" style="margin-top:0">Magic Lucky Chest <span style="font-weight:400">· 4 spins</span></div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Chance to end on each star, by the star it starts on:</div>
       <table class="dr-table">${starsHead(1, 5)}${[1, 2, 3, 4, 5].map(st => starRow(st + '★', MAGIC_STARS[st], 5)).join('')}</table>
       ${dropAverageHTML('On average, a 1-star chest gives', magicAvg)}
@@ -4450,7 +4607,7 @@ function renderDropRates() {
     </div>
 
     <div class="card">
-      <div class="mu-sub" style="margin-top:0">🍀 Standard Lucky Chest <span style="font-weight:400">· 3 spins, cards and gold</span></div>
+      <div class="mu-sub" style="margin-top:0">Standard Lucky Chest <span style="font-weight:400">· 3 spins, cards and gold</span></div>
       <table class="dr-table">${starsHead(1, 4)}${starRow('1★', STANDARD_STARS[1], 4)}</table>
       ${dropAverageHTML('On average, one gives', stdAvg)}
       ${lowNote}
@@ -4458,14 +4615,14 @@ function renderDropRates() {
     </div>
 
     <div class="card">
-      <div class="mu-sub" style="margin-top:0">🧬 Evolution Box <span style="font-weight:400">· 3 taps, from events</span></div>
+      <div class="mu-sub" style="margin-top:0">Evolution Box <span style="font-weight:400">· 3 taps, from events</span></div>
       <table class="dr-table">${starsHead(3, 3)}${[3, 4, 5].map(st => starRow(st + '★', EVO_BOX_STARS[st], 3)).join('')}
         <tr><td>Evolution Shards</td>${EVO_BOX_SHARDS.map(n => `<td>${n}</td>`).join('')}</tr></table>
       <div style="font-size:11px;color:var(--muted);margin-top:6px">Shards for an evolution you already have (or beyond what it needs) turn into cards of that troop.</div>
     </div>
 
     <div class="card">
-      <div class="mu-sub" style="margin-top:0">⚡ Lightning Chest <span style="font-weight:400">· Arena ${Math.min(a, 28)}</span></div>
+      <div class="mu-sub" style="margin-top:0">Lightning Chest <span style="font-weight:400">· Arena ${Math.min(a, 28)}</span></div>
       <table class="dr-table">
         <tr><td>Strikes (swap a card)</td><td>${L[0]}</td></tr>
         <tr><td>Cards in total · 3 different</td><td>${L[1]}</td></tr>
@@ -4476,7 +4633,7 @@ function renderDropRates() {
     </div>
 
     <div class="card">
-      <div class="mu-sub" style="margin-top:0">👑 Legendary King's Chest <span style="font-weight:400">· Arena 11+</span></div>
+      <div class="mu-sub" style="margin-top:0">Legendary King's Chest <span style="font-weight:400">· Arena 11+</span></div>
       ${K ? `<table class="dr-table">
         <tr><td>Cards in total · 7 different</td><td>${K[0]}</td></tr>
         <tr><td>Common / Rare / Epic</td><td>${K[1]} / ${K[2]} / ${K[3]}</td></tr>
@@ -5759,8 +5916,8 @@ function matchupsHTML(data, battles, scope) {
   const toughest = rows.filter(r => r.rate < 0.5).sort((a, b) => a.rate - b.rate || b.n - a.n).slice(0, 6);
   const easiest  = rows.filter(r => r.rate > 0.5).sort((a, b) => b.rate - a.rate || b.n - a.n).slice(0, 6);
   return head
-    + `<div class="mu-sub">😈 Toughest</div>${toughest.map(row).join('') || `<div style="font-size:12px;color:var(--muted)">No card beats ${scope === 'p' ? 'you' : 'them'} more often than not 💪</div>`}`
-    + (easiest.length ? `<div class="mu-sub">😎 Best against</div>${easiest.map(row).join('')}` : '')
+    + `<div class="mu-sub">Toughest</div>${toughest.map(row).join('') || `<div style="font-size:12px;color:var(--muted)">No card beats ${scope === 'p' ? 'you' : 'them'} more often than not 💪</div>`}`
+    + (easiest.length ? `<div class="mu-sub">Best against</div>${easiest.map(row).join('')}` : '')
     + `<div style="font-size:11px;color:var(--muted);margin-top:6px">Win rate in battles where the other side played the card · faced ${MATCHUP_MIN_GAMES}+ times · friendlies and boat battles left out</div>`;
 }
 
@@ -5947,7 +6104,7 @@ function renderOverview(data, battles, scope = 'p') {
     ${(() => {
       // Suggested Upgrades — scoped to whole account or a specific recent deck.
       const ctx = makePlanCtx(scope, data, planDeckOptions(data, battles, scope));
-      const selStyle = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center;margin-bottom:10px";
+      const selStyle = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center;margin-bottom:10px";
       return `
         <div class="card">
           <h3 style="margin-bottom:8px">Cheapest upgrades <span class="text-muted" style="font-size:15px;font-weight:500">level and gold</span></h3>
@@ -5975,7 +6132,7 @@ function goldBudgetHTML(data, battles, scope, decks) {
   const prev = _budgetState[scope];
   const focus = prev?.tag === data.tag ? prev.focus : cur.length ? 'current' : 'cl';
   _budgetState[scope] = { tag: data.tag, data, decks, current: cur, focus, gold };
-  const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
+  const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
   return `
     <div class="card">
       <h3 style="margin-bottom:6px">Gold Budget</h3>
@@ -6056,6 +6213,7 @@ window.setBudgetFocus = function(scope, v) {
 // filtered to exactly those 54 (no leftover rarity or search filter).
 const COLLECT_KIND = { evolutions: 'evo', heroes: 'hero' };
 window.ovGo = function(scope, tab, filter = '') {
+  goLink(scope === 'f');
   if (scope === 'f') {
     resetFriendFilters();  // a clean list, so the count matches
     friendTab(tab);
@@ -6163,7 +6321,7 @@ function renderCards() {
           <span>Cards: ${fmtNum(owned)} / ${fmtNum(needed)}</span>
           <span>${fmtNum(c.nextStep.gold)} 💰 to Lv ${c.disp+1}</span>
         </div>
-        <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${c.isUpgradable?'var(--green)':'var(--blue)'}"></div></div>
+        <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${c.isUpgradable?'var(--green)':'var(--muted)'}"></div></div>
       ` : ''}
       ${!c.isMaxed && c.nextStep ? `
         <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
@@ -6208,7 +6366,7 @@ function resetCalculator() {
 // scope 'f' loads the card as the player open in the modal has it, and closes the modal
 function openInCalculator(cardId, scope = 'p') {
   const who = scope === 'f' ? _friendData : null;
-  if (who && document.getElementById('friend-modal').style.display === 'block') closeFriendModal();
+  goLink();
   if (_calcView !== 'calc') setCalcView('calc');
   goTo('calc');
   const cat = allCards.find(c => c.id === cardId);   // regular cards only
@@ -6430,7 +6588,7 @@ async function loadTowerTroopsGrid() {
               <span>Cards: ${fmtNum(owned)} / ${fmtNum(needed)}</span>
               <span>${fmtNum(c.nextStep.gold)} 💰 to Lv ${c.disp+1}</span>
             </div>
-            <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${c.isUpgradable?'var(--green)':'var(--blue)'}"></div></div>
+            <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${c.isUpgradable?'var(--green)':'var(--muted)'}"></div></div>
           ` : ''}
           ${!c.isMaxed && c.nextStep ? `
             <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
@@ -6671,14 +6829,14 @@ function badgeTilesHTML(list) {
       const showBar = b.isMastery ? !b.atMax : !!b.target;
       const nearly = pct >= 90 && showBar;
       return `
-        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:3px;padding:10px 6px;${b.earned ? '' : 'opacity:0.35;filter:grayscale(1)'}">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:3px;padding:7px 4px;${b.earned ? '' : 'opacity:0.35;filter:grayscale(1)'}">
           ${b.icon
             ? `<img src="${b.icon}" ${b.fallbackIcon ? `data-fallback="${esc(b.fallbackIcon)}"` : ''} alt="${esc(b.name)}" style="width:56px;height:56px;object-fit:contain" loading="lazy" decoding="async" onerror="badgeImgFallback(this)">`
             : `<div style="width:56px;height:56px"></div>`}
-          <span style="font-size:10px;text-align:center;color:var(--text);line-height:1.2;min-height:24px;display:flex;align-items:center;justify-content:center">${esc(humanizeBadgeName(b.name))}</span>
-          ${levelLabel ? `<span style="font-size:9px;color:var(--accent);font-weight:600">${levelLabel}</span>` : ''}
+          <span style="font-family:var(--fd);font-size:15px;font-weight:500;text-align:center;color:var(--text);line-height:1;min-height:30px;display:flex;align-items:center;justify-content:center">${esc(humanizeBadgeName(b.name))}</span>
+          ${levelLabel ? `<span style="font-family:var(--fd);font-size:14px;line-height:1;color:var(--accent)">${levelLabel}</span>` : ''}
           ${showBar ? `<div class="progress-wrap" style="width:100%;margin-top:2px"><div class="progress-bar" style="width:${pct}%;background:${nearly ? 'var(--green)' : 'var(--accent)'}"></div></div>` : ''}
-          ${!b.isMastery && b.target ? `<span style="font-size:9px;color:${nearly ? 'var(--green)' : 'var(--muted)'}">${fmtNum(b.progress)} / ${fmtNum(b.target)}</span>` : ''}
+          ${!b.isMastery && b.target ? `<span style="font-family:var(--fd);font-size:14px;line-height:1;color:${nearly ? 'var(--green)' : 'var(--muted)'}">${fmtNum(b.progress)} / ${fmtNum(b.target)}</span>` : ''}
         </div>`;
     }).join('')}
   </div>`;
@@ -7616,7 +7774,7 @@ window.removeSavedDeck = function(key) {
 
 window.upgradeDeck = function(names) {
   const ids = (names || '').split(',').map(n => allCards.find(c => c.name === n.trim())?.id).filter(Boolean);
-  if (document.getElementById('friend-modal').style.display === 'block') closeFriendModal();
+  goLink();
   _deckUpMode = 'custom';
   _screenScroll.deckup = 0;
   goTo('deckup');
@@ -8445,7 +8603,7 @@ const metaDay = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', m
 // card: anything with data-card="<name>", unless the row it sits in does something
 // of its own. scope 'f' = the player open in the modal. Each card opened is a
 // history entry (on top of the modal's), so Back returns to the card before it.
-let _cardStack = [], _cardAfter = null;  // [{ id, scope, top }]
+let _cardStack = [];  // [{ id, scope, top }]
 const cardDepth = st => st?.cardSession === _modalSession ? st.cardPage || 0 : 0;
 document.addEventListener('click', e => {
   const t = e.target.closest?.('[data-card]');
@@ -8460,7 +8618,7 @@ window.openCardPage = async function(name, scope = 'p') {
   if (!c || top?.id === c.id) return;
   if (top) top.top = document.getElementById('card-page').scrollTop;
   _cardStack.push({ id: c.id, scope, top: 0 });
-  history.pushState({ ...history.state, tabMenu: false, cardPage: _cardStack.length, cardSession: _modalSession }, '');
+  pushNav({ cardPage: _cardStack.length, cardSession: _modalSession });
   loadMeta();
   drawCardPage(0);
 };
@@ -8488,11 +8646,10 @@ function drawCardPage(top) {
 }
 // Meta data arrived: fill it in where you are
 function refreshCardPage() { if (_cardStack.length) drawCardPage(document.getElementById('card-page').scrollTop); }
-// Closes every card opened, then runs what comes next (a screen, the modal closing)
-window.leaveCardPage = function(then) {
+// Closes every card opened
+window.leaveCardPage = function() {
   const depth = cardDepth(history.state);
-  if (_cardStack.length && depth) { _cardAfter = then || null; history.go(-depth); }
-  else { hideCardPage(); then?.(); }
+  if (_cardStack.length && depth) history.go(-depth); else hideCardPage();
 };
 function hideCardPage() { _cardStack = []; document.getElementById('card-page')?.remove(); }
 window.addEventListener('popstate', e => {
@@ -8500,15 +8657,13 @@ window.addEventListener('popstate', e => {
   if (depth >= _cardStack.length) return;
   if (depth) { _cardStack.length = depth; drawCardPage(_cardStack[depth - 1].top); return; }
   hideCardPage();
-  const then = _cardAfter; _cardAfter = null;
-  then?.();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && _cardStack.length && !history.state?.tabMenu) history.back(); });
-window.cardPageDecks = name => leaveCardPage(() => {
-  if (document.getElementById('friend-modal').style.display === 'block') closeFriendModal();
+window.cardPageDecks = name => {
+  goLink();
   if (currentScreen !== 'meta') goTo('meta');
   metaDecksWith(name);
-});
+};
 function cardPageHTML(c, scope) {
   const data = scope === 'f' ? _friendData : window._currentProfile?.data;
   const pc = (data?.cards || []).find(x => x.id === c.id), rar = (c.rarity || 'common').toLowerCase();
@@ -8530,13 +8685,13 @@ function cardPageOwnHTML(c, pc, data, scope) {
     const x = decorateCard(pc), have = x.count || 0, need = x.nextStep?.cards || 0;
     rows.push(ovRow('Level', `<span class="text-accent">Lv ${x.disp}</span>${x.isMaxed ? ' <span class="badge badge-gold">MAX ★</span>' : x.isUpgradable ? ' <span class="badge badge-green">Ready</span>' : ''}`));
     if (!x.isMaxed && x.nextStep) {
-      bar = `<div class="progress-wrap" style="margin:8px 0 4px"><div class="progress-bar" style="width:${Math.min(100, need ? have / need * 100 : 0)}%;background:${have >= need ? 'var(--green)' : 'var(--blue)'}"></div></div>`;
+      bar = `<div class="progress-wrap" style="margin:8px 0 4px"><div class="progress-bar" style="width:${Math.min(100, need ? have / need * 100 : 0)}%;background:${have >= need ? 'var(--green)' : 'var(--muted)'}"></div></div>`;
       rows.push(ovRow(`To Lv ${x.disp + 1}`, `${fmtNum(have)} / ${fmtNum(need)} cards · ${fmtNum(x.nextStep.gold)} 💰`));
       if (x.disp + 1 < MAX_LEVEL) {
         const all = computeUpgrade(x.r, x.disp, have, MAX_LEVEL);
         rows.push(ovRow(`To Lv ${MAX_LEVEL}`, `${all.totalCards ? `${fmtNum(all.totalCards)} more cards` : '<span class="text-green">enough cards ✓</span>'} · ${fmtNum(all.totalGold)} 💰`));
       }
-      calc = `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="leaveCardPage(() => openInCalculator(${c.id},'${scope}'))">🧮 Open in Calculator</button>`;
+      calc = `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="openInCalculator(${c.id},'${scope}')">🧮 Open in Calculator</button>`;
     }
   } else rows.push(ovRow('Level', '<span class="text-muted">Not unlocked</span>'));
   const used = Object.values(loadDeckHistory(data.tag).decks || {}).filter(d => (d.cards || []).includes(c.name))
@@ -8568,24 +8723,24 @@ function cardPageDecksHTML(c, data, scope) {
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:11px;line-height:1.6;color:var(--muted)">
         ${use ? `<span class="badge badge-gold">🃏 In use · ${use}</span>` : ''}${n ? `<span>🕓 ${d.last ? formatBattleTime(d.last) : 'Oct 2026 or earlier'}</span>` : ''}${modes.length ? `<span>⚔️ ${modes.map(esc).join(' · ')}</span>` : ''}</div>
       <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:6px 0">${slots.map(x => deckTileHTML(x, v[x], art[x], 'deck-list-tile')).join('')}</div>
-      <div style="display:flex;align-items:center;gap:6px;font-size:12px">
+      <div style="display:flex;align-items:center;gap:6px;font-family:var(--fd);font-size:16px">
         <span style="flex:1;min-width:0">${n ? `<span class="text-green">${d.wins || 0}W</span> <span class="text-red">${d.losses || 0}L</span>${d.draws ? ` <span class="text-muted">${d.draws}D</span>` : ''} · ${Math.round((d.wins || 0) / n * 100)}%` : '<span class="text-muted">No games on this device yet</span>'}</span>
         <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 9px" onclick="copyDeckLink('${names}',this)">📋 Copy</button>
-        <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 9px" onclick="leaveCardPage(() => upgradeDeck('${names}'))">💰 Cost</button>
+        <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 9px" onclick="upgradeDeck('${names}')">💰 Cost</button>
       </div></div>`;
   };
   return `<div class="card"><h3 style="margin-bottom:2px">${scope === 'f' ? `${esc(data.name)}'s` : 'Your'} decks with it</h3>
       ${(all ? list : list.slice(0, CARD_DECKS_SHOWN)).map(row).join('')}
       <div style="display:flex;gap:8px;margin-top:10px">
         ${list.length > CARD_DECKS_SHOWN ? `<button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="toggleCardDecks(${c.id})">${all ? 'Show fewer' : `Show all ${list.length}`}</button>` : ''}
-        <button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="leaveCardPage(() => openDecksWith('${esc(c.name)}','${scope}'))">See in Decks tab ›</button>
+        <button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="openDecksWith('${esc(c.name)}','${scope}')">See in Decks tab ›</button>
       </div></div>`;
 }
 // The Decks tab, searched for one card
 window.openDecksWith = function(name, scope) {
+  goLink(scope === 'f');
   if (scope === 'f') friendTab('decks');
   else {
-    if (document.getElementById('friend-modal').style.display === 'block') closeFriendModal();
     goTo('lookup');
     switchTab('decks');
   }
@@ -8618,7 +8773,14 @@ function cardPageFriendsHTML(c) {
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Friends' levels as last seen on this device.${missing ? ` ${missing} friend${missing === 1 ? " hasn't" : "s haven't"} been loaded yet: open the Friends screen once.` : ''}</div></div>`;
 }
 window.toggleCardFriends = () => { _cardFriendsAll = !_cardFriendsAll; refreshCardPage(); };
-window.cardPageFriend = tag => leaveCardPage(() => viewFriend(tag));
+// The link's own entry becomes the profile's, so one Back returns to the card
+window.cardPageFriend = tag => {
+  goLink();
+  _modalStack = [tag];
+  _modalBase = navPos() - 1;
+  history.replaceState({ ...history.state, modal: 1, modalSession: _modalSession }, '');
+  viewFriend(tag);
+};
 const CARD_PAGE_MIN_GAMES = 100;  // a "best deck" needs this many games
 function cardPageMetaHTML(c, small) {
   const title = t => `<h3 style="margin-bottom:8px">${t}</h3>`;
@@ -8647,9 +8809,9 @@ function cardPageMetaHTML(c, small) {
   const deckRow = d => { const names = esc(d.names.join(', ')); return `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
       <div style="display:flex">${metaDeckStrip(d.cards)}</div>
       <div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted)">
-        <span style="flex:1;min-width:0"><b class="${winCls(d.rate)}" style="font-size:13px">${mPct(d.rate, 0)}</b> wins ${metaPm(d.rate, d.n)}<br>${fmtNum(d.n)} games · <span style="white-space:nowrap">💧 ${(d.cards.reduce((a, x) => a + x.elixir, 0) / 8).toFixed(1)}</span></span>
+        <span style="flex:1;min-width:0;font-family:var(--fd);font-size:15px;line-height:1.15"><b class="${winCls(d.rate)}" style="font-size:18px">${mPct(d.rate, 0)}</b> wins ${metaPm(d.rate, d.n)}<br>${fmtNum(d.n)} games · <span style="white-space:nowrap">💧 ${(d.cards.reduce((a, x) => a + x.elixir, 0) / 8).toFixed(1)}</span></span>
         <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 9px" onclick="copyDeckLink('${names}',this)">📋 Copy</button>
-        <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 9px" onclick="leaveCardPage(() => upgradeDeck('${names}'))">💰 Cost</button>
+        <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 9px" onclick="upgradeDeck('${names}')">💰 Cost</button>
       </div></div>`; };
   const deckCard = decks.length ? `<div class="card">${title('Best decks with it')}
       ${best.map(deckRow).join('') || `<div style="font-size:12px;color:var(--muted)">No top deck with it has ${CARD_PAGE_MIN_GAMES}+ games yet.</div>`}
@@ -8672,7 +8834,7 @@ function cardPageMetaHTML(c, small) {
       const part = (t, arr) => `<div class="mu-sub">${t}</div>${arr.map(x => metaRateRow(x.c, `${fmtNum(x.n)} games`, 1 - x.rate)).join('')}`;
       const asc = k.rows.sort((a, b) => b.rate - a.rate);
       if (asc.length >= 10) counterCard = `<div class="card">${title('Counters')}
-          ${part('😈 Loses most against', asc.slice(0, 5))}${part('😎 Wins most against', asc.slice(-5).reverse())}
+          ${part('Loses most against', asc.slice(0, 5))}${part('Wins most against', asc.slice(-5).reverse())}
           ${small(`How often decks with ${esc(c.name)} win when the other side plays the card, from ${fmtNum(Math.round(k.games))} games of ${k.decks} top deck${k.decks === 1 ? '' : 's'}.`)}</div>`;
     }
   }
@@ -8774,7 +8936,7 @@ function metaRisingHTML(P) {
   const head = metaCardHead('New & rising decks', M ? `This week's top decks (${META_RISING_MIN}+ games) against the top ${P.decks.length} of the week to ${metaDay(M.since)}. Share of decks, then win rate and games. Tap for the deck.` : '');
   if (!M) return `<div class="card">${head}<div style="font-size:12px;color:var(--muted)">Compares this week's top decks with the week before's. The collector keeps a snapshot a day from 29 Oct — the first comparison shows tomorrow, a full week from 5 Nov.</div></div>`;
   const block = (t, rows) => rows.length ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">${t}</div>${rows.slice(0, 5).map(metaMoveRowHTML).join('')}` : '';
-  return `<div class="card">${head}${block('🆕 New in the top decks', M.fresh)}${block('📈 Growing fastest', M.rising)}${!M.fresh.length && !M.rising.length ? '<div style="font-size:12px;color:var(--muted)">No deck has grown since then.</div>' : ''}</div>`;
+  return `<div class="card">${head}${block('New in the top decks', M.fresh)}${block('Growing fastest', M.rising)}${!M.fresh.length && !M.rising.length ? '<div style="font-size:12px;color:var(--muted)">No deck has grown since then.</div>' : ''}</div>`;
 }
 
 // ── News and balance changes, from Supercell's own site: the collector's /news holds
@@ -9063,7 +9225,7 @@ function newsSecs() {
       ${d.posts.length > NEWS_SHOWN ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="toggleNews()">${_newsAll ? 'Show fewer' : 'Show older news'}</button>` : ''}
       <div style="font-size:11px;color:var(--muted);margin-top:8px">From Supercell's Clash Royale blog; tap to read it on their site.</div></div>`;
   const guides = d.guides?.length ? `<div class="card">
-      ${d.guides.map(g => `<a href="${newsLink(g.url)}" target="_blank" rel="noopener" style="${row};font-size:14px;min-height:28px"><span style="flex:1;min-width:0">${esc(g.title)}</span><span style="color:var(--muted)">↗</span></a>`).join('')}
+      ${d.guides.map(g => `<a href="${newsLink(g.url)}" target="_blank" rel="noopener" style="${row};font-family:var(--fd);font-size:17px;line-height:1.2;min-height:28px"><span style="flex:1;min-width:0">${esc(g.title)}</span><span style="color:var(--muted)">↗</span></a>`).join('')}
       <div style="font-size:11px;color:var(--muted);margin-top:8px">Supercell's support pages about the season: new cards, events and changes.</div></div>` : '';
   const balance = newsUps().length ? `<div class="card">
       <div class="card-tools" id="news-tools" style="position:static;background:none">
@@ -9087,7 +9249,7 @@ function cardPageBalanceHTML(c) {
       <div style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:2px"><b>${newsDay(at)}</b>${newsBadge(x[1])}${x[0] !== c.name ? `<span style="color:var(--muted);font-size:12px;min-width:0">${isNewsGroup(x[0]) ? 'All heroes and champions' : esc(x[0])}</span>` : ''}</div>${isPlainFix(x) ? `<a href="${newsLink(url)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--blue)">What was fixed? Supercell's site ↗</a>` : newsLines(x[2], x[1])}${balanceEffectHTML(c, x[0], at, times)}</div>`;
   const last = hits.filter(h => h.at === hits[0].at), older = hits.slice(last.length);
   return `<div class="card">${title}${hits.length ? last.map((h, i) => item(h, !i)).join('') : `<div style="font-size:13px;color:var(--muted)">Not changed since ${newsDay(ups[ups.length - 1].at)}, the oldest update the app knows.</div>`}
-      ${older.length ? `<details><summary style="cursor:pointer;color:var(--blue);font-size:13px;padding:4px 0">${older.length} earlier change${older.length === 1 ? '' : 's'}</summary>${older.map(h => item(h)).join('')}</details>` : ''}</div>`;
+      ${older.length ? `<details><summary style="cursor:pointer;color:var(--accent);font-family:var(--fd);font-size:16px;padding:3px 0">${older.length} earlier change${older.length === 1 ? '' : 's'}</summary>${older.map(h => item(h)).join('')}</details>` : ''}</div>`;
 }
 
 // ── Balance update impact: each card's share and win rate in the 7 days before
@@ -9115,7 +9277,7 @@ const troopEffectHTML = (id, at, ups) => effectHTML(d => d[4] && [d[4][id]?.[0] 
 function effectHTML(tally, at, ups) {
   const D = 864e5, days = (_metaHist?.data?.days || []).filter(d => d[1] > 0), A = metaBefore(days, at);
   if (!A || !tally(A)) return '';  // from before it was collected
-  const box = t => `<div style="background:var(--surface2);border-radius:3px;padding:8px 10px;margin-top:8px;font-size:12px">${t}</div>`;
+  const box = t => `<div style="background:var(--surface2);border-radius:3px;padding:7px 10px;margin-top:8px;font-family:var(--fd);font-size:15px;line-height:1.15">${t}</div>`;
   const B = metaAfter(days, at, ups);
   if (!B) return at === ups[ups.length - 1] ? box(`<span class="text-muted">Too early to see what it did with top players. Ready around ${metaDay(at + 8 * D)}.</span>`) : '';
   if (!tally(B)) return '';
@@ -9126,7 +9288,7 @@ function effectHTML(tally, at, ups) {
   const rate = x => x.rate == null ? '—' : `${mPct(x.rate)}`;
   const line = (label, x, y) => `<div style="display:flex;padding:3px 0"><span style="flex:1;min-width:0">${label}</span>${cell(x)}${cell(y, true)}</div>`;
   const left = Math.ceil((at + 7 * D - B[0]) / D);
-  return box(`<div class="text-${say[0]}" style="font-size:13px;font-weight:700;margin-bottom:2px">${say[1]}</div>
+  return box(`<div class="text-${say[0]}" style="font-size:17px;font-weight:700;margin-bottom:2px">${say[1]}</div>
       <div style="display:flex;font-size:11px;color:var(--muted)"><span style="flex:1">Top players</span>${cell('Before')}${cell('After')}</div>
       ${line('In decks', mPct(a.share), mPct(b.share))}${line('Win rate', rate(a), rate(b))}
       <div style="font-size:11px;color:var(--muted);margin-top:3px">Ranked games, the 7 days before against the 7 days to ${metaDay(B[0])}${left > 0 ? ` (${left} day${left === 1 ? '' : 's'} of those still from before the update)` : ''}.</div>`);
@@ -9315,9 +9477,9 @@ function metaRivalsHTML(t) {
   const who = tag => { const p = by[tag]; return `<span style="cursor:pointer" onclick="viewFriend('${esc(tag)}')"><b>${esc(p?.[1] || tag)}</b> <span class="text-muted" style="font-size:11px">#${p?.[3] ?? '?'}</span></span>`; };
   const list = t.rivals.slice(0, _metaRivalsAll ? 20 : 5);
   return `<div class="card" style="padding:10px 12px">
-      <div class="mu-sub" style="margin-top:0">⚔️ Rivalries this week</div>
+      <div class="mu-sub" style="margin-top:0">Rivalries this week</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Top-1,000 players who met most in ranked over the last ${t.window_days} days.</div>
-      ${list.map(([a, b, n, w, d]) => `<div style="display:flex;align-items:center;gap:6px;font-size:13px;padding:5px 0;border-top:1px solid var(--border)">
+      ${list.map(([a, b, n, w, d]) => `<div style="display:flex;align-items:center;gap:6px;font-family:var(--fd);font-size:17px;line-height:1.15;padding:5px 0;border-top:1px solid var(--border)">
           <span style="flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${who(a)}</span>
           <span style="font-weight:700;white-space:nowrap;padding:0 4px"><span class="${w > n - w - d ? 'text-green' : ''}">${w}</span>–<span class="${n - w - d > w ? 'text-green' : ''}">${n - w - d}</span>${d ? `<span class="text-muted" style="font-size:11px"> ${d}D</span>` : ''}</span>
           <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${who(b)}</span>
@@ -9425,6 +9587,7 @@ window.metaScatterHover = function(e) {
 };
 // Decks view, searched for one card
 window.metaDecksWith = function(name) {
+  goLink();
   _metaQuery = name; _metaView = 'decks'; _metaShown = META_PAGE;
   _metaPeriod = _metaElixir = _metaArch = _metaMine = '';  // every deck with it in the last 7 days
   _metaSort.decks = 'played';
@@ -9438,7 +9601,7 @@ const metaBarRow = (c, max, extra = '') => `
     ${c.card?.iconUrls?.medium ? `<img src="${c.card.iconUrls.medium}" alt="" loading="lazy" decoding="async">` : ''}
     <span style="flex:1;min-width:0">
       <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name)}${extra}</span>
-      <span style="display:block;height:6px;margin-top:3px;width:${(c.share / max * 100).toFixed(1)}%;background:var(--blue);border-radius:0 3px 3px 0"></span>
+      <span style="display:block;height:6px;margin-top:3px;width:${(c.share / max * 100).toFixed(1)}%;background:var(--lime-dim);border-radius:0 3px 3px 0"></span>
     </span>
     <span style="font-size:12px;color:var(--muted);width:42px;text-align:right">${mPct(c.share)}</span>
     <span class="${winCls(c.rate)}" style="font-weight:700;width:42px;text-align:right">${mPct(c.rate, 0)}</span>
@@ -9481,7 +9644,7 @@ function metaElixirHTML(P) {
         ${keys.map(k => { const x = b[k], r = x.w / Math.max(x.n, 1); return `
           <div title="${label(k)} elixir: ${fmtNum(x.n)} games in ${x.decks} deck${x.decks > 1 ? 's' : ''}, ${mPct(r)} win rate" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%">
             <span class="${winCls(r)}" style="font-size:10px;font-weight:700;margin-bottom:3px">${mPct(r, 0)}</span>
-            <span style="width:100%;max-width:30px;height:${Math.max(2, x.n / max * 96).toFixed(0)}px;background:var(--blue);border-radius:4px 4px 0 0"></span>
+            <span style="width:100%;max-width:30px;height:${Math.max(2, x.n / max * 96).toFixed(0)}px;background:var(--lime-dim);border-radius:4px 4px 0 0"></span>
           </div>`; }).join('')}
       </div>
       <div style="display:flex;gap:4px;border-top:1px solid var(--border);padding-top:4px">
@@ -9509,7 +9672,7 @@ function metaTroopsHTML(P) {
           ${t.img ? `<img src="${t.img}" alt="" loading="lazy" decoding="async">` : ''}
           <span style="flex:1;min-width:0">
             <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.name)}</span>
-            <span style="display:block;height:6px;margin-top:3px;width:${(t.n / max * 100).toFixed(1)}%;background:var(--blue);border-radius:0 3px 3px 0"></span>
+            <span style="display:block;height:6px;margin-top:3px;width:${(t.n / max * 100).toFixed(1)}%;background:var(--lime-dim);border-radius:0 3px 3px 0"></span>
           </span>
           <span style="font-size:12px;color:var(--muted);width:42px;text-align:right">${mPct(t.n / total)}</span>
           <span style="font-size:12px;color:var(--muted);width:34px;text-align:right">${mPct(t.three, 0)}</span>
@@ -9716,7 +9879,7 @@ function metaActivityHTML(P) {
     <div class="card">
       ${metaCardHead('When top players play', `Ranked matches by hour of the day, your time (UTC${off >= 0 ? '+' : ''}${off}), over ${days.length} days.`)}
       <div style="display:flex;align-items:flex-end;gap:2px;height:74px">
-        ${hours.map((n, i) => bar(n, maxH, i === nowH ? 'var(--accent)' : 'var(--blue)', `${String(i).padStart(2, '0')}:00 · ${mPct(n / total)} of matches`)).join('')}
+        ${hours.map((n, i) => bar(n, maxH, i === nowH ? 'var(--accent)' : 'var(--lime-dim)', `${String(i).padStart(2, '0')}:00 · ${mPct(n / total)} of matches`)).join('')}
       </div>
       <div style="display:flex;gap:2px;border-top:1px solid var(--border);padding-top:3px;margin-bottom:4px">
         ${hours.map((n, i) => `<span style="flex:1;min-width:0;text-align:center;font-size:9px;color:var(--muted)">${i % 3 ? '' : i}</span>`).join('')}
@@ -9724,7 +9887,7 @@ function metaActivityHTML(P) {
       <div style="font-size:11px;color:var(--muted);margin-bottom:12px">Busiest ${String(hours.indexOf(maxH)).padStart(2, '0')}:00, quietest ${String(hours.indexOf(Math.min(...hours))).padStart(2, '0')}:00 · <span style="color:var(--accent)">■</span> now</div>
       ${dates.length >= 2 ? `
         <div style="display:flex;align-items:flex-end;gap:6px;height:74px">
-          ${avg.map((v, i) => v == null ? '<span style="flex:1"></span>' : bar(v, maxW, 'var(--blue)', `${names[order[i]]}: ${fmtNum(Math.round(v))} matches a day`)).join('')}
+          ${avg.map((v, i) => v == null ? '<span style="flex:1"></span>' : bar(v, maxW, 'var(--lime-dim)', `${names[order[i]]}: ${fmtNum(Math.round(v))} matches a day`)).join('')}
         </div>
         <div style="display:flex;gap:6px;border-top:1px solid var(--border);padding-top:3px">
           ${order.map(i => `<span style="flex:1;min-width:0;text-align:center;font-size:10px;color:var(--muted)">${names[i]}</span>`).join('')}
@@ -9856,7 +10019,7 @@ function metaFormsHTML(totals) {
         <div style="padding:7px 0;border-bottom:1px solid var(--border)">
           <div style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:5px">
             ${t.card?.iconUrls?.medium ? `<img src="${t.card.iconUrls.medium}" alt="" loading="lazy" decoding="async" style="width:22px;height:27px;object-fit:contain">` : ''}
-            <span style="flex:1;min-width:0;font-weight:600">${esc(t.name)}</span>
+            <span style="flex:1;min-width:0;font-family:var(--fd);font-size:17px;line-height:1.15;font-weight:700">${esc(t.name)}</span>
             <span style="font-size:12px;color:var(--muted)">in ${mPct(t.share)} of decks</span>
           </div>
           <div style="display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden">
@@ -10641,10 +10804,10 @@ function metaPlayersHTML() {
       <div class="deck-item" style="cursor:pointer" onclick="viewFriend('${esc(tag)}')">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
           <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-            <span class="text-muted" style="font-size:12px">#${rank}</span> <b>${esc(name || tag)}</b>
+            <span class="text-muted" style="font-size:12px">#${rank}</span> <b style="font-family:var(--fd);font-size:19px;line-height:1.2">${esc(name || tag)}</b>
             ${label ? `<span class="badge badge-gold" style="font-size:10px;margin-left:4px">${label}</span>` : ''}
           </span>
-          <span style="white-space:nowrap;font-weight:700;color:var(--accent)">⚔️ ${fmtNum(rating)}${climbTag(p)}</span>
+          <span style="white-space:nowrap;font-family:var(--fd);font-size:19px;line-height:1.2;font-weight:700;color:var(--accent)">⚔️ ${fmtNum(rating)}${climbTag(p)}</span>
         </div>
         <div style="font-size:11px;color:var(--muted);margin:2px 0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
           ${clan ? `🛡 ${esc(clan)}` : 'No clan'}${games ? ` · ${games} ranked games · ${Math.round(wins / games * 100)}% wins` : ''}
@@ -10804,10 +10967,10 @@ function metaCountryHTML(id) {
       <div class="deck-item" style="cursor:pointer" onclick="viewFriend('${esc(tag)}')">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
           <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-            <span class="text-muted" style="font-size:12px">#${rank}</span> <b>${esc(name || tag)}</b>
+            <span class="text-muted" style="font-size:12px">#${rank}</span> <b style="font-family:var(--fd);font-size:19px;line-height:1.2">${esc(name || tag)}</b>
             ${label ? `<span class="badge badge-gold" style="font-size:10px;margin-left:4px">${label}</span>` : ''}
           </span>
-          <span style="white-space:nowrap;font-weight:700;color:var(--accent)">${mode ? '🏅' : '⚔️'} ${fmtNum(rating)}</span>
+          <span style="white-space:nowrap;font-family:var(--fd);font-size:19px;line-height:1.2;font-weight:700;color:var(--accent)">${mode ? '🏅' : '⚔️'} ${fmtNum(rating)}</span>
         </div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
           ${clan ? `🛡 ${esc(clan)}` : 'No clan'}${g ? ` · <span class="text-accent">🌍 #${fmtNum(g[3])}</span>${g[7] && !past ? ` · ${g[7]} ranked games · ${Math.round(g[8] / g[7] * 100)}% wins` : ''}` : ''}
@@ -10963,6 +11126,7 @@ function clanRowHTML(c, rank, right, sub = '') {
     </div>`;
 }
 window.openClan = async function(tag, data) {
+  goLink();
   setClanView('clan');
   document.getElementById('clan-tag').value = tag = normalizeTag(tag);
   document.getElementById('clan-found').innerHTML = '';
@@ -11089,7 +11253,7 @@ function tournTimeText(t) {
 window.openTournament = async function(raw) {
   const tag = normalizeTag(raw);
   if (!tag) return;
-  if (document.getElementById('friend-modal').style.display === 'block') closeFriendModal();
+  if (tag !== _tournTag || currentScreen !== 'clan' || _clanView !== 'tourn' || _modalStack.length) goLink();  // else its Refresh button
   if (currentScreen !== 'clan') goTo('clan');
   setClanView('tourn');
   const input = document.getElementById('tourn-input');
@@ -11262,14 +11426,14 @@ function clanLogHTML(tag, part) {
     const shownTop = top.slice(0, _clanDonAll ? top.length : 5);
     don = `
     <div class="card" style="padding:10px 12px">
-      <div class="mu-sub" style="margin-top:0">📦 Donations · last ${weeks.length} weeks</div>
+      <div class="mu-sub" style="margin-top:0">Donations · last ${weeks.length} weeks</div>
       ${shownTop.map((x, i) => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-top:1px solid var(--border)"><span>${i + 1}. ${open(x.t)}${name(x.t)}</span></span><span style="font-weight:700">${fmtNum(x.n)}</span></div>`).join('')}
       ${!_clanDonAll && top.length > 5 ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px" onclick="clanLogAll('don')">Show all (${top.length - 5} more)</button>` : ''}
       ${stopped.length && Date.now() - thisW.s > 2 * 864e5 ? `<div style="font-size:12px;margin-top:8px;padding-top:6px;border-top:1px solid var(--border)"><span class="text-red">Stopped donating</span> <span class="text-muted">(none this week, some before):</span> ${stopped.map(t => `${open(t)}${name(t)}</span>`).join(', ')}</div>` : ''}
       <div style="font-size:11px;color:var(--muted);margin-top:6px">Each week's highest count seen on this device — open the clan now and then for full weeks. This week since ${clanWhen(thisW.s)}.</div>
     </div>`;
   } else {
-    don = `<div class="card" style="padding:10px 12px"><div class="mu-sub" style="margin-top:0">📦 Donations</div><div style="font-size:12px;color:var(--muted)">Donations reset every week, so the history builds up on this device: from the next weekly reset you'll see top donors over the last weeks and who stopped donating.</div></div>`;
+    don = `<div class="card" style="padding:10px 12px"><div class="mu-sub" style="margin-top:0">Donations</div><div style="font-size:12px;color:var(--muted)">Donations reset every week, so the history builds up on this device: from the next weekly reset you'll see top donors over the last weeks and who stopped donating.</div></div>`;
   }
   return part === 'changes' ? changes : don;
 }
@@ -11280,7 +11444,9 @@ function loadClanCache(tag) {
   } catch(e) { return null; }
 }
 
+let _clanShown = null;  // the clan on screen, as fetched
 function renderClan(data) {
+  _clanShown = data;
   _clanMembers = data.memberList || [];
   if (data.tag !== _clanTag) { _clanTag = data.tag; _clanTab = 'members'; _partAll = false; _clanLogAll = _clanDonAll = false; }
   document.getElementById('clan-result').innerHTML = `
@@ -11319,7 +11485,7 @@ function clanHeaderHTML(data) {
     </div>`;
 }
 
-const CLAN_SELECT_STYLE = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
+const CLAN_SELECT_STYLE = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
 
 window.clanTab = async function(name) {
   _clanTab = name;
@@ -11382,7 +11548,7 @@ function clanToolsHTML() {
           <span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)">
             <input type="number" inputmode="numeric" min="1" max="${AWAY_MAX}" step="1" value="${awayAfter()}"
               onchange="setClanTool('awayAfter', clampAway(this.value))" onkeydown="if(event.key==='Enter')this.blur()"
-              style="width:64px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:5px 10px;font-size:13px;font-family:'Inter',sans-serif;text-align:center">
+              style="width:64px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:5px 10px;font-size:17px;line-height:1.2;font-family:var(--fd);text-align:center">
             days away
           </span>
         </div>` : ''}`).join('')}
@@ -11762,7 +11928,7 @@ function warTrophiesHTML(log, tag) {
   const all = [pts[0].v - pts[0].d, ...pts.map(p => p.v)], lo = Math.min(...all), span = Math.max(...all) - lo || 1, sum = all[all.length - 1] - all[0];
   const sign = n => `<span class="text-${n >= 0 ? 'green' : 'red'}">${n > 0 ? '+' : ''}${fmtNum(n)}</span>`, day = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   return `<div class="card" style="padding:12px">
-      <div class="flex-between" style="margin-bottom:8px"><b>⚔️ War trophies</b><span style="font-size:13px"><b class="text-accent">${fmtNum(all[all.length - 1])}</b> · ${sign(sum)}</span></div>
+      <div class="flex-between" style="margin-bottom:8px"><span class="mu-sub" style="margin:0">War trophies</span><span style="font-size:13px"><b class="text-accent">${fmtNum(all[all.length - 1])}</b> · ${sign(sum)}</span></div>
       <div role="img" aria-label="War trophies per week, from ${all[0]} to ${all[all.length - 1]}" style="display:flex;gap:4px;align-items:flex-end;height:112px">${pts.map(p => `<div style="flex:1;min-width:0;text-align:center;font-size:10px" title="${day(p.at)}: ${fmtNum(p.v)}">${sign(p.d)}<div style="height:${Math.round(14 + (p.v - lo) / span * 78)}px;margin-top:2px;border-radius:4px 4px 0 0;background:var(--${p.d >= 0 ? 'green' : 'red'})"></div></div>`).join('')}</div>
       <div class="flex-between" style="font-size:11px;color:var(--muted);margin-top:4px"><span>${day(pts[0].at)}</span><span>last ${pts.length} races</span><span>${day(pts[pts.length - 1].at)}</span></div>
     </div>`;
@@ -11783,7 +11949,7 @@ function warHistoryHTML(log, tag) {
       <div class="card" style="padding:12px">
         <div class="flex-between">
           <div>
-            <div style="font-weight:700">Week ${(race.sectionIndex||0) + 1} · Season ${race.seasonId}</div>
+            <div style="font-family:var(--fd);font-size:19px;line-height:1.2;font-weight:700">Week ${(race.sectionIndex||0) + 1} · Season ${race.seasonId}</div>
             <div style="font-size:12px;color:var(--muted)">${date} · ⭐ ${fmtNum(mine.clan.fame)} fame</div>
           </div>
           <div style="text-align:right">
