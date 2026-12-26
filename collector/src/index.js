@@ -24,7 +24,7 @@
 // GET /counters the top decks' records against each opponent card
 // GET /status  collection progress, reads used today and the last error
 
-import { readNews } from './news.js';
+import { readNews, NEWS_V } from './news.js';
 
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const BOARD_EVERY = 6 * HOUR;       // leaderboard refresh
@@ -300,7 +300,7 @@ async function doTick(env, now, st) {
   if (pruneRoom(st, now) >= PRUNE_MIN && now - (+st.prune_fail_at || 0) > RETRY_AFTER) return run('prune', prune);
   if (due('war', WAR_EVERY) && fits('war')) return run('war', computeWar);
   // A round of news takes a few runs (news_more), 2 min apart unless one failed
-  if (!writesFull && (st.news_more === '1' && +st.news_at >= +st.news_try_at ? now - +st.news_at > 90e3 : due('news', NEWS_EVERY))) return run('news', computeNews);
+  if (!writesFull && (st.news_more === '1' && +st.news_at >= +st.news_try_at ? now - +st.news_at > 90e3 : due('news', NEWS_EVERY) || (st.news_v !== NEWS_V && now - (+st.news_try_at || 0) > 18e5))) return run('news', computeNews);
   if (due('scout', SCOUT_EVERY) && fits('scout') && fitsWrites('scout')) return run('scout', scout);
   // Near the day's write limit: wait for midnight UTC (a log polled late still has 30 battles)
   if (writesFull) return 'held';
@@ -561,9 +561,10 @@ const WAR_MIN = 5, BOAT_MIN = 3;
 const NEWS_EVERY = 24 * HOUR;
 async function computeNews(env, now) {
   const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'news'`).first();
-  const { news, more } = await readNews(JSON.parse(old?.v || 'null'));
+  const { news, more } = await readNews(JSON.parse(old?.v || 'null'), async () =>
+    (await api(env, '/cards')).items.map(c => c.name).sort((a, b) => b.length - a.length));
   const v = JSON.stringify(news), changed = v !== old?.v;
-  await countReads(env, 'news', now, 1, { news_at: now, news_more: more ? 1 : 0, ...(changed ? { news: v } : {}) }, changed ? 3 : 2);
+  await countReads(env, 'news', now, 1, { news_at: now, news_v: NEWS_V, news_more: more ? 1 : 0, ...(changed ? { news: v } : {}) }, changed ? 3 : 2);
 }
 async function computeWar(env, now) {
   const since = Math.floor((now - WAR_DAYS * DAY) / 1000);

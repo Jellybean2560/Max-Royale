@@ -220,6 +220,10 @@
   .deck-pick .fp-minis img { width: 100%; aspect-ratio: 5 / 6; object-fit: contain; }
   .tab-menu.deck-pick-menu { grid-template-columns: 1fr; }
   /* News: one season back or forward, and the months to jump to */
+  .fix-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; margin-top: 8px; }
+  .fix-tiles > div { cursor: pointer; text-align: center; background: var(--surface2); border-radius: 8px; padding: 6px 2px; min-width: 0; }
+  .fix-tiles img { height: 42px; max-width: 100%; object-fit: contain; }
+  .fix-tiles span { display: block; font-size: 10px; line-height: 1.2; color: var(--muted); }
   .season-bar { display: flex; gap: 6px; margin-bottom: 8px; }
   .season-bar button { height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
   .season-bar button:first-child, .season-bar button:last-child { width: 48px; flex-shrink: 0; font-size: 20px; line-height: 1; }
@@ -545,20 +549,33 @@
         <button class="ph-icon" id="clan-find" style="display:none" onclick="toggleClanSearch()" title="Look up another clan" aria-label="Look up another clan">🔍</button>
       </div>
       <div class="seg" id="clan-seg">
-        <button class="active" onclick="setClanView('clan')">Clan</button>
-        <button onclick="setClanView('tourn')">Tournament</button>
+        <button class="active" data-v="clan" onclick="setClanView('clan')">Clan</button>
+        <button data-v="rank" onclick="setClanView('rank')">Leaderboards</button>
+        <button data-v="tourn" onclick="setClanView('tourn')">Tournament</button>
       </div>
       <div id="clan-view">
       <div class="card" id="clan-search">
         <div class="field" style="margin-bottom:0">
-          <label>Clan Tag</label>
+          <label>Clan Name or Tag</label>
           <div class="flex-row">
-            <input type="text" id="clan-tag" placeholder="#ABC123" style="flex:1" onkeydown="if(event.key==='Enter')loadClan()">
-            <button class="btn btn-primary" onclick="loadClan()">Search</button>
+            <input type="text" id="clan-tag" placeholder="Name or #TAG" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter')lookupClan()">
+            <button class="btn btn-primary" onclick="lookupClan()">Search</button>
           </div>
         </div>
       </div>
+      <div id="clan-found"></div>
       <div id="clan-result"></div>
+      </div>
+      <div id="rank-view" style="display:none">
+        <div class="seg" id="rank-kind">
+          <button class="active" data-v="clanwars" onclick="setClanRank('kind','clanwars')">⚔️ War trophies</button>
+          <button data-v="clans" onclick="setClanRank('kind','clans')">🏆 Clan score</button>
+        </div>
+        <div class="flex-row" style="gap:8px;margin-bottom:10px">
+          <select id="rank-where" onchange="setClanRank('where',this.value)" aria-label="Country" style="flex:1;min-width:0"></select>
+          <input type="search" id="rank-q" placeholder="🔍 Clan name…" aria-label="Search a clan in this leaderboard" autocomplete="off" oninput="setClanRank('q',this.value)" onkeydown="if(event.key==='Enter')this.blur()" style="flex:1;min-width:0">
+        </div>
+        <div id="rank-result"></div>
       </div>
       <div id="tourn-view" style="display:none">
         <div class="card">
@@ -1080,14 +1097,9 @@ function prepareCardList(rawCards, state) {
   return cards;
 }
 
-// Builds the maxStarLevel lookup from the /cards catalog so rows show the right
-// number of empty stars (e.g. Poison has maxStarLevel 1, not 3).
-function catalogStarMaxMap() {
-  const m = {};
-  allCards.forEach(ac => { if (ac.maxStarLevel) m[ac.id] = ac.maxStarLevel; });
-  return m;
-}
-
+// A card's star levels. The API stopped saying how many a card can have, so only the
+// ones it has are shown.
+const starsHTML = c => c.starLevel > 0 ? `&nbsp;<span style="font-size:12px;letter-spacing:1px;color:#FFD700" title="${c.starLevel} star level${c.starLevel === 1 ? '' : 's'}">${'★'.repeat(Math.min(c.starLevel, 5))}</span>` : '';
 
 function computeUpgrade(rarity, currentLevel, currentCount, targetLevel) {
   const data = LEVEL_DATA[rarity];
@@ -2118,7 +2130,7 @@ async function addFriend() {
   showFriendMsg('Checking tag…', false);
   try {
     const p = await apiGet('/players/' + encodeURIComponent(tag));
-    list.push({ tag: p.tag, name: p.name, trophies: p.trophies, clan: p.clan?.name || '' });
+    list.push({ tag: p.tag, name: p.name, trophies: roadTrophies(p), clan: p.clan?.name || '' });
     localStorage.setItem('cr_friends', JSON.stringify(list));
     document.getElementById('friend-tag').value = '';
     showFriendMsg('', false);
@@ -2195,7 +2207,7 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
       <div class="ph-head">
         <div class="flex-between" style="gap:10px">
           <button class="ph-name" onclick="linkMenu(event,'player','${esc(data.tag)}')" title="Player tag and link"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
-          <span style="color:var(--accent);font-weight:700;font-size:15px;flex-shrink:0">🏆 ${fmtNum(data.trophies)}</span>
+          <span style="color:var(--accent);font-weight:700;font-size:15px;flex-shrink:0">🏆 ${fmtNum(roadTrophies(data))}</span>
         </div>
         <div class="ph-sub">${profileFactsHTML(data, data.clan ? `🛡 ${esc(data.clan.name)}` : '')}</div>
       </div>
@@ -2310,8 +2322,8 @@ function compareHTML(me, them) {
   const pol = d => d.currentPathOfLegendSeasonResult?.leagueNumber ? d.currentPathOfLegendSeasonResult : d.lastPathOfLegendSeasonResult;
   // [label, my value, their value, display]; the higher value is highlighted
   const rows = [
-    ['Trophies', me.trophies, them.trophies],
-    ['Best Trophies', me.bestTrophies, them.bestTrophies],
+    ['Trophies', roadTrophies(me), roadTrophies(them)],
+    ['Best Trophies', roadBest(me), roadBest(them)],
     ['King Level', a.king, b.king],
     ['Collection Level', a.cl, b.cl],
     ['Cards Found', cardsFoundCounts(me).found, cardsFoundCounts(them).found],
@@ -2548,7 +2560,6 @@ window.friendSetCard = function(val, type) {
 function friendRenderCards() {
   const grid = document.getElementById('f-cards-grid');
   if (!grid || !_friendData) return;
-  const catalogStarMax = catalogStarMaxMap();
   const cards = prepareCardList(_friendData.cards,
     { rarity:_fCardRarity, level:_fCardLevel, search:_fCardSearch, status:_fCardStatus, sort:_fCardSort });
   updateCardTools('f', cards.length);
@@ -2557,8 +2568,7 @@ function friendRenderCards() {
     if (!c.owned) return unownedCardRowHTML(c);
     const needed = c.nextStep ? c.nextStep.cards : 0, owned = c.count || 0;
     const pct = c.isMaxed ? 100 : needed ? Math.min(100, Math.round(owned / needed * 100)) : 0;
-    const ms = c.maxStarLevel || catalogStarMax[c.id] || 0, sl = c.starLevel || 0;
-    const stars = (sl > 0 && ms > 0) ? `&nbsp;<span style="font-size:12px;letter-spacing:1px">${'<span style="color:#FFD700">★</span>'.repeat(Math.min(sl,ms))}${'<span style="color:#555577">★</span>'.repeat(Math.max(0,ms-Math.min(sl,ms)))}</span>` : '';
+    const stars = starsHTML(c);
     const statusLabel = c.isMaxed ? '<span class="badge badge-gold">MAX ★</span>' : c.isUpgradable ? '<span class="badge badge-green">Ready</span>' : c.canMax ? '<span class="badge badge-blue">Can Max</span>' : '';
     const stepDeficit = !c.isMaxed && c.nextStep ? Math.max(0, c.nextStep.cards - owned) : 0;
     const showFullExpand = !c.isMaxed && c.disp <= 14;
@@ -2661,7 +2671,7 @@ let _friendStatsProgress = null;  // { done, total } while refreshing
 function saveFriendStats(tag, p, battles) {
   const list = getFriends(), f = list.find(x => x.tag === tag);
   if (!f || !p) return;
-  f.name = p.name; f.trophies = p.trophies; f.clan = p.clan?.name || '';
+  f.name = p.name; f.trophies = roadTrophies(p); f.clan = p.clan?.name || '';
   f.lastBattle = (battles || [])[0]?.battleTime || f.lastBattle || '';
   f.statsAt = Date.now();
   localStorage.setItem('cr_friends', JSON.stringify(list));
@@ -3156,44 +3166,34 @@ function polLeagueText(r) {
   const detail = polLeagueDetail(r);
   return detail ? `${polLeagueName(r)} · ${detail}` : polLeagueName(r);
 }
-const MT_LEAGUES = {
-  1:'Bronze III', 2:'Bronze II', 3:'Bronze I',
-  4:'Silver III', 5:'Silver II', 6:'Silver I',
-  7:'Gold III',   8:'Gold II',   9:'Gold I',
-  10:'Platinum III',11:'Platinum II',12:'Platinum I',
-  13:'Diamond III', 14:'Diamond II', 15:'Diamond I',
-  16:'Master III',  17:'Master II',  18:'Master I',
-  19:'Grandmaster'
-};
-function mergeTacticsHeaderLine(data) {
-  const r = data.currentMergeTacticsSeasonResult
-        || data.lastMergeTacticsSeasonResult
-        || data.bestMergeTacticsSeasonResult;
-  if (!r) return '';
-  const isCurrent = !!data.currentMergeTacticsSeasonResult;
-  const prefix = isCurrent ? 'Merge Tactics' : 'Merge Tactics (best)';
-  // Stars are the progression currency in Merge Tactics
-  const league = MT_LEAGUES[r.leagueNumber] || (r.leagueNumber ? `League ${r.leagueNumber}` : '');
-  const stars = r.trophies != null ? `${fmtNum(r.trophies)} ⭐` : '';
-  const rank  = r.rank ? `#${fmtNum(r.rank)}` : '';
-  const detail = [league, rank, stars].filter(Boolean).join(' · ');
-  if (!detail) return '';
-  return `<div style="font-size:13px;color:var(--muted);margin-top:2px">🧩 ${prefix}: <span style="color:var(--text)">${detail}</span></div>`;
-}
-
 // The small line under the name: King Tower, collection level, ranked and Merge
 // Tactics league — the profile's header and the modal's (which adds the clan)
+// Trophy Road ends at 14,000: `trophies` stops there and the season's own road goes on
+// from it, in `progress` under "seasonal-trophy-road-YYYYMM". Merge Tactics is in there
+// too ("AutoChess_YYYY_Season_N"). The newest of a kind is the running season's.
+const ROAD_END = 14000;
+function seasonProgress(data, prefix) {
+  const n = k => (k.match(/\d+/g) || []).reduce((a, x) => a * 1e6 + +x, 0);
+  const keys = Object.keys(data?.progress || {}).filter(k => k.startsWith(prefix)).sort((a, b) => n(a) - n(b));
+  return keys.length ? data.progress[keys[keys.length - 1]] : null;
+}
+const seasonRoad = data => seasonProgress(data, 'seasonal-trophy-road-');
+const roadTrophies = data => data?.trophies >= ROAD_END ? Math.max(data.trophies, seasonRoad(data)?.trophies || 0) : data?.trophies;
+const roadBest = data => Math.max(data?.bestTrophies || 0, seasonRoad(data)?.bestTrophies || 0) || data?.bestTrophies;
+// This season's Merge Tactics: { trophies, bestTrophies, arena }, null when not played
+const mergeTactics = data => { const m = seasonProgress(data, 'AutoChess_'); return m && (m.trophies || m.bestTrophies) ? m : null; };
+
 function profileFactsHTML(data, extra = '') {
   const { king, cl } = profileLevels(data);
   const pol = data.currentPathOfLegendSeasonResult?.leagueNumber ? data.currentPathOfLegendSeasonResult
             : data.lastPathOfLegendSeasonResult?.leagueNumber ? data.lastPathOfLegendSeasonResult
             : data.bestPathOfLegendSeasonResult;
-  const mt = data.currentMergeTacticsSeasonResult || data.lastMergeTacticsSeasonResult || data.bestMergeTacticsSeasonResult;
+  const mt = mergeTactics(data);
   return [
     `👑 King ${king}`,
     `📊 CL ${fmtNum(cl)}`,
     pol?.leagueNumber ? `⚔️ ${polLeagueName(pol)}${isUltimateLeague(pol.leagueNumber) && pol.rank ? ` #${fmtNum(pol.rank)}` : ''}` : '',
-    mt?.leagueNumber && MT_LEAGUES[mt.leagueNumber] ? `🧩 ${MT_LEAGUES[mt.leagueNumber]}` : '',
+    mt ? `<span title="Merge Tactics">🧩 ${esc(mt.arena?.name || '')} ${fmtNum(mt.trophies)}</span>` : '',
     extra
   ].filter(Boolean).map(t => `<span style="white-space:nowrap">${t}</span>`).join(' · ');
 }
@@ -3214,7 +3214,7 @@ function renderProfile(data, battles) {
       <div class="flex-between" style="gap:10px">
         <button class="ph-name" onclick="toggleAccountsMenu(event)" title="Switch or add accounts"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
         <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
-          <span style="color:var(--accent);font-weight:700;font-size:15px">🏆 ${fmtNum(data.trophies)}</span>
+          <span style="color:var(--accent);font-weight:700;font-size:15px">🏆 ${fmtNum(roadTrophies(data))}</span>
           <button class="ph-icon" onclick="loadPlayer(localStorage.getItem('cr_player_tag'))" title="Refresh">🔄</button>
         </div>
       </div>
@@ -4131,8 +4131,10 @@ function accountStatsHTML(data, battles, scope = 'p') {
       <h3 style="margin-bottom:6px">👤 Account</h3>
       ${ovRow('Experience Level', `Lv ${fmtNum(data.expLevel)}`)}
       ${days ? ovRow('Account Age', fmtAge(days)) : ''}
-      ${ovRow('Highest Trophies', `🏆 ${fmtNum(data.bestTrophies)}`)}
+      ${ovRow('Highest Trophies', `🏆 ${fmtNum(roadBest(data))}`)}
       ${ovRow('Star Points', `⭐ ${fmtNum(data.starPoints)}`)}
+      ${(l => l.length ? ovRow('Star Levels', `★ ${fmtNum(l.reduce((n, c) => n + c.starLevel, 0))} <span class="text-muted">on ${l.length} card${l.length === 1 ? '' : 's'}</span>`) : '')((data.cards || []).filter(c => c.starLevel))}
+      ${(m => m ? ovRow('Merge Tactics', `🧩 ${esc(m.arena?.name || '')} · ${fmtNum(m.trophies)}${m.bestTrophies > m.trophies ? ` <span class="text-muted">· best ${fmtNum(m.bestTrophies)}</span>` : ''}`) : '')(mergeTactics(data))}
       ${fav ?`<div class="stat-row"><span class="stat-label">Favourite Card</span><span class="stat-value" data-card="${esc(fav.name)}" style="display:flex;align-items:center;gap:6px">${fav.iconUrls?.medium?`<img src="${fav.iconUrls.medium}" alt="" style="width:26px;height:32px;object-fit:contain">`:''}${esc(fav.name)}</span></div>` : ''}
     </div>`],
     ['collection', '🎴', 'Collection', `<div class="card">
@@ -4437,7 +4439,7 @@ function trophyPointsFromBattles(battles) {
 // The value right now, from the profile: Trophy Road always, the Path of Legends
 // rating only once the season result has one
 function trophyNow(data) {
-  return { road: data.trophies, pol: data.currentPathOfLegendSeasonResult?.trophies || null };
+  return { road: roadTrophies(data), pol: data.currentPathOfLegendSeasonResult?.trophies || null };
 }
 // Others keep their newest TROPHY_POINTS_MAX points; your own accounts keep
 // everything, thinned to one point a day after 30 days
@@ -4628,7 +4630,7 @@ function progressSnap(data, at) {
     .reduce((s, b) => s + (b.level || 0), 0);
   const pol = data.currentPathOfLegendSeasonResult, last = data.lastPathOfLegendSeasonResult;
   return { at, lastSeason: last ? [last.leagueNumber || 0, last.trophies || 0, last.rank || 0].join('/') : null, xp: data.expLevel, king: data.kingTowerLevel ?? null, cl: data.collectionLevel ?? null,
-    trophies: data.trophies, pol: pol?.trophies ?? null, league: pol?.leagueNumber ?? null,
+    trophies: roadTrophies(data), pol: pol?.trophies ?? null, league: pol?.leagueNumber ?? null,
     battles: data.battleCount, wins: data.wins, mastery: badgeLevels(true), badges: badgeLevels(false),
     clan: data.clan?.name || null, cards: map(data.cards), troops: map(data.supportCards) };
 }
@@ -4772,7 +4774,9 @@ function progressCardBody(scope) {
   levelRow('Experience Level', 'xp');
   levelRow('King Tower', 'king');
   if (base.cl != null && cur.cl != null && cur.cl !== base.cl) rows.push(ovRow('Collection Level', `${sign(cur.cl - base.cl)} <span class="text-muted">· ${fmtNum(cur.cl)}</span>`));
-  if (cur.trophies !== base.trophies) rows.push(ovRow('Trophies', `${sign(cur.trophies - base.trophies)} <span class="text-muted">· 🏆 ${fmtNum(cur.trophies)}</span>`));
+  // The seasonal road starts over at 14,000 each season: count from there, not a loss
+  const baseTr = base.trophies > ROAD_END && seasonStartOf(base.at) !== seasonStartOf(cur.at) ? ROAD_END : base.trophies;
+  if (cur.trophies !== baseTr) rows.push(ovRow('Trophies', `${sign(cur.trophies - baseTr)} <span class="text-muted">· 🏆 ${fmtNum(cur.trophies)}</span>`));
   // A Path of Legends season ended in between: last season's result changed, or
   // the league dropped (it can't mid-season). The reset isn't a loss, so say so
   const newSeason = (base.lastSeason && cur.lastSeason && base.lastSeason !== cur.lastSeason)
@@ -4937,7 +4941,7 @@ function recordsHTML(data, battles, scope) {
   const fullDays = days.filter(([, v]) => v[0] + v[1] + v[2] >= 8);
   const goodDay = fullDays.length > 1 ? fullDays.sort((a, b) => wldRate(b[1]) - wldRate(a[1]) || (b[1][0] - a[1][0]))[0] : null;
   if (goodDay) rows.push(ovRow('Best day (8+ battles)', `<span class="text-green">${Math.round(wldRate(goodDay[1]) * 100)}%</span> <span class="text-muted">· ${goodDay[1][0]}W ${goodDay[1][1]}L · ${dayText(goodDay[0])}</span>`));
-  if (data.bestTrophies) rows.push(ovRow('Highest trophies', `🏆 ${fmtNum(data.bestTrophies)}`));
+  if (data.bestTrophies) rows.push(ovRow('Highest trophies', `🏆 ${fmtNum(roadBest(data))}`));
   const bestPol = data.bestPathOfLegendSeasonResult;
   if (bestPol?.leagueNumber) rows.push(ovRow('Best ranked season', `${esc(polLeagueName(bestPol))}${bestPol.rank ? ` #${fmtNum(bestPol.rank)}` : ''}${bestPol.trophies ? ` · ⚔️ ${fmtNum(bestPol.trophies)}` : ''}`));
   const peak = Math.max(0, ...Object.values(play.seasons || {}).map(x => x.peak || 0));
@@ -5129,7 +5133,7 @@ const polRating = d => d.currentPathOfLegendSeasonResult?.leagueNumber === 7 ? d
 const goalCard = (d, id) => (d.cards || []).find(c => c.id === +id);
 const cardDisplayLevel = c => toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level);
 const GOAL_TYPES = {
-  trophies: { label: 'Trophies', icon: '🏆', get: d => d.trophies, snap: s => s.trophies },
+  trophies: { label: 'Trophies', icon: '🏆', get: d => roadTrophies(d), snap: s => s.trophies },
   pol:      { label: 'Ranked rating', icon: '⚔️', get: polRating, snap: s => s.league === 7 ? s.pol : null },
   king:     { label: 'King Tower level', icon: '👑', get: d => d.kingTowerLevel ?? profileLevels(d).king, snap: s => s.king, max: MAX_LEVEL },
   cl:       { label: 'Collection level', icon: '📚', get: d => d.collectionLevel ?? profileLevels(d).cl, snap: s => s.cl },
@@ -6034,7 +6038,6 @@ function renderCards() {
   const grid = document.getElementById('cards-grid');
   if (!grid) return;
 
-  const catalogStarMax = catalogStarMaxMap();
   const cards = prepareCardList(_cardData,
     { rarity:_cardRarity, level:_cardLevel, search:_cardSearch, status:_cardFilter, sort:_cardSort });
   updateCardTools('p', cards.length);
@@ -6069,7 +6072,7 @@ function renderCards() {
           <div>
             <span style="font-weight:600;font-size:15px">${esc(c.name)}<span class="cp-go">›</span></span><br>
             <span style="font-size:11px;color:${RARITY_COLOR[c.r]||'var(--muted)'}">${c.r.charAt(0).toUpperCase()+c.r.slice(1)}</span>
-            ${(() => { const sl = c.starLevel||0; const ms = c.maxStarLevel || catalogStarMax[c.id] || 0; return sl > 0 && ms > 0 ? `&nbsp;<span style="font-size:12px;letter-spacing:1px">${'<span style="color:#FFD700">★</span>'.repeat(Math.min(sl,ms))}${'<span style="color:#555577">★</span>'.repeat(Math.max(0,ms-Math.min(sl,ms)))}</span>` : ''; })()}
+            ${starsHTML(c)}
           </div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
@@ -8025,8 +8028,20 @@ function metaToTop() {
   const sc = document.getElementById('content'), over = document.getElementById('meta-top')?.getBoundingClientRect().top - sc.getBoundingClientRect().top;
   if (over < 0) sc.scrollTop += over;
 }
+// Final Ranked top 1,000 of a past season, from the API: 's:YYYY-MM', the month the
+// season started; the first one is October 2022
+const pastSeasonName = id => new Date(id.slice(2) + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+function pastSeasons() {
+  const out = [], d = new Date(seasonStartOf(Date.now()));
+  for (let y = d.getUTCFullYear(), m = d.getUTCMonth() - 1; ; m--) {
+    if (m < 0) { m = 11; y--; }
+    out.push(`s:${y}-${String(m + 1).padStart(2, '0')}`);
+    if (y <= 2022 && m <= 9) return out;
+  }
+}
 function metaBoardName(id) {
   if (!id) return '🌍 Global top 1,000';
+  if (id.startsWith('s:')) return `🏁 ${pastSeasonName(id)} final`;
   if (id.startsWith('lb:')) { const l = (loadLeaderboards() || []).find(l => `lb:${l.id}` === id); return `🎮 ${l ? esc(l.name) : 'Leaderboard'}`; }
   const l = (loadLocations() || []).find(l => String(l.id) === id);
   return l ? `${countryFlag(l.countryCode)} ${esc(l.name)}` : 'Country';
@@ -8074,8 +8089,9 @@ function metaFilterPanelHTML() {
       + seasons.map(x => opt(x.start, `📅 ${metaSeasonName(x.start)} season${x.end > Date.now() ? ' · so far' : ''}`, _metaPeriod)).join('')) : ''}
     ${v === 'players' ? label('Leaderboard') + sel('board', opt('', '🌍 Global top 1,000', country)
       + (boards.length ? `<optgroup label="Other game modes">${boards.map(l => opt(`lb:${l.id}`, `🎮 ${esc(l.name)}`, country)).join('')}</optgroup>` : '')
+      + `<optgroup label="Past seasons · final top 1,000">${pastSeasons().map(x => opt(x, `🏁 ${pastSeasonName(x)}`, country)).join('')}</optgroup>`
       + `<optgroup label="Countries · Ranked">${countries.map(l => opt(l.id, `${countryFlag(l.countryCode)} ${esc(l.name)}`, country)).join('')}</optgroup>`
-      + (country && !(country.startsWith('lb:') ? boards : countries).length ? opt(country, metaBoardName(country), country) : '')) : ''}
+      + (country && !country.startsWith('s:') && !(country.startsWith('lb:') ? boards : countries).length ? opt(country, metaBoardName(country), country) : '')) : ''}
     ${v === 'cards' ? label('Show') + chips('kind', Object.entries(META_KINDS), _metaKind) : ''}
     ${country ? '' : label('Sort by') + chips('sort', metaSortsFor(v, P), _metaSort[v])}
     ${v === 'decks' && window._currentProfile?.data ? label(`Cards of ${esc(window._currentProfile.data.name || 'your profile')}`) + chips('mine', [['', 'All decks'], ['mine', 'Decks I can play']], _metaMine).replace('fp-chips', 'fp-chips two') : ''}
@@ -8754,7 +8770,7 @@ function newsUnread() {
   if (!ups.length) return [];
   let seen = +localStorage.getItem(NEWS_SEEN_KEY);
   if (!seen) { seen = Date.now() - 14 * 864e5; try { localStorage.setItem(NEWS_SEEN_KEY, seen); } catch(e) {} }
-  return ups.filter(u => u.at > seen);
+  return ups.filter(u => u.at > seen && newsReal(u));
 }
 function updateNewsIcon() {
   const el = document.getElementById('nav-news'), n = newsUnread().length;
@@ -8805,7 +8821,12 @@ function newsCards(name) {
   if (!_newsCards.has(name)) _newsCards.set(name, findNewsCards(name));
   return _newsCards.get(name);
 }
+// "Heroes & Champions" (4 Aug 2026): every hero and champion of that day but Boss Bandit
+const NEWS_ALL_ABILITIES = { hero: ['Knight', 'Goblins', 'Giant', 'Balloon', 'Valkyrie', 'Musketeer', 'Wizard', 'Mini P.E.K.K.A', 'Dark Prince', 'Bowler', 'Ice Golem', 'Mega Minion', 'Magic Archer', 'Berserker', 'Tombstone', 'Barbarian Barrel'],
+  '': ['Mighty Miner', 'Skeleton King', 'Archer Queen', 'Golden Knight', 'Monk', 'Little Prince', 'Goblinstein'] };
+const isNewsGroup = name => /^heroes & champions$/i.test(name);
 function findNewsCards(name) {
+  if (isNewsGroup(name)) return Object.entries(NEWS_ALL_ABILITIES).flatMap(([form, names]) => names.map(n => allCards.find(c => c.name === n)).filter(Boolean).map(c => ({ c, form })));
   const key = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
   let prev = '';
   return name.replace(/\(.*?\)/g, '').split(/\s(?:&|and)\s/).map(part => {
@@ -8831,6 +8852,10 @@ const noNewsFilters = () => ({ season: '', kind: 'all', mine: false, q: '' });
 const NEWS_PAGE = 40;
 let _newsF = noNewsFilters(), _newsShown = NEWS_PAGE;
 const newsUps = () => _metaNews?.data?.balance || [];
+// An update of bug fixes only (from a season post): in the list, but not something to
+// be told about, nor a moment to measure other changes from
+const newsReal = u => u.cards.some(c => c[1] !== 'fix');
+const isPlainFix = c => c[1] === 'fix' && c[2].length === 1 && c[2][0] === 'Bug fix';
 const newsSeasons = () => [...new Set(newsUps().map(u => seasonStartOf(u.at)))].sort((a, b) => b - a);
 const newsSeasonName = s => s === seasonStartOf(Date.now()) ? 'This season so far' : new Date(s).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const newsKind = c => NEWS_KINDS[c[1]] ? c[1] : '';
@@ -8870,9 +8895,15 @@ function newsBalanceHTML() {
     let prev;
     rows = list.slice(0, _newsShown).map(x => { const s = seasonStartOf(x.at), head = s === prev ? '' : `<div style="font-size:13px;font-weight:700;margin-top:14px" class="text-accent">${newsSeasonName(s)}</div>`; prev = s; return head + row(x, true, true); }).join('')
       + (list.length > _newsShown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center" onclick="moreNews()">Show more (${fmtNum(list.length - _newsShown)} left)</button>` : '');
-  } else rows = Object.keys(NEWS_KINDS).map(k => { const part = list.filter(x => newsKind(x.c) === k); return part.length ? `<div style="font-size:13px;font-weight:700;margin-top:12px" class="text-${{ nerf: 'red', buff: 'green' }[k] || 'accent'}">${NEWS_KINDS[k][2]} <span class="text-muted" style="font-weight:400">${part.length}</span></div>${part.map(x => row(x, ups.length > 1)).join('')}` : ''; }).join('')
-    + [...new Set(ups.map(u => u.url))].map(url => `<a href="${newsLink(url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center;text-decoration:none;box-sizing:border-box">Why? Read it on Supercell's site ↗</a>`).join('');
+  } else rows = Object.keys(NEWS_KINDS).map(k => { const part = list.filter(x => newsKind(x.c) === k); return part.length ? `<div style="font-size:13px;font-weight:700;margin-top:12px" class="text-${{ nerf: 'red', buff: 'green' }[k] || 'accent'}">${NEWS_KINDS[k][2]} <span class="text-muted" style="font-weight:400">${part.length}</span></div>${part.filter(x => !isPlainFix(x.c)).map(x => row(x, ups.length > 1)).join('')}${newsFixesHTML(part.filter(x => isPlainFix(x.c)))}` : ''; }).join('')
+    + [...new Set(ups.map(u => u.url))].map(url => `<a href="${newsLink(url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center;text-decoration:none;box-sizing:border-box">${ups.some(u => u.url === url && newsReal(u)) ? "Why? Read it on Supercell's site ↗" : `Read the ${newsShort(Math.max(...ups.filter(u => u.url === url).map(u => u.at)))} bug fixes ↗`}</a>`).join('');
   return bar + line + yourLine + rows;
+}
+// Bug fixes without values: just the cards, one tile each however often they were fixed
+function newsFixesHTML(list) {
+  const by = new Map();
+  for (const x of list) for (const y of newsCards(x.c[0]).slice(0, 1)) by.set(x.c[0], y);
+  return by.size ? `<div class="fix-tiles">${[...by].map(([name, { c, form }]) => `<div data-card="${esc(c.name)}" title="${esc(name)}"><img src="${form === 'evo' ? evoImg(c) : form === 'hero' ? heroImg(c) : c.iconUrls?.medium || ''}" alt="" loading="lazy" decoding="async"><span>${esc(c.name)}</span></div>`).join('')}</div>` : '';
 }
 // Only the changes and the button's text: the search box keeps focus
 function redrawNewsBalance() {
@@ -8943,7 +8974,8 @@ function newsMyCards() {
 const newsInDecks = (name, mine) => { const hit = newsCards(name); return [...new Set(mine.filter(m => hit.some(x => x.c.id === m.id && (!x.form || x.form === m.form))).map(m => m.deck))]; };
 // at: when, for a list of more than one update; badge: say which kind of change
 function newsCardRow([name, kind, lines], at, decks = [], badge = false, impact = '') {
-  const x = newsCards(name)[0], troop = !x && (_meta?.data?.troops || []).find(t => t[1] === name);
+  const group = isNewsGroup(name), x = group ? null : newsCards(name)[0], troop = !x && (_meta?.data?.troops || []).find(t => t[1] === name);
+  if (group) name = 'All heroes and champions, except Boss Bandit';
   const img = x ? (x.form === 'evo' ? evoImg(x.c) : x.form === 'hero' ? heroImg(x.c) : x.c.iconUrls?.medium) : troop?.[2];
   return `<div style="padding:8px 0;border-bottom:1px solid var(--border)"><div${x ? ` data-card="${esc(x.c.name)}"` : ''} style="display:flex;gap:10px${x ? ';cursor:pointer' : ''}">
       ${img ? `<img src="${img}" alt="" loading="lazy" decoding="async" style="width:38px;height:46px;object-fit:contain;flex-shrink:0">` : '<span style="width:38px;flex-shrink:0"></span>'}
@@ -8970,7 +9002,7 @@ window.toggleNewsImpact = function(el) {
   el.nextElementSibling.style.display = on ? 'block' : 'none';
 };
 // When the balance updates were, oldest first
-const newsTimes = () => [...new Set(newsUps().map(u => u.at))].sort((a, b) => a - b);
+const newsTimes = () => [...new Set(newsUps().filter(newsReal).map(u => u.at))].sort((a, b) => a - b);
 // The daily tallies behind it: from the device first, refetched when old
 function balanceHistory() {
   if (!_metaHist) { try { _metaHist = JSON.parse(localStorage.getItem(META_HISTORY_CACHE_KEY) || 'null'); } catch(e) {} }
@@ -9009,11 +9041,11 @@ function cardPageBalanceHTML(c) {
   if (!d) return _metaNews?.error ? `<div class="card">${title}<div style="font-size:12px;color:var(--muted)">${esc(_metaNews.error)}</div></div>` : '';
   const ups = d.balance || [];
   if (!ups.length) return '';
-  const hits = ups.flatMap(u => u.cards.filter(x => newsCards(x[0]).some(y => y.c.id === c.id)).map(x => ({ at: u.at, x })));
+  const hits = ups.flatMap(u => u.cards.filter(x => newsCards(x[0]).some(y => y.c.id === c.id)).map(x => ({ at: u.at, url: u.url, x })));
   const times = newsTimes();
   if (hits.length) balanceHistory();
-  const item = ({ at, x }, first) => `<div style="padding:${first ? 0 : 8}px 0 8px${first ? '' : ';border-top:1px solid var(--border)'}">
-      <div style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:2px"><b>${newsDay(at)}</b>${newsBadge(x[1])}${x[0] !== c.name ? `<span style="color:var(--muted);font-size:12px;min-width:0">${esc(x[0])}</span>` : ''}</div>${newsLines(x[2], x[1])}${balanceEffectHTML(c, x[0], at, times)}</div>`;
+  const item = ({ at, url, x }, first) => `<div style="padding:${first ? 0 : 8}px 0 8px${first ? '' : ';border-top:1px solid var(--border)'}">
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:2px"><b>${newsDay(at)}</b>${newsBadge(x[1])}${x[0] !== c.name ? `<span style="color:var(--muted);font-size:12px;min-width:0">${isNewsGroup(x[0]) ? 'All heroes and champions' : esc(x[0])}</span>` : ''}</div>${isPlainFix(x) ? `<a href="${newsLink(url)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--blue)">What was fixed? Supercell's site ↗</a>` : newsLines(x[2], x[1])}${balanceEffectHTML(c, x[0], at, times)}</div>`;
   const last = hits.filter(h => h.at === hits[0].at), older = hits.slice(last.length);
   return `<div class="card">${title}${hits.length ? last.map((h, i) => item(h, !i)).join('') : `<div style="font-size:13px;color:var(--muted)">Not changed since ${newsDay(ups[ups.length - 1].at)}, the oldest update the app knows.</div>`}
       ${older.length ? `<details><summary style="cursor:pointer;color:var(--blue);font-size:13px;padding:4px 0">${older.length} earlier change${older.length === 1 ? '' : 's'}</summary>${older.map(h => item(h)).join('')}</details>` : ''}</div>`;
@@ -9068,7 +9100,7 @@ function metaBalanceHTML(totals) {
   // When the updates really were, from Supercell's posts (News); it was the first
   // Tuesday of the month until Dec 2026, when they came on the 8th and the 16th
   if (!news) return note(_metaNews?.error ? `The balance update dates couldn't be loaded (${esc(_metaNews.error)})` : 'Loading the balance updates…');
-  const ups = [...new Set((news.balance || []).map(u => u.at))].sort((a, b) => a - b);
+  const ups = [...new Set((news.balance || []).filter(newsReal).map(u => u.at))].sort((a, b) => a - b);
   const before = u => metaBefore(days, u), after = u => metaAfter(days, u, ups);
   const ready = ups.filter(u => before(u) && after(u)).slice(-4), last = ups[ups.length - 1];
   if (!ready.length) return note(`Compares every card's share of decks and win rate in the week before a balance update with the week after.${last && before(last) ? ` The ${metaDay(last)} update is ready around ${metaDay(last + 8 * D)}.` : ''}`);
@@ -10621,7 +10653,7 @@ function metaModeRankHTML(players, mode) {
   const mine = new Set(getSavedAccounts().map(a => a.tag)), friends = new Set(getFriends().map(f => f.tag));
   const hits = players.filter(p => mine.has(p[0]) || friends.has(p[0]));
   if (!hits.length) return '';
-  return `<div class="card" style="padding:10px 12px;font-size:13px">🏅 ${hits.slice(0, 5).map(p => `<b>${esc(p[1])}</b> is <b class="text-accent">#${fmtNum(p[3])}</b>${mine.has(p[0]) ? '' : ' <span class="text-muted">(friend)</span>'}`).join(' · ')} in ${esc(mode.name)}.</div>`;
+  return `<div class="card" style="padding:10px 12px;font-size:13px">🏅 ${hits.slice(0, 5).map(p => `<b>${esc(p[1])}</b> ${/season$/.test(mode.name) ? 'finished' : 'is'} <b class="text-accent">#${fmtNum(p[3])}</b>${mine.has(p[0]) ? '' : ' <span class="text-muted">(friend)</span>'}`).join(' · ')} in ${esc(mode.name)}.</div>`;
 }
 
 // ── Country leaderboard ──
@@ -10649,6 +10681,7 @@ async function fetchLocations() {
       .sort((a, b) => a.name.localeCompare(b.name));
     try { localStorage.setItem(LOCATIONS_CACHE_KEY, JSON.stringify({ items: _locations, savedAt: Date.now() })); } catch(e) {}
     if (currentScreen === 'meta' && _metaView === 'players') drawMeta();
+    if (currentScreen === 'clan' && _clanView === 'rank') drawClanRank();
   } catch(e) {} finally { _locationsLoading = false; }
 }
 // The chosen country; the first time, the loaded profile's clan's country if the Clan screen has it
@@ -10668,7 +10701,7 @@ function metaCountry() {
 }
 window.setMetaCountry = function(v) {
   _metaCountry = v;
-  try { localStorage.setItem(META_COUNTRY_KEY, v); } catch(e) {}
+  if (!v.startsWith('s:')) try { localStorage.setItem(META_COUNTRY_KEY, v); } catch(e) {}  // a past season isn't the board to open on next time
   _metaShown = META_PAGE;
   drawMeta();
 };
@@ -10679,6 +10712,7 @@ async function loadCountryBoard(id) {
   try {
     // A game-mode leaderboard ('lb:<id>') or a country's Path of Legends board
     const res = await apiGet(id.startsWith('lb:') ? `/leaderboard/${encodeURIComponent(id.slice(3))}?limit=1000`
+      : id.startsWith('s:') ? `/locations/global/pathoflegend/${id.slice(2)}/rankings/players?limit=1000`
       : `/locations/${encodeURIComponent(id)}/pathoflegend/players?limit=1000`);
     // Same layout as /top's players: [tag, name, clan, rank, rating or score]
     Object.assign(b, { players: (res.items || []).map(p => [p.tag, p.name, p.clan?.name || '', p.rank, p.eloRating ?? p.score]), savedAt: Date.now(), error: null });
@@ -10689,17 +10723,25 @@ async function loadCountryBoard(id) {
     if (currentScreen === 'meta' && _metaView === 'players' && metaCountry() === id) redrawMetaList();
   }
 }
+// On top of a past season: the podium, the cutoffs, and where you and your friends finished
+function pastSeasonHTML(id, players) {
+  const s = pastSeasons(), i = s.indexOf(id), at = n => players[n - 1]?.[4];
+  const bar = `<div class="season-bar"><button onclick="setMetaCountry('${s[i + 1] || ''}')" aria-label="Season before"${s[i + 1] ? '' : ' disabled'}>‹</button><button onclick="openMetaFilters()">${pastSeasonName(id)}</button><button onclick="setMetaCountry('${s[i - 1] || ''}')" aria-label="Season after"${s[i - 1] ? '' : ' disabled'}>›</button></div>`;
+  return bar + `<div class="card" style="padding:12px"><div style="display:flex;gap:6px;text-align:center">${[1, 10, 100, 1000].filter(n => at(n)).map(n => `<div style="flex:1"><div style="font-weight:700;font-size:16px" class="text-accent">${fmtNum(at(n))}</div><div style="font-size:11px;color:var(--muted)">#${fmtNum(n)}</div></div>`).join('')}</div></div>`
+    + metaModeRankHTML(players, { name: `the ${pastSeasonName(id)} season` });
+}
 function metaCountryHTML(id) {
   const b = _countryBoards[id];
   const mode = id.startsWith('lb:') ? (loadLeaderboards() || []).find(l => `lb:${l.id}` === id) || { name: 'This game mode' } : null;
-  const loc = mode ? null : (loadLocations() || []).find(l => String(l.id) === id);
-  const where = mode ? `🎮 ${esc(mode.name)}` : loc ? `${countryFlag(loc.countryCode)} ${esc(loc.name)}` : 'this country';
+  const past = id.startsWith('s:') ? pastSeasonName(id) : '';
+  const loc = mode || past ? null : (loadLocations() || []).find(l => String(l.id) === id);
+  const where = past ? `the ${past} season` : mode ? `🎮 ${esc(mode.name)}` : loc ? `${countryFlag(loc.countryCode)} ${esc(loc.name)}` : 'this country';
   if (!b?.players) {
     if (b?.error) return `<div class="error-msg">${b.error === 'notfound' ? (mode ? `The ${esc(mode.name)} leaderboard isn't available right now.` : `No Ranked leaderboard for ${where} right now.`) : esc(b.error)}</div>`;
     loadCountryBoard(id);
     return '<div class="spinner"></div>';
   }
-  if (Date.now() - b.savedAt > COUNTRY_BOARD_MAX_AGE) loadCountryBoard(id);
+  if (!past && Date.now() - b.savedAt > COUNTRY_BOARD_MAX_AGE) loadCountryBoard(id);
   if (!b.players.length) return `<div class="empty-msg">${mode ? `Nobody is on the ${esc(mode.name)} leaderboard yet.` : `Nobody from ${where} is on the Ranked leaderboard yet.`}</div>`;
   if (!_metaTop) loadMetaTop();  // for global ranks and main decks
   const top = Object.fromEntries((_metaTop?.data?.players || []).map(p => [p[0], p]));
@@ -10711,13 +10753,14 @@ function metaCountryHTML(id) {
   if (!list.length) return `<div class="empty-msg">No player from ${where} matches "${esc(_metaTopQuery.trim())}".</div>`;
   const art = buildCardArtMap([]);
   const shown = list.slice(0, _metaShown);
-  return (q || mode ? '' : metaYourRankHTML(b.players, `in ${where}`, `${where}'s top ${fmtNum(b.players.length)}`))
+  return (q || mode || past ? '' : metaYourRankHTML(b.players, `in ${where}`, `${where}'s top ${fmtNum(b.players.length)}`))
     + (mode ? metaModeRankHTML(b.players, mode) : '')
-    + `<div style="font-size:11px;color:var(--muted);margin:-2px 0 8px">${mode ? `The ${esc(mode.name)} leaderboard` : `${where}'s Ranked leaderboard (Ultimate Champion)`}, ${fmtNum(b.players.length)} players · live from the game. 🌍 = global rank${mode ? '' : ', with the main deck for players in its top 1,000'}.</div>`
+    + (past && !q ? pastSeasonHTML(id, b.players) : '')
+    + `<div style="font-size:11px;color:var(--muted);margin:-2px 0 8px">${past ? `Final Ranked leaderboard of ${where}, ${fmtNum(b.players.length)} players · names and clans as they were then. 🌍 = global rank now.` : `${mode ? `The ${esc(mode.name)} leaderboard` : `${where}'s Ranked leaderboard (Ultimate Champion)`}, ${fmtNum(b.players.length)} players · live from the game. 🌍 = global rank${mode ? '' : ', with the main deck for players in its top 1,000'}.`}</div>`
     + shown.map(([tag, name, clan, rank, rating]) => {
       const label = mine.has(tag) ? 'You' : friends.has(tag) ? 'Friend' : '';
       // A game-mode board shows no deck: the main deck is the Path of Legends one
-      const g = top[tag], cards = g?.[5] && !mode ? metaDeckCards(g[5]) : [];
+      const g = top[tag], cards = g?.[5] && !mode && !past ? metaDeckCards(g[5]) : [];
       return `
       <div class="deck-item" style="cursor:pointer" onclick="viewFriend('${esc(tag)}')">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
@@ -10728,7 +10771,7 @@ function metaCountryHTML(id) {
           <span style="white-space:nowrap;font-weight:700;color:var(--accent)">${mode ? '🏅' : '⚔️'} ${fmtNum(rating)}</span>
         </div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-          ${clan ? `🛡 ${esc(clan)}` : 'No clan'}${g ? ` · <span class="text-accent">🌍 #${fmtNum(g[3])}</span>${g[7] ? ` · ${g[7]} ranked games · ${Math.round(g[8] / g[7] * 100)}% wins` : ''}` : ''}
+          ${clan ? `🛡 ${esc(clan)}` : 'No clan'}${g ? ` · <span class="text-accent">🌍 #${fmtNum(g[3])}</span>${g[7] && !past ? ` · ${g[7]} ranked games · ${Math.round(g[8] / g[7] * 100)}% wins` : ''}` : ''}
         </div>
         ${cards.length ? `<div style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-top:8px">${cards.map(c => deckTileHTML(c.name, c.form, art[c.name], 'deck-list-tile')).join('')}</div>` : ''}
       </div>`;
@@ -10835,6 +10878,7 @@ const CLAN_MAX_AGE_MS = 10 * 60 * 1000;
 let _clanSearchOpen = false;
 function updateClanSearch() {
   const shown = !!document.getElementById('clan-tabs');
+  if (shown && !_clanSearchOpen) document.getElementById('clan-found').innerHTML = '';
   document.getElementById('clan-search').style.display = _clanSearchOpen || !shown ? '' : 'none';
   document.getElementById('clan-find').style.display = shown && _clanView === 'clan' ? '' : 'none';
 }
@@ -10843,6 +10887,91 @@ window.toggleClanSearch = function() {
   updateClanSearch();
   if (_clanSearchOpen) { document.getElementById('content').scrollTop = 0; document.getElementById('clan-tag').select(); }
 };
+// What's typed: a tag opens the clan; anything else, or a tag that doesn't exist but
+// can be a name, is searched by name (/clans?name=, 3+ letters)
+window.lookupClan = async function() {
+  const input = document.getElementById('clan-tag'), q = input.value.trim();
+  if (!q) return;
+  const seq = ++_loadClanSeq, el = document.getElementById('clan-found');
+  document.activeElement?.blur?.();
+  el.innerHTML = '<div class="spinner"></div>';
+  try {
+    if (q.startsWith('#') || TOURN_TAG_RE.test(q)) {
+      try { const d = await apiGet('/clans/' + encodeURIComponent(normalizeTag(q))); return seq === _loadClanSeq && openClan(q, d); }
+      catch(e) { if (seq !== _loadClanSeq) return; if (e.status !== 404 || q.startsWith('#') || q.length < 3) throw e; }
+    }
+    if (q.length < 3) { el.innerHTML = '<div class="error-msg">Type at least 3 letters of the name, or the clan\'s #tag.</div>'; return; }
+    const res = await apiGet(`/clans?name=${encodeURIComponent(q)}&limit=50`);
+    if (seq !== _loadClanSeq) return;
+    const list = (res.items || []).sort((a, b) => (b.name.toLowerCase() === q.toLowerCase()) - (a.name.toLowerCase() === q.toLowerCase()) || b.clanScore - a.clanScore);
+    el.innerHTML = list.length ? `<div style="font-size:12px;color:var(--muted);margin:0 0 8px">${list.length}${list.length === 50 ? '+' : ''} clan${list.length === 1 ? '' : 's'} named like “${esc(q)}”</div>${list.map(c => clanRowHTML(c, '', `🏆 ${fmtNum(c.clanScore)}`, `⚔️ ${fmtNum(c.clanWarTrophies)} · ${{ open: 'Open', inviteOnly: 'Invite only', closed: 'Closed' }[c.type] || ''} · 🏅 ${fmtNum(c.requiredTrophies)}`)).join('')}`
+      : `<div class="empty-msg">No clan named like “${esc(q)}”.</div>`;
+  } catch(e) {
+    if (seq === _loadClanSeq) el.innerHTML = `<div class="error-msg">${esc(lookupErrorText(e, 'clan', normalizeTag(q)))}</div>`;
+  }
+};
+// A clan in a list: tap opens it on the Clan screen
+function clanRowHTML(c, rank, right, sub = '') {
+  const badge = clanBadgeUrl(c.badgeId), ours = c.tag === _profileClanTag, l = c.location;
+  return `<div class="member-item" onclick="openClan('${esc(c.tag)}')" style="cursor:pointer;gap:10px${ours ? ';border-color:var(--accent)' : ''}">
+      ${rank ? `<span style="min-width:34px;text-align:center;flex-shrink:0;font-size:13px">${rank}</span>` : ''}
+      ${badge ? `<img src="${badge}" alt="" loading="lazy" decoding="async" style="width:34px;height:40px;object-fit:contain;flex-shrink:0">` : ''}
+      <div style="flex:1;min-width:0">
+        <div class="member-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name)}${ours ? ' <span class="badge badge-gold" style="font-size:10px">Your clan</span>' : ''}</div>
+        <div class="member-role">${l ? `${l.isCountry ? countryFlag(l.countryCode) : '🌍'} ` : ''}👥 ${c.members}/50${sub ? ` · ${sub}` : ''}</div>
+      </div>
+      <b class="text-accent" style="flex-shrink:0">${right}</b>
+    </div>`;
+}
+window.openClan = async function(tag, data) {
+  setClanView('clan');
+  document.getElementById('clan-tag').value = tag = normalizeTag(tag);
+  document.getElementById('clan-found').innerHTML = '';
+  document.getElementById('content').scrollTop = 0;
+  if (!data) return loadClan();
+  _clanShownAt = Date.now();
+  _clanSearchOpen = false;
+  renderClan(data);
+  saveClanCache(tag, data);
+};
+
+// ── Clan leaderboards: war trophies or clan score, worldwide or one country's, live
+// from the API (/locations/{id}/rankings/clanwars | clans); kept 30 min in memory ──
+const RANK_PAGE = 50;
+let _clanRank = { kind: 'clanwars', where: 'global', q: '', shown: RANK_PAGE }, _clanBoards = {};
+window.setClanRank = function(k, v) {
+  _clanRank[k] = v;
+  if (k !== 'shown') _clanRank.shown = RANK_PAGE;
+  drawClanRank();
+};
+function drawClanRank() {
+  const f = _clanRank, sel = document.getElementById('rank-where'), el = document.getElementById('rank-result'), locs = loadLocations() || [];
+  document.querySelectorAll('#rank-kind button').forEach(b => b.classList.toggle('active', b.dataset.v === f.kind));
+  if (sel.options.length < 2 || sel.options.length !== locs.length + 1) {
+    sel.innerHTML = `<option value="global">🌍 Worldwide</option>${locs.map(l => `<option value="${l.id}">${countryFlag(l.countryCode)} ${esc(l.name)}</option>`).join('')}`;
+    sel.value = f.where;
+  }
+  const key = `${f.where}/${f.kind}`, b = _clanBoards[key] ||= {};
+  if (!b.loading && (!b.items || Date.now() - b.at > COUNTRY_BOARD_MAX_AGE) && !(b.error && Date.now() - b.at < 5000)) loadClanBoard(key, f.where, f.kind);
+  if (!b.items) { el.innerHTML = b.loading ? '<div class="spinner"></div>' : `<div class="error-msg">${esc(b.error)} <button class="btn btn-secondary btn-sm" onclick="_clanBoards={};drawClanRank()">Try again</button></div>`; return; }
+  const q = f.q.trim().toLowerCase(), list = q ? b.items.filter(c => c.name.toLowerCase().includes(q)) : b.items, icon = f.kind === 'clans' ? '🏆' : '⚔️';
+  const move = c => { const d = (c.previousRank || 0) - c.rank; return c.previousRank > 0 && d ? `<div style="font-size:10px" class="text-${d > 0 ? 'green' : 'red'}">${d > 0 ? '▲' : '▼'}${fmtNum(Math.abs(d))}</div>` : ''; };
+  const ours = _profileClanTag && b.items.find(c => c.tag === _profileClanTag);
+  el.innerHTML = (ours && !q ? `<div class="card" style="padding:10px 12px;font-size:13px">🏅 <b>${esc(ours.name)}</b> is <b class="text-accent">#${fmtNum(ours.rank)}</b> here.</div>` : '')
+    + `<div style="font-size:12px;color:var(--muted);margin-bottom:8px">${fmtNum(list.length)} clan${list.length === 1 ? '' : 's'} · live from the game</div>`
+    + (list.length ? list.slice(0, f.shown).map(c => clanRowHTML(c, `<b>${fmtNum(c.rank)}</b>${move(c)}`, `${icon} ${fmtNum(c.clanScore)}`)).join('')
+      : `<div class="empty-msg">${q ? `No clan here is named like “${esc(f.q.trim())}”.` : 'No clans on this leaderboard right now.'}</div>`)
+    + (list.length > f.shown ? `<button class="btn btn-secondary" style="width:100%;margin-top:4px;justify-content:center" onclick="setClanRank('shown',${f.shown + RANK_PAGE})">Show more (${fmtNum(list.length - f.shown)} left)</button>` : '');
+}
+async function loadClanBoard(key, where, kind) {
+  const b = _clanBoards[key];
+  b.loading = true;
+  try { Object.assign(b, { items: (await apiGet(`/locations/${encodeURIComponent(where)}/rankings/${kind}?limit=1000`)).items || [], error: null }); }
+  catch(e) { b.error = e.message; }
+  b.loading = false;
+  b.at = Date.now();
+  if (_clanView === 'rank') drawClanRank();
+}
 async function loadClan() {
   const input = document.getElementById('clan-tag');
   const tag = normalizeTag(input.value);
@@ -10871,10 +11000,12 @@ async function loadClan() {
 let _clanView = 'clan', _tournSeq = 0, _tournTag = '';
 window.setClanView = function(v) {
   _clanView = v;
-  document.querySelectorAll('#clan-seg button').forEach((b, i) => b.classList.toggle('active', (i === 1) === (v === 'tourn')));
+  document.querySelectorAll('#clan-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
   document.getElementById('clan-view').style.display = v === 'clan' ? '' : 'none';
   document.getElementById('tourn-view').style.display = v === 'tourn' ? '' : 'none';
-  document.getElementById('clan-title').textContent = v === 'tourn' ? '🏆 Tournament' : '🛡 Clan';
+  document.getElementById('rank-view').style.display = v === 'rank' ? '' : 'none';
+  document.getElementById('clan-title').textContent = { tourn: '🏆 Tournament', rank: '🏅 Clan leaderboards' }[v] || '🛡 Clan';
+  if (v === 'rank') drawClanRank();
   updateClanSearch();
 };
 const TOURN_TAG_RE = /^#?[0289PYLQGRJCUV]{5,12}$/i;
@@ -11037,8 +11168,10 @@ function recordClan(data, now = Date.now()) {
     for (const t in cur) w.d[t] = Math.max(w.d[t] || 0, cur[t][3]);
   }
   all[data.tag] = e;
-  // Keep the most recently looked-up clans only
-  const keep = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, CLAN_LOG_CLANS);
+  // Keep the most recently looked-up clans only, your own ones first: browsing the
+  // leaderboards mustn't push their history out
+  if (data.tag === _profileClanTag) e.own = 1;
+  const keep = Object.entries(all).sort((a, b) => (b[1].own || 0) - (a[1].own || 0) || b[1].at - a[1].at).slice(0, CLAN_LOG_CLANS);
   try { localStorage.setItem(CLAN_LOG_KEY, JSON.stringify(Object.fromEntries(keep))); } catch(err) {}
 }
 let _clanLogAll = false, _clanDonAll = false;
@@ -11112,6 +11245,7 @@ function renderClan(data) {
   _clanMembers = data.memberList || [];
   if (data.tag !== _clanTag) { _clanTag = data.tag; _clanTab = 'members'; _partAll = false; _clanLogAll = _clanDonAll = false; }
   document.getElementById('clan-result').innerHTML = `
+    ${_profileClanTag && data.tag !== _profileClanTag ? `<button class="btn btn-secondary btn-sm" style="margin-bottom:8px" onclick="openClan('${esc(_profileClanTag)}')">‹ Back to my clan</button>` : ''}
     ${clanHeaderHTML(data)}
     <div id="clan-tools">${clanToolsHTML()}</div>
     <div class="tab-bar" id="clan-tabs">
@@ -11580,11 +11714,25 @@ function warMvpHTML(log, tag) {
     </div>`;
 }
 
+// The clan's war trophies after each of the races in the log (its clanScore is the
+// number going in)
+function warTrophiesHTML(log, tag) {
+  const pts = log.map(r => ({ at: parseApiTime(r.createdDate), s: (r.standings || []).find(s => s.clan.tag === tag) })).filter(x => x.s && x.s.clan.clanScore != null)
+    .map(x => ({ at: x.at, d: x.s.trophyChange || 0, v: x.s.clan.clanScore + (x.s.trophyChange || 0) })).reverse();
+  if (pts.length < 2) return '';
+  const all = [pts[0].v - pts[0].d, ...pts.map(p => p.v)], lo = Math.min(...all), span = Math.max(...all) - lo || 1, sum = all[all.length - 1] - all[0];
+  const sign = n => `<span class="text-${n >= 0 ? 'green' : 'red'}">${n > 0 ? '+' : ''}${fmtNum(n)}</span>`, day = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `<div class="card" style="padding:12px">
+      <div class="flex-between" style="margin-bottom:8px"><b>⚔️ War trophies</b><span style="font-size:13px"><b class="text-accent">${fmtNum(all[all.length - 1])}</b> · ${sign(sum)}</span></div>
+      <div role="img" aria-label="War trophies per week, from ${all[0]} to ${all[all.length - 1]}" style="display:flex;gap:4px;align-items:flex-end;height:112px">${pts.map(p => `<div style="flex:1;min-width:0;text-align:center;font-size:10px" title="${day(p.at)}: ${fmtNum(p.v)}">${sign(p.d)}<div style="height:${Math.round(14 + (p.v - lo) / span * 78)}px;margin-top:2px;border-radius:4px 4px 0 0;background:var(--${p.d >= 0 ? 'green' : 'red'})"></div></div>`).join('')}</div>
+      <div class="flex-between" style="font-size:11px;color:var(--muted);margin-top:4px"><span>${day(pts[0].at)}</span><span>last ${pts.length} races</span><span>${day(pts[pts.length - 1].at)}</span></div>
+    </div>`;
+}
 function warHistoryHTML(log, tag) {
   if (!log) return '<div class="empty-msg">War history isn\'t available for this clan right now.</div>';
   if (!log.length) return '<div class="empty-msg">No finished River Races yet.</div>';
   const memberTags = new Set(_clanMembers.map(m => m.tag));
-  return (clanTools().participation ? participationHTML(log, tag) : '') + warMvpHTML(log, tag) + log.map((race, i) => {
+  return (clanTools().participation ? participationHTML(log, tag) : '') + warTrophiesHTML(log, tag) + warMvpHTML(log, tag) + log.map((race, i) => {
     const standings = [...(race.standings || [])].sort((a,b) => a.rank - b.rank);
     const mine = standings.find(s => s.clan.tag === tag);
     if (!mine) return '';
@@ -11651,7 +11799,7 @@ function memberRowsHTML(members, sort, highlightTag = '', markAway = false) {
         ${seen ? `<div style="color:var(--muted);font-size:11px;margin-top:2px">🕓 ${seen}</div>` : ''}
       </div>
       <div class="member-stats">
-        <div>🏆 ${fmtNum(m.trophies)}</div>
+        <div${m.trophies >= ROAD_END ? ' title="The clan list stops at 14,000; the profile shows the rest"' : ''}>🏆 ${fmtNum(m.trophies)}${m.trophies >= ROAD_END ? '+' : ''}</div>
         <div style="color:var(--muted);font-size:12px">${fmtNum(m.donations)} donations</div>
         <div style="color:var(--blue);font-size:11px;margin-top:2px">View profile →</div>
       </div>
