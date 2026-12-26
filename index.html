@@ -9612,6 +9612,12 @@ function rewardRowHTML(r, got) {
       <span class="rw-txt"><b>${esc(r.name)}${_rewardsNew.has(r.id) && !on ? ' <small>new</small>' : ''}</b><span class="facts">${facts.map(f => `<span>${f}</span>`).join('')}</span></span>
       ${on ? '' : `<a class="btn btn-secondary btn-sm" href="${newsLink(r.url)}" target="_blank" rel="noopener" aria-label="Claim ${esc(r.name)}">Claim ↗</a>`}</div>`;
 }
+// Chests together, then emotes, then banners; the newest first in each
+const REWARD_GROUPS = [['Chests & gold', ['chest', 'gold', 'gems']], ['Emotes', ['emote']], ['Banners', ['banner']], ['Other', ['other']]];
+const rewardGroupsHTML = (list, got) => REWARD_GROUPS.map(([title, types]) => {
+  const l = list.filter(r => types.includes(r.type in REWARD_TYPES ? r.type : 'other'));
+  return l.length ? `<div class="news-head text-accent" role="heading" aria-level="4">${title}<span>${l.length}</span></div>${l.map(r => rewardRowHTML(r, got)).join('')}` : '';
+}).join('');
 function rewardsHTML() {
   setTimeout(loadRewards, 0);
   rewardsUnread().forEach(r => _rewardsNew.add(r.id));
@@ -9619,7 +9625,7 @@ function rewardsHTML() {
   const open = list.filter(r => !rewardGot(r, got)), done = list.filter(r => rewardGot(r, got));
   const full = `<a class="btn btn-secondary btn-sm" style="text-decoration:none;justify-content:center;width:100%;margin:4px 0 2px" href="${REWARDS_FULL}" target="_blank" rel="noopener">\ue049 Full list on RoyaleAPI ↗</a>`;
   const info = infoBtn(`Claim opens Supercell's own page or the game. Tick a reward off once you have it${name ? `; that's kept for <b>${esc(name)}</b>` : ''}.<br><br>A reward works once per account, and a link can stop working without notice. RoyaleAPI's list has a few more, mostly emotes.`);
-  const body = list.length ? (open.map(r => rewardRowHTML(r, got)).join('') || '<div class="empty-msg">You have them all.</div>')
+  const body = list.length ? (rewardGroupsHTML(open, got) || '<div class="empty-msg">You have them all.</div>')
       + (done.length ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" aria-expanded="${_rewardsGotOpen}" onclick="toggleRewardsGot()">${done.length} claimed ${_rewardsGotOpen ? '▴' : '▾'}</button>${_rewardsGotOpen ? done.map(r => rewardRowHTML(r, got)).join('') : ''}` : '')
     : _rewards?.error ? `<div class="empty-msg">${esc(_rewards.error)}</div>` : _rewards?.data ? '<div class="empty-msg">No rewards collected yet. The full list always works.</div>' : '<div class="spinner"></div>';
   return `<div class="card"><h3 style="margin-bottom:4px">Free rewards${list.length ? ` <span class="text-muted" style="font-size:15px;font-weight:500">${open.length} to claim</span>` : ''}${info}</h3>
