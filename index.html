@@ -384,8 +384,16 @@
   .ph-head { margin-bottom: 12px; }
   .ph-name { background: none; border: none; padding: 0; color: var(--text); font-family: var(--fd); font-size: 22px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; }
   .ph-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inf { position: relative; flex-shrink: 0; width: 19px; height: 19px; margin-left: 8px; padding: 0; vertical-align: 2px; border: 1px solid var(--muted); border-radius: 50%; background: none; color: var(--muted); font: 700 13px/1 'Inter', sans-serif; cursor: pointer; }
+  .inf::after { content: ''; position: absolute; inset: -11px -12px; } /* a finger's room */
+  .link-pop.inf-pop { width: min(300px, calc(100vw - 32px)); padding: 11px 13px; border-color: var(--muted); font-size: 13px; line-height: 1.45; color: var(--text); }
   .link-pop { position: fixed; z-index: 1000; background: var(--surface); border: 1px solid var(--border); border-radius:3px; padding: 10px; width: 220px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
-  .ph-caret { font-size: 12px; color: var(--muted); }
+  .ph-caret { flex-shrink: 0; width: 0; font-size: 0; border: 6px solid transparent; border-top: 8px solid var(--accent); border-bottom: none; }
+  /* Facts on a line or two: the dot before each is out of sight at the start of a line */
+  .facts { display: flex; flex-wrap: wrap; margin-left: -15px; }
+  .facts > span { position: relative; max-width: 100%; padding-left: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .facts > span::before { content: '·'; position: absolute; left: 5px; color: var(--muted); }
+  .facts > span:empty { display: none; }
   .ph-icon { display: grid; place-items: center; background: var(--surface2); color: var(--accent); border: none; border-radius: 3px; width: 34px; height: 34px; cursor: pointer; font-size: 14px; line-height: 1; flex-shrink: 0; }
   .ph-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .ph-updated { white-space: nowrap; }
@@ -415,6 +423,8 @@
   /* Opponent-card matchups */
   .mu-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--border); font-family: var(--fd); font-size: 17px; line-height: 1.15; }
   .mu-row img { width: 26px; height: 32px; object-fit: contain; flex-shrink: 0; }
+  .mu-row.swap { gap: 7px; }
+  .mu-row.swap .mu-name { font-size: 16px; line-height: 1.1; }
   .mu-row .mu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dr-table { width: 100%; border-collapse: collapse; font-family: var(--fd); font-size: 16px; line-height: 1; }
   .dr-table th { font-weight: 600; color: var(--muted); font-size: 15px; text-align: right; padding: 4px 2px; border-bottom: 1px solid var(--border); }
@@ -467,7 +477,7 @@
   /* Header: name left, trophies right, the tab strip under it */
   .ph-head .ph-name { font-size: 30px; line-height: 1.1; font-weight: 800; font-style: italic; }
   .ph-head .ph-name > span:first-child { padding-right: 5px; }
-  .ph-head .ph-sub { font-family: var(--fd); font-size: 16px; font-weight: 500; line-height: 1.25; margin-top: 2px; }
+  .ph-head .ph-sub { font-family: var(--fd); font-size: 16px; font-weight: 500; line-height: 1.25; margin-top: 2px; overflow: hidden; }
   .sb-troph { font: italic 800 34px/.95 var(--fd); color: var(--accent); white-space: nowrap; }
   .sb-troph small { display: block; font: 500 13px/1 var(--fd); color: var(--muted); text-align: right; }
   .share-box { position: absolute; inset: 0; margin: auto; width: min(420px, calc(100vw - 24px)); height: fit-content; max-height: calc(100vh - 24px); overflow-y: auto; padding: 12px; background: var(--surface); }
@@ -737,7 +747,10 @@
 
     <!-- ═══════════════ NEWS ═══════════════ -->
     <div id="screen-news" class="screen">
-      <h2 style="margin-bottom:12px">News</h2>
+      <div class="flex-between" style="margin-bottom:12px;min-height:36px">
+        <h2>News</h2>
+        <a class="btn btn-secondary btn-sm" href="https://royaleapi.com/free?lang=en" target="_blank" rel="noopener" title="Free rewards, RoyaleAPI's list" style="text-decoration:none">&#xE049; Free rewards ↗</a>
+      </div>
       <div id="news-result"></div>
     </div>
 
@@ -2496,7 +2509,7 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
           <button class="ph-name" onclick="linkMenu(event,'player','${esc(data.tag)}')" title="Player tag and link"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
           <span class="sb-troph" style="flex-shrink:0"><small>Trophies</small>${fmtNum(roadTrophies(data))}</span>
         </div>
-        <div class="ph-sub">${profileFactsHTML(data, data.clan ? `\ue008 ${esc(data.clan.name)}` : '')}</div>
+        <div class="ph-sub"><div class="facts">${profileFactsHTML(data, data.clan ? `\ue008 ${esc(data.clan.name)}` : '')}</div></div>
       </div>
       <div class="tab-row ftab-sticky">
       <div class="tab-bar" onclick="openTabMenu(this,'f')">
@@ -3100,7 +3113,7 @@ function _renderFriendsList() {
 // row gives the changes on the later one's date ──
 const FEED_DAYS = 14, FEED_SHOWN = 12;
 let _feedAll = false, _feedOpen = false;
-const foldHeadHTML = (title, note, open, click) => `<button class="fold-h" aria-expanded="${open}" onclick="${click}"><span class="card-h" style="margin:0">${title}</span><small>${note} ${open ? '▴' : '▾'}</small></button>`;
+const foldHeadHTML = (title, note, open, click, info) => `<div class="fold-h"${click ? ` role="button" tabindex="0" aria-expanded="${open}" onclick="${click}"` : ' style="cursor:default"'}><span class="card-h" style="margin:0">${title}${info ? infoBtn(info) : ''}</span>${note ? `<small>${note}${click ? ` ${open ? '▴' : '▾'}` : ''}</small>` : ''}</div>`;
 function friendFeedItems(f) {
   const list = progressList(f.tag);
   const from = Date.now() - FEED_DAYS * 864e5;
@@ -3110,7 +3123,7 @@ function friendFeedItems(f) {
   for (let i = 1; i < list.length; i++) {
     const a = list[i - 1], b = list[i];
     if (b.at < from) continue;
-    const push = (icon, text) => items.push({ at: b.at, tag: f.tag, html: `${icon} <b>${name}</b> ${text}` });
+    const push = (icon, text, more) => items.push({ at: b.at, tag: f.tag, html: `${icon} <b>${name}</b> ${text}`, name, ...more });
     const ups = [];
     Object.entries(b.cards || {}).forEach(([id, v]) => {
       const c = byId[id], old = a.cards?.[id];
@@ -3121,12 +3134,11 @@ function friendFeedItems(f) {
       if ((v & 2) && !(old & 2)) push('\ue018', `unlocked Hero ${esc(c.name)}`);
     });
     ups.sort((x, y) => y[1] - x[1]);
-    if (ups.length === 1) push('\ue00f', `upgraded ${esc(ups[0][0].name)} to ${ups[0][1]}`);
-    else if (ups.length > 1) push('\ue00f', `upgraded ${ups.length} cards <span class="text-muted">(${ups.slice(0, 3).map(([c, l]) => `${esc(c.name)} ${l}`).join(', ')}${ups.length > 3 ? ', …' : ''})</span>`);
+    if (ups.length) push('\ue00f', '', { ups });
     if (a.king != null && b.king > a.king) push('\ue00a', `reached King Tower ${b.king}`);
     const reset = (a.lastSeason && b.lastSeason && a.lastSeason !== b.lastSeason) || (a.league != null && b.league != null && b.league < a.league);
     if (!reset && a.league != null && b.league > a.league) push('\ue001', `reached ${esc(polLeagueName({ leagueNumber: b.league }))}`);
-    if (!reset && b.league === 7 && a.pol != null && b.pol != null && Math.floor(b.pol / 100) > Math.floor(a.pol / 100)) push('\ue012', `climbed to \ue001 ${fmtNum(b.pol)}`);
+    if (!reset && b.league === 7 && a.pol != null && b.pol != null && Math.floor(b.pol / 100) > Math.floor(a.pol / 100)) push('\ue012', '', { climb: [a.pol, b.pol], season: b.lastSeason });
     if (a.trophies != null && Math.floor(b.trophies / 1000) > Math.floor(a.trophies / 1000)) push('\ue002', `passed \ue002 ${fmtNum(Math.floor(b.trophies / 1000) * 1000)}`);
     if (a.clan !== b.clan) push('\ue008', b.clan ? `joined ${esc(b.clan)}` : `left ${esc(a.clan)}`);
   }
@@ -3136,19 +3148,49 @@ const feedDay = t => {
   const today = new Date().setHours(0, 0, 0, 0);
   return t >= today ? 'today' : t >= today - 864e5 ? 'yesterday' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
+// A friend's upgrades on several days are one line, and so are their climbs; today's stay apart
+function mergeFeed(items) {
+  const today = new Date().setHours(0, 0, 0, 0), by = new Map(), out = [];
+  for (const x of [...items].sort((p, q) => p.at - q.at)) {
+    const key = x.ups ? 'ups' : x.climb ? `climb${x.season}` : '';
+    if (!key) { out.push(x); continue; }
+    const k = `${x.tag}|${key}|${x.at >= today}`, m = by.get(k);
+    if (!m) { const y = { ...x, from: x.at }; by.set(k, y); out.push(y); continue; }
+    m.at = x.at;
+    if (x.ups) m.ups = [...new Map([...m.ups, ...x.ups].map(u => [u[0].id, u])).values()];
+    else if (x.climb[1] > m.climb[0]) m.climb = [m.climb[0], x.climb[1]];
+    else { m.climb = x.climb; m.from = x.at; }  // fell back in between: only the latest climb
+  }
+  for (const x of out) {
+    if (x.ups) {
+      const l = x.ups.sort((p, q) => q[1] - p[1]);
+      x.html = `\ue00f <b>${x.name}</b> upgraded ` + (l.length === 1 ? `${esc(l[0][0].name)} to ${l[0][1]}`
+        : `${l.length} cards <span class="text-muted">(${l.slice(0, 3).map(([c, lv]) => `${esc(c.name)} ${lv}`).join(', ')}${l.length > 3 ? ', …' : ''})</span>`);
+    } else if (x.climb) x.html = `\ue012 <b>${x.name}</b> climbed from ${fmtNum(x.climb[0])} to ${fmtNum(x.climb[1])}`;
+  }
+  return out.sort((p, q) => q.at - p.at);
+}
+const feedDays = x => {
+  if (!x.from || new Date(x.from).toDateString() === new Date(x.at).toDateString()) return feedDay(x.at);
+  const p = new Date(x.from), q = new Date(x.at), d = t => t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `${p.getMonth() === q.getMonth() ? p.getDate() : d(p)}–${d(q)}`;
+};
+// Today's changes, the earlier ones folded; nothing today: the newest one
+const FOLD_TODAY = 6;
 function friendsFeedHTML(list) {
-  const items = list.flatMap(friendFeedItems).sort((x, y) => y.at - x.at);
+  const items = mergeFeed(list.flatMap(friendFeedItems));
   if (!items.length) return '';
-  const shown = _feedAll ? items : items.slice(0, FEED_SHOWN);
-  const tog = '_feedOpen=!_feedOpen;_feedAll=false;_renderFriendsList()', head = foldHeadHTML("What's new", `${items.length} in ${FEED_DAYS} days`, _feedOpen, tog);
-  if (!_feedOpen) return `<div class="card fold">${head}<div class="fold-1" onclick="${tog}"><span>${items[0].html}</span><span>${feedDay(items[0].at)}</span></div></div>`;
+  const today = new Date().setHours(0, 0, 0, 0), now = items.filter(x => x.at >= today).slice(0, FOLD_TODAY), rest = items.length - (now.length || 1);
+  const shown = !_feedOpen ? now : _feedAll ? items : items.slice(0, Math.max(FEED_SHOWN, now.length));
+  const tog = '_feedOpen=!_feedOpen;_feedAll=false;_renderFriendsList()';
+  const head = foldHeadHTML("What's new", _feedOpen ? 'show less' : rest ? `${rest} earlier` : '', _feedOpen, _feedOpen || rest ? tog : '', `Your friends' upgrades, unlocks and climbs of the last ${FEED_DAYS} days, from what this device saw when it refreshed them.`);
+  if (!shown.length) return `<div class="card fold">${head}<div class="fold-1" onclick="${rest ? tog : `viewFriend('${esc(items[0].tag)}')`}"><span>${items[0].html}</span><span>${feedDays(items[0])}</span></div></div>`;
   return `<div class="card fold">${head}
       ${shown.map(x => `<div class="stat-row" style="cursor:pointer" onclick="viewFriend('${esc(x.tag)}')">
         <span class="stat-label" style="min-width:0;flex:1;color:var(--text);font-size:13px">${x.html}</span>
-        <span style="font-size:11px;color:var(--muted);flex-shrink:0;margin-left:8px">${feedDay(x.at)}</span>
+        <span style="font-size:11px;color:var(--muted);flex-shrink:0;margin-left:8px">${feedDays(x)}</span>
       </div>`).join('')}
-      ${items.length > FEED_SHOWN ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;justify-content:center" onclick="_feedAll=!_feedAll;_renderFriendsList()">${_feedAll ? 'Show less' : `Show all ${items.length}`}</button>` : ''}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">From what this device saw when it refreshed them</div>
+      ${_feedOpen && items.length > FEED_SHOWN ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;justify-content:center" onclick="_feedAll=!_feedAll;_renderFriendsList()">${_feedAll ? 'Show less' : `Show all ${items.length}`}</button>` : ''}
     </div>`;
 }
 
@@ -3239,13 +3281,12 @@ function headToHeadHTML(me, them) {
   const row = (label, r, note) => r ? ovRow(label, `${wldText(r)} · ${wldPct(r)}%`) : ovRow(label, `<span class="text-muted">${note}</span>`);
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">Head-to-Head</h3>
+      <h3 style="margin-bottom:6px">Head-to-Head${infoBtn(`Friendly battles and 2v2 games together, collected on this device from both your battle logs.`)}</h3>
       ${h ? `
         ${row(`${esc(me.name)} vs ${esc(them.name)}`, h.vs, 'No friendly battles yet')}
         ${row('Together in 2v2', h.tm, 'No 2v2 games together yet')}
         ${h.last ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">Last played together ${formatBattleTime(h.last)}</div>` : ''}`
       : `<div style="font-size:12px;color:var(--muted)">No games together yet.</div>`}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">Friendly battles and 2v2 games together, collected on this device from both your battle logs.</div>
     </div>`;
 }
 
@@ -3486,7 +3527,7 @@ function profileFactsHTML(data, extra = '') {
     pol?.leagueNumber ? `${polLeagueName(pol)}${isUltimateLeague(pol.leagueNumber) && pol.rank ? ` #${fmtNum(pol.rank)}` : ''}` : '',
     mt ? `<span title="Merge Tactics">\ue023 ${esc(mt.arena?.name || '')} ${fmtNum(mt.trophies)}</span>` : '',
     extra
-  ].filter(Boolean).map(t => `<span style="white-space:nowrap">${t}</span>`).join(' · ');
+  ].filter(Boolean).map(t => `<span>${t}</span>`).join('');
 }
 
 function renderProfile(data, battles) {
@@ -3509,7 +3550,7 @@ function renderProfile(data, battles) {
           <button class="ph-icon" onclick="loadPlayer(localStorage.getItem('cr_player_tag'))" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 4v7h-7"/></svg></button>
         </div>
       </div>
-      <div class="ph-sub">${profileFactsHTML(data)}<span id="ph-updated" class="ph-updated"></span></div>
+      <div class="ph-sub"><div class="facts">${profileFactsHTML(data)}<span id="ph-updated" class="ph-updated"></span></div></div>
     </div>
 
     <div class="tab-row">
@@ -3658,9 +3699,9 @@ function updateProfileAge() {
   if (!el) return;
   const at = window._currentProfile?.savedAt;
   el.classList.remove('stale');
-  if (_profileRefreshing) { el.textContent = ' · \ue011 updating…'; return; }
+  if (_profileRefreshing) { el.textContent = '\ue011 updating…'; return; }
   if (!at) { el.textContent = ''; return; }
-  el.textContent = ` · updated ${fmtAgo(Date.now() - at)}`;
+  el.textContent = `updated ${fmtAgo(Date.now() - at)}`;
   el.classList.toggle('stale', Date.now() - at > 60 * 60 * 1000);
   el.title = 'Last refreshed ' + new Date(at).toLocaleString();
 }
@@ -3820,8 +3861,7 @@ function renderUpgradePlanner(ctx) {
   const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">Upgrade Planner</h3>
-      <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Cards &amp; gold needed by rarity to reach your target level</p>
+      <h3 style="margin-bottom:6px">Upgrade Planner${infoBtn(`Cards &amp; gold needed by rarity to reach your target level`)}</h3>
       <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
         <select onchange="setPlanMode('${scope}', this.value)" style="${selStyle}">
           <option value="account">Whole account</option>
@@ -4225,6 +4265,28 @@ let _linkPop = null;
 function closeLinkMenu() { if (_linkPop) { _linkPop.remove(); _linkPop = null; } }
 document.addEventListener('click', e => { if (_linkPop && !_linkPop.contains(e.target)) closeLinkMenu(); });
 document.addEventListener('scroll', () => closeLinkMenu(), true);
+window.addEventListener('popstate', () => closeLinkMenu());
+function placeLinkPop(el, from) {
+  document.body.appendChild(el);
+  const r = from.getBoundingClientRect();
+  el.style.top = Math.min(r.bottom + 4, innerHeight - el.offsetHeight - 8) + 'px';
+  el.style.left = Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8)) + 'px';
+  _linkPop = el;
+}
+// An explanation you need once: behind an i beside the title instead of grey lines under it
+const infoBtn = html => `<button type="button" class="inf" aria-label="What is this?" data-info="${esc(html)}" onclick="showInfo(event)">i</button>`;
+window.showInfo = function(ev) {
+  ev.stopPropagation();
+  const btn = ev.currentTarget, again = _linkPop?._from === btn;
+  closeLinkMenu();
+  if (again) return;
+  const el = document.createElement('div');
+  el.className = 'link-pop inf-pop';
+  el.setAttribute('role', 'status');
+  el.innerHTML = btn.dataset.info;
+  el._from = btn;
+  placeLinkPop(el, btn);
+};
 window.linkMenu = function(ev, kind, tag) {
   ev.stopPropagation();
   closeLinkMenu();
@@ -4235,11 +4297,7 @@ window.linkMenu = function(ev, kind, tag) {
       <button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="copyAppLink(event,'${kind}','${esc(tag)}')">\ue01f Copy link</button>
       ${navigator.share ? `<button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="shareAppLink(event,'${kind}','${esc(tag)}')">\ue02e Share</button>` : ''}
     </div>`;
-  document.body.appendChild(el);
-  const r = ev.currentTarget.getBoundingClientRect();
-  el.style.top = Math.min(r.bottom + 4, innerHeight - el.offsetHeight - 8) + 'px';
-  el.style.left = Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8)) + 'px';
-  _linkPop = el;
+  placeLinkPop(el, ev.currentTarget);
 };
 window.copyAppLink = async function(ev, kind, tag) {
   ev.stopPropagation();
@@ -4655,10 +4713,9 @@ function renderDropRates() {
     </div>
 
     <div class="card">
-      <div class="card-h">Evolution Box <span style="font-weight:400">· 3 taps, from events</span></div>
+      <div class="card-h">Evolution Box <span style="font-weight:400">· 3 taps, from events</span>${infoBtn(`Shards for an evolution you already have (or beyond what it needs) turn into cards of that troop.`)}</div>
       <table class="dr-table">${starsHead(3, 3)}${[3, 4, 5].map(st => starRow(st + '★', EVO_BOX_STARS[st], 3)).join('')}
         <tr><td>Evolution Shards</td>${EVO_BOX_SHARDS.map(n => `<td>${n}</td>`).join('')}</tr></table>
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">Shards for an evolution you already have (or beyond what it needs) turn into cards of that troop.</div>
     </div>
 
     <div class="card">
@@ -4673,14 +4730,14 @@ function renderDropRates() {
     </div>
 
     <div class="card">
-      <div class="card-h">Legendary King's Chest <span style="font-weight:400">· Arena 11+</span></div>
+      <div class="card-h">Legendary King's Chest <span style="font-weight:400">· Arena 11+</span>${infoBtn(`Card drafting: you pick one of two cards at a time.`)}</div>
       ${K ? `<table class="dr-table">
         <tr><td>Cards in total · 7 different</td><td>${K[0]}</td></tr>
         <tr><td>Common / Rare / Epic</td><td>${K[1]} / ${K[2]} / ${K[3]}</td></tr>
         <tr><td>Legendary</td><td>always 1</td></tr>
         <tr><td>Champion</td><td>${a >= 16 ? 'always 1' : 'from Arena 16'}</td></tr>
       </table>
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">Card drafting: you pick one of two cards at a time.</div>`
+      `
       : `<div style="font-size:12px;color:var(--muted)">Unlocks at Arena 11.</div>`}
     </div>
 
@@ -4786,7 +4843,9 @@ function trophyCardBody(scope) {
   const vals = pts.map(p => p[1]);
   const chart = trophyChartSVG(scope, pts);
   return `
-    <h3 style="margin-bottom:10px">Trophy History</h3>
+    <h3 style="margin-bottom:10px">Trophy History${infoBtn(`${scope === 'p'
+      ? `Built up on this device from refreshes and your ${st.series === 'pol' ? 'ranked' : 'ladder'} battles, so it grows the more you use the app.`
+      : `Built up on this device from their ${st.series === 'pol' ? 'ranked' : 'ladder'} battles each time their profile is loaded, so it grows the more you look them up.`}`)}</h3>
     ${both ? `<div class="seg" style="margin-bottom:10px">
       ${Object.entries(TROPHY_SERIES).map(([s, l]) => `<button class="${st.series === s ? 'active' : ''}" onclick="setTrophySeries('${scope}','${s}')">${l}</button>`).join('')}
     </div>` : ''}
@@ -4799,9 +4858,7 @@ function trophyCardBody(scope) {
     <div class="filter-bar" style="margin:10px 0 0">
       ${Object.entries(TROPHY_RANGES).map(([r, l]) => `<button class="filter-btn ${st.range === r ? 'active' : ''}" onclick="setTrophyRange('${scope}','${r}')">${l}</button>`).join('')}
     </div>
-    <div style="font-size:11px;color:var(--muted);margin-top:8px">${scope === 'p'
-      ? `Built up on this device from refreshes and your ${st.series === 'pol' ? 'ranked' : 'ladder'} battles, so it grows the more you use the app.`
-      : `Built up on this device from their ${st.series === 'pol' ? 'ranked' : 'ladder'} battles each time their profile is loaded, so it grows the more you look them up.`}</div>`;
+    `;
 }
 // A line over the range, with three recessive gridlines; touch or hover shows the
 // value at that moment in the readout above.
@@ -5244,10 +5301,9 @@ function recordsHTML(data, battles, scope) {
   if (mostPlayed && mostPlayed.n >= 5 && mostPlayed !== best) deckPart += `<div style="${OV_SECTION_STYLE}">Most played deck <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)">· ${mostPlayed.n} games · ${Math.round(mostPlayed.d.wins / mostPlayed.n * 100)}%</span></div>${tiles(mostPlayed.d)}`;
   const daysSeen = days.length;
   return `<div class="card">
-      <h3 style="margin-bottom:6px">Records</h3>
+      <h3 style="margin-bottom:6px">Records${infoBtn(`From the battles this device has seen${daysSeen ? ` on ${daysSeen} day${daysSeen === 1 ? '' : 's'}` : ''} (the log keeps ~30) — highest trophies and best season from the game · days in your local time`)}</h3>
       ${rows.join('') || `<div style="font-size:12px;color:var(--muted)">Fills in as ${scope === 'p' ? 'you play' : 'they play'} and the profile is refreshed.</div>`}
       ${deckPart}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">From the battles this device has seen${daysSeen ? ` on ${daysSeen} day${daysSeen === 1 ? '' : 's'}` : ''} (the log keeps ~30) — highest trophies and best season from the game · days in your local time</div>
     </div>`;
 }
 function recordPlay(tag, battles, at = Date.now()) {
@@ -5324,10 +5380,9 @@ function seasonCardBody(scope) {
     rows.push(ovRow('Easiest card', `${esc(easiest.n)} <span class="text-muted">· ${rec(easiest.r)}</span>`));
   }
   const partial = s.first > start + 864e5;
-  return `${head}
+  return `${head.replace('</h3>', () => infoBtn(`${fmtNum(games)} battles seen on this device${partial ? ` since ${day(s.first)}` : ''} · friendlies and boat battles left out · the battle log only keeps ~30, so refresh often for a full recap`) + '</h3>')}
     <div style="font-size:12px;color:var(--muted);margin-bottom:4px">${day(start)} – ${day(end)}${key === cur ? ` · ends in ${fmtDuration(end - Date.now())}` : ''}</div>
     ${rows.join('')}${deckPart}
-    <div style="font-size:11px;color:var(--muted);margin-top:6px">${fmtNum(games)} battles seen on this device${partial ? ` since ${day(s.first)}` : ''} · friendlies and boat battles left out · the battle log only keeps ~30, so refresh often for a full recap</div>
     <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="shareSeason('${scope}')">\ue02e Share as a picture</button>`;
 }
 // Where the rating may end the season, as a range: the climb a day over up to 14 days
@@ -5389,7 +5444,7 @@ function playTimesHTML(data, battles, scope) {
   const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const days = [1, 2, 3, 4, 5, 6, 0].map(d => ({ label: names[d], r: play.days[d] }));
   const total = n(sum(play.hours));
-  const head = `<div class="news-head in text-accent" role="heading" aria-level="4"><span>When ${scope === 'p' ? 'You' : 'They'} Play Best</span><small>${total} battle${total === 1 ? '' : 's'}</small></div>`;
+  const head = `<div class="news-head in text-accent" role="heading" aria-level="4"><span>When ${scope === 'p' ? 'You' : 'They'} Play Best${infoBtn(`Win rate above, games below · bar height = games · green best / red worst with ${PLAY_BLOCK_MIN}+ games · your local time · friendlies and boat battles left out`)}</span><small>${total} battle${total === 1 ? '' : 's'}</small></div>`;
   if (total < 10) return head + `<div style="font-size:12px;color:var(--muted)">Needs a few more battles — it fills in as ${scope === 'p' ? 'you play' : 'they play'} and the profile is refreshed.</div>`;
   const bars = list => {
     const ok = list.filter(x => n(x.r) >= PLAY_BLOCK_MIN);
@@ -5409,8 +5464,7 @@ function playTimesHTML(data, battles, scope) {
       }).join('')}
     </div>`;
   };
-  return head + bars(blocks) + bars(days)
-    + `<div style="font-size:11px;color:var(--muted);margin-top:4px">Win rate above, games below · bar height = games · green best / red worst with ${PLAY_BLOCK_MIN}+ games · your local time · friendlies and boat battles left out</div>`;
+  return head + bars(blocks) + bars(days);
 }
 
 // ── Goals (Account tab): a target with a progress bar, what's still needed and,
@@ -5698,14 +5752,13 @@ const wldRate = ([w, l, d]) => w / Math.max(w + l + d, 1);
 const rateCls = r => r < 0.45 ? 'text-red' : r > 0.55 ? 'text-green' : '';
 function levelAdvantageHTML(data, battles, scope) {
   const lv = matchupEntry(data, battles).lv;
-  const head = `<div class="news-head in text-accent" role="heading" aria-level="4"><span>Level Advantage</span><small>${lv?.n || 0} battle${lv?.n === 1 ? '' : 's'}</small></div>`;
+  const head = `<div class="news-head in text-accent" role="heading" aria-level="4"><span>Level Advantage${infoBtn(`Average card level of both decks · within ${LEVEL_EVEN} counts as even · Trophy Road and Ranked only`)}</span><small>${lv?.n || 0} battle${lv?.n === 1 ? '' : 's'}</small></div>`;
   if (!lv || lv.n < 3) return head + `<div style="font-size:12px;color:var(--muted)">Needs a few Trophy Road or Ranked battles — it fills in as ${scope === 'p' ? 'you play' : 'they play'}.</div>`;
   const avg = lv.sum / lv.n, abs = Math.abs(avg), who = scope === 'p' ? 'Your' : 'Their';
   const rows = [['ahead', '\ue00f Higher levels'], ['even', '\ue015 About even'], ['behind', '\ue010 Lower levels']].filter(([k]) => lv[k].some(Boolean));
   return head
     + `<div style="font-size:12px;margin-bottom:4px">${who} cards are on average <b class="${avg >= LEVEL_EVEN ? 'text-green' : avg <= -LEVEL_EVEN ? 'text-red' : ''}">${abs < 0.05 ? 'level with' : `${abs.toFixed(1)} level${abs.toFixed(1) === '1.0' ? '' : 's'} ${avg > 0 ? 'above' : 'below'}`}</b> the opponent's.</div>`
-    + rows.map(([k, label]) => ovRow(label, `${wldText(lv[k])} · <span class="${rateCls(wldRate(lv[k]))}">${Math.round(wldRate(lv[k]) * 100)}%</span>`)).join('')
-    + `<div style="font-size:11px;color:var(--muted);margin-top:6px">Average card level of both decks · within ${LEVEL_EVEN} counts as even · Trophy Road and Ranked only</div>`;
+    + rows.map(([k, label]) => ovRow(label, `${wldText(lv[k])} · <span class="${rateCls(wldRate(lv[k]))}">${Math.round(wldRate(lv[k]) * 100)}%</span>`)).join('');
 }
 
 // ── Record per archetype: the opponent-card tally read for the win conditions
@@ -5716,15 +5769,14 @@ function archetypeRecordHTML(data, battles, scope) {
   const rows = META_WIN_CONS.map(name => ({ name, r: m.cards[name] })).filter(x => x.r)
     .map(x => ({ ...x, n: x.r[0] + x.r[1] + x.r[2], rate: wldRate(x.r) }))
     .filter(x => x.n >= MATCHUP_MIN_GAMES).sort((a, b) => b.n - a.n).slice(0, 8);
-  const head = `<div class="news-head in text-accent" role="heading" aria-level="4">Against Archetypes</div>`;
+  const head = `<div class="news-head in text-accent" role="heading" aria-level="4"><span>Against Archetypes${infoBtn(`Opponent decks named by their win condition, as in Meta → Archetypes · most faced first`)}</span></div>`;
   if (!rows.length) return head + `<div style="font-size:12px;color:var(--muted)">Not enough battles yet — an archetype shows up once ${scope === 'p' ? "you've" : "they've"} faced it ${MATCHUP_MIN_GAMES} times.</div>`;
   return head + rows.map(x => `<div class="mu-row">
       ${art[x.name]?.medium ? `<img src="${art[x.name].medium}" alt="" loading="lazy" decoding="async">` : ''}
       <span class="mu-name">${esc(x.name)} decks <span class="text-muted" style="font-size:11px">· ${x.n}×</span></span>
       <span style="font-size:12px;white-space:nowrap">${wldText(x.r)}</span>
       <span class="${rateCls(x.rate)}" style="font-weight:700;width:40px;text-align:right">${Math.round(x.rate * 100)}%</span>
-    </div>`).join('')
-    + `<div style="font-size:11px;color:var(--muted);margin-top:6px">Opponent decks named by their win condition, as in Meta → Archetypes · most faced first</div>`;
+    </div>`).join('');
 }
 
 // ── Boat attacks: a record per deck, kept on the device like the other history.
@@ -5806,7 +5858,7 @@ function boatRecordHTML(data, battles, scope) {
   const rows = Object.entries(e.decks).map(([key, [n, w, t, fn, fw]]) => ({ key, n, w, t, fn, fw })).sort((a, b) => b.n - a.n || b.w - a.w);
   const tot = rows.reduce((s, r) => [s[0] + r.n, s[1] + r.w, s[2] + r.t], [0, 0, 0]);
   const since = e.since ? ` since ${new Date(e.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : '';
-  const head = `<div class="news-head in text-accent" role="heading" aria-level="4"><span>Boat Attacks</span><small>${tot[0]} attack${tot[0] === 1 ? '' : 's'}${since}</small></div>`;
+  const head = `<div class="news-head in text-accent" role="heading" aria-level="4"><span>Boat Attacks${infoBtn(`Won = at least one tower destroyed · "untouched boats": attacks on a boat with no tower down yet · Meta → You has the boat decks that win most for other players`)}</span><small>${tot[0]} attack${tot[0] === 1 ? '' : 's'}${since}</small></div>`;
   if (!rows.length) return head + `<div style="font-size:12px;color:var(--muted)">No boat attacks seen yet — they're counted as ${scope === 'p' ? 'you attack' : 'they attack'} in River Race. Meta → You suggests boat decks from other players' attacks.</div>`;
   const art = buildCardArtMap(battles);
   const pc = (a, b) => `${Math.round(a / Math.max(b, 1) * 100)}%`;
@@ -5819,8 +5871,7 @@ function boatRecordHTML(data, battles, scope) {
           <span>${r.n} attack${r.n === 1 ? '' : 's'} · ${(r.t / r.n).toFixed(1)} towers each${r.fn && r.fn < r.n ? ` · untouched boats ${r.fw}/${r.fn}` : ''}</span>
           <span class="${rateCls(r.w / r.n)}" style="font-weight:700">${r.w}/${r.n} · ${pc(r.w, r.n)}</span>
         </div>
-      </div>`).join('')
-    + `<div style="font-size:11px;color:var(--muted);margin-top:2px">Won = at least one tower destroyed · "untouched boats": attacks on a boat with no tower down yet · Meta → You has the boat decks that win most for other players</div>`;
+      </div>`).join('');
 }
 
 // ── Streaks and tilt, from the battle log (friendlies and boat battles left out) ──
@@ -5913,11 +5964,10 @@ function momentumHTML(battles, scope) {
   if (n('loss') + n('win') < 4 && streak < 2) return '';
   const row = (k, label) => n(k) ? ovRow(label, `${wldText(after[k])} · ${Math.round(wldRate(after[k]) * 100)}%`) : '';
   const tilt = n('loss') >= 4 && n('win') >= 4 && wldRate(after.loss) < wldRate(after.win) - 0.15;
-  return `<div class="news-head in text-accent" role="heading" aria-level="4"><span>Momentum</span><small>last ${list.length} battles</small></div>`
+  return `<div class="news-head in text-accent" role="heading" aria-level="4"><span>Momentum${infoBtn(`The next game within 30 minutes · friendlies and boat battles left out`)}</span><small>last ${list.length} battles</small></div>`
     + (streak >= 2 ? ovRow('Losses in a row now', `\ue013 ${streak}`, 'text-red') : '')
     + row('win', 'Right after a win') + row('loss', 'Right after a loss')
-    + (tilt ? `<div style="font-size:12px;margin-top:4px">\ue013 ${scope === 'p' ? 'You win' : 'They win'} clearly less right after a loss — a break after one might pay off.</div>` : '')
-    + `<div style="font-size:11px;color:var(--muted);margin-top:6px">The next game within 30 minutes · friendlies and boat battles left out</div>`;
+    + (tilt ? `<div style="font-size:12px;margin-top:4px">\ue013 ${scope === 'p' ? 'You win' : 'They win'} clearly less right after a loss — a break after one might pay off.</div>` : '');
 }
 
 const newMatchups = () => ({ since: Date.now(), battles: 0, seen: [], cards: {} });
@@ -5942,7 +5992,7 @@ function matchupsHTML(data, battles, scope) {
   let m = loadMatchups(data.tag), saved = !!m;
   if (!m) { m = newMatchups(); tallyMatchups(m, battles); }
   const since = saved && m.since ? ` since ${new Date(m.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : '';
-  const head = `<div class="news-head in text-accent" role="heading" aria-level="4"><span>Opponent Cards</span><small>${m.battles} battle${m.battles === 1 ? '' : 's'}${since}</small></div>`;
+  const head = `<div class="news-head in text-accent" role="heading" aria-level="4"><span>Opponent Cards${infoBtn(`Win rate in battles where the other side played the card · faced ${MATCHUP_MIN_GAMES}+ times · friendlies and boat battles left out`)}</span><small>${m.battles} battle${m.battles === 1 ? '' : 's'}${since}</small></div>`;
   const rows = Object.entries(m.cards)
     .map(([name, [w, l, d]]) => ({ name, w, l, d, n: w + l + d, rate: w / Math.max(w + l + d, 1) }))
     .filter(r => r.n >= MATCHUP_MIN_GAMES);
@@ -5961,8 +6011,7 @@ function matchupsHTML(data, battles, scope) {
   const easiest  = rows.filter(r => r.rate > 0.5).sort((a, b) => b.rate - a.rate || b.n - a.n).slice(0, 6);
   return head
     + `<div class="mu-sub">Toughest</div>${toughest.map(row).join('') || `<div style="font-size:12px;color:var(--muted)">No card beats ${scope === 'p' ? 'you' : 'them'} more often than not</div>`}`
-    + (easiest.length ? `<div class="mu-sub">Best against</div>${easiest.map(row).join('')}` : '')
-    + `<div style="font-size:11px;color:var(--muted);margin-top:6px">Win rate in battles where the other side played the card · faced ${MATCHUP_MIN_GAMES}+ times · friendlies and boat battles left out</div>`;
+    + (easiest.length ? `<div class="mu-sub">Best against</div>${easiest.map(row).join('')}` : '');
 }
 
 function battleStatsHTML(data, battles, scope = 'p') {
@@ -6178,8 +6227,7 @@ function goldBudgetHTML(data, battles, scope, decks) {
   const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">Gold Budget</h3>
-      <p style="font-size:12px;color:var(--muted);margin-bottom:10px">What to upgrade with the gold ${scope === 'p' ? 'you have' : 'they have'} — only with cards already collected</p>
+      <h3 style="margin-bottom:6px">Gold Budget${infoBtn(`What to upgrade with the gold ${scope === 'p' ? 'you have' : 'they have'} — only with cards already collected`)}</h3>
       <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
         <input type="number" inputmode="numeric" min="0" step="1000" placeholder="Gold, e.g. 50000" value="${esc(gold)}" oninput="setBudgetGold('${scope}', this.value)" style="flex:1;min-width:120px">
         <select onchange="setBudgetFocus('${scope}', this.value)" style="${selStyle}">
@@ -8809,12 +8857,12 @@ function cardPageFriendsHTML(c) {
   rows.forEach(x => x.pos = 1 + rows.filter(y => y.v >> 2 > x.v >> 2).length);
   const top = _cardFriendsAll ? rows : rows.filter((x, i) => i < CARD_FRIENDS_SHOWN || x.me);
   const forms = v => `${v & 1 ? ' <span title="Evolution">\ue016</span>' : ''}${v & 2 ? ' <span title="Hero">\ue018</span>' : ''}`;
-  return `<div class="card"><h3 style="margin-bottom:6px">${me ? 'You and your friends' : 'Your friends'}</h3>
+  return `<div class="card"><h3 style="margin-bottom:6px">${me ? 'You and your friends' : 'Your friends'}${infoBtn(`Friends' levels as last seen on this device.${missing ? ` ${missing} friend${missing === 1 ? " hasn't" : "s haven't"} been loaded yet: open the Friends screen once.` : ''}`)}</h3>
       ${top.map(x => `<div class="stat-row"${x.me ? '' : ` style="cursor:pointer" onclick="cardPageFriend('${esc(x.tag)}')"`}>
         <span class="stat-label" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap${x.me ? ';color:var(--accent);font-weight:700' : ''}">${x.v ? `#${x.pos} ` : ''}${esc(x.name)}${x.me ? ' (you)' : ''}</span>
         <span class="stat-value" style="white-space:nowrap">${x.v ? `Lv ${x.v >> 2}${forms(x.v)}` : '<span class="text-muted">Not unlocked</span>'}</span></div>`).join('')}
       ${rows.length > top.length || _cardFriendsAll && rows.length > CARD_FRIENDS_SHOWN ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="toggleCardFriends()">${_cardFriendsAll ? 'Show fewer' : `Show all ${rows.length}`}</button>` : ''}
-      <div style="font-size:11px;color:var(--muted);margin-top:8px">Friends' levels as last seen on this device.${missing ? ` ${missing} friend${missing === 1 ? " hasn't" : "s haven't"} been loaded yet: open the Friends screen once.` : ''}</div></div>`;
+      </div>`;
 }
 window.toggleCardFriends = () => { _cardFriendsAll = !_cardFriendsAll; refreshCardPage(); };
 // The link's own entry becomes the profile's, so one Back returns to the card
@@ -8927,7 +8975,7 @@ function metaFamiliesHTML(P) {
   if (!fams.length) return '';
   return `
     <div class="card">
-      ${metaCardHead('Deck families', 'Top decks that share 7 of 8 cards, counted together. Each row is a version of the eighth card.')}
+      ${metaCardHead('Deck families', 'Top decks that share 7 of 8 cards, counted together. Each row is a version of the eighth card.<br><br>± is the range the true win rate likely sits in; faded under ' + META_FEW + ' games.')}
       ${fams.slice(0, _metaFamAll ? fams.length : META_FAMILIES_SHOWN).map(f => `
         <div style="padding:8px 0;border-bottom:1px solid var(--border)">
           <div style="display:flex;align-items:center;gap:8px">
@@ -8946,7 +8994,6 @@ function metaFamiliesHTML(P) {
           <button class="btn btn-secondary btn-sm" style="font-size:15px;padding:3px 10px;margin-top:4px" onclick="metaDecksWith('${esc(f.core.map(c => c.name).join(', '))}')">Decks →</button>
         </div>`).join('')}
       ${!_metaFamAll && fams.length > META_FAMILIES_SHOWN ? `<button class="btn btn-secondary" style="width:100%;margin-top:10px" onclick="metaFamiliesAll()">Show all (${fams.length - META_FAMILIES_SHOWN} more)</button>` : ''}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">± is the range the true win rate likely sits in; faded under ${META_FEW} games.</div>
     </div>`;
 }
 
@@ -9471,7 +9518,7 @@ function metaVersusHTML(P) {
   const decks = P.decks.slice(0, META_VS_DECKS);
   if (decks.length < 2) return '';
   const C = metaCountersMap();
-  const head = metaCardHead('Deck vs deck', 'Pick two top decks: how each does against the other\'s cards.');
+  const head = metaCardHead('Deck vs deck', 'Pick two top decks: how each does against the other\'s cards.<br><br>An estimate: each deck\'s record against decks holding the other\'s cards, averaged both ways — not games between these exact decks. Faded: under ' + META_FEW + ' games.');
   if (!C) return `<div class="card">${head}${_metaCounters?.error ? `<div class="error-msg">${esc(_metaCounters.error)}</div>` : '<div class="spinner"></div>'}</div>`;
   _metaVs = _metaVs.map(i => Math.min(i, decks.length - 1));
   const [A, B] = _metaVs.map(i => decks[i]);
@@ -9507,7 +9554,7 @@ function metaVersusHTML(P) {
       <div style="font-size:11px;color:var(--muted);margin:6px 0 3px">First deck's win rate against each card of the second</div>${tiles(ab)}
       <div style="font-size:11px;color:var(--muted);margin:8px 0 3px">Second deck's win rate against each card of the first</div>${tiles(ba)}
       ${kA || kB ? `<div style="font-size:12px;margin-top:8px">Deciding cards: ${[kA ? `<b>${esc(kA.c.name)}</b> (the first deck wins ${mPct(kA.w / kA.n, 0)} against it)` : '', kB ? `<b>${esc(kB.c.name)}</b> (the second wins ${mPct(kB.w / kB.n, 0)})` : ''].filter(Boolean).join(' · ')}</div>` : ''}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">An estimate: each deck's record against decks holding the other's cards, averaged both ways — not games between these exact decks. Faded: under ${META_FEW} games.</div>`;
+      `;
   })();
   return `<div class="card">${head}${pick(0)}${pick(1)}${body}</div>`;
 }
@@ -9521,8 +9568,7 @@ function metaRivalsHTML(t) {
   const who = tag => { const p = by[tag]; return `<span style="cursor:pointer" onclick="viewFriend('${esc(tag)}')"><b>${esc(p?.[1] || tag)}</b> <span class="text-muted" style="font-size:11px">#${p?.[3] ?? '?'}</span></span>`; };
   const list = t.rivals.slice(0, _metaRivalsAll ? 20 : 5);
   return `<div class="card" style="padding:10px 12px">
-      <div class="card-h">Rivalries this week</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Top-1,000 players who met most in ranked over the last ${t.window_days} days.</div>
+      <div class="card-h">Rivalries this week${infoBtn(`Top-1,000 players who met most in ranked over the last ${t.window_days} days.`)}</div>
       ${list.map(([a, b, n, w, d]) => `<div style="display:flex;align-items:center;gap:6px;font-family:var(--fd);font-size:17px;line-height:1.15;padding:5px 0;border-top:1px solid var(--border)">
           <span style="flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${who(a)}</span>
           <span style="font-weight:700;white-space:nowrap;padding:0 4px"><span class="${w > n - w - d ? 'text-green' : ''}">${w}</span>–<span class="${n - w - d > w ? 'text-green' : ''}">${n - w - d}</span>${d ? `<span class="text-muted" style="font-size:11px"> ${d}D</span>` : ''}</span>
@@ -9596,8 +9642,7 @@ function metaScatterHTML(P) {
   const xTicks = [0.01, 0.05, 0.1, 0.2, 0.3, 0.5].filter(v => v <= maxS);
   return `
     <div class="card">
-      <div class="card-h">Popularity vs win rate</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Each dot is a card (in 1%+ of decks). Up = wins more, right = played more.</div>
+      <div class="card-h">Popularity vs win rate${infoBtn(`Each dot is a card (in 1%+ of decks). Up = wins more, right = played more.`)}</div>
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;touch-action:pan-y" role="img" aria-label="Card popularity against win rate"
            onpointermove="metaScatterHover(event)" onpointerdown="metaScatterHover(event)">
         ${yTicks.map(r => `<line x1="${L}" x2="${W - R}" y1="${y(r).toFixed(1)}" y2="${y(r).toFixed(1)}" stroke="var(--border)" stroke-width="1"${Math.abs(r - 0.5) < 1e-9 ? ' stroke-dasharray="3 3" style="stroke:var(--muted)"' : ''}/>
@@ -9657,8 +9702,7 @@ function metaArchetypesHTML(totals) {
   if (!rows.length) return '';
   return `
     <div class="card">
-      <div class="card-h">Archetypes</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Decks by win condition — a deck with two counts for both. Tap one for its decks.</div>
+      <div class="card-h">Archetypes${infoBtn(`Decks by win condition — a deck with two counts for both. Tap one for its decks.`)}</div>
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding-bottom:4px;border-bottom:1px solid var(--border)">
         <span>Win condition</span><span>In decks · Win rate</span>
       </div>
@@ -9682,8 +9726,7 @@ function metaElixirHTML(P) {
   const label = k => k <= 2.6 ? '≤2.7' : k >= 4.4 ? '4.4+' : k.toFixed(1);
   return `
     <div class="card">
-      <div class="card-h">Elixir curve</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Games and win rate by average elixir, over the ${P.decks.length} most played decks (${mPct(covered / P.totalDecks, 0)} of all decks played).</div>
+      <div class="card-h">Elixir curve${infoBtn(`Games and win rate by average elixir, over the ${P.decks.length} most played decks (${mPct(covered / P.totalDecks, 0)} of all decks played).<br><br>Bar height: games played · number: win rate · \ue00c average elixir`)}</div>
       <div style="display:flex;align-items:flex-end;gap:4px;height:130px">
         ${keys.map(k => { const x = b[k], r = x.w / Math.max(x.n, 1); return `
           <div title="${label(k)} elixir: ${fmtNum(x.n)} games in ${x.decks} deck${x.decks > 1 ? 's' : ''}, ${mPct(r)} win rate" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%">
@@ -9694,7 +9737,6 @@ function metaElixirHTML(P) {
       <div style="display:flex;gap:4px;border-top:1px solid var(--border);padding-top:4px">
         ${keys.map(k => `<span style="flex:1;min-width:0;text-align:center;font-size:10px;color:var(--muted)">${label(k)}</span>`).join('')}
       </div>
-      <div style="font-size:11px;color:var(--muted);margin-top:4px">Bar height: games played · number: win rate · \ue00c average elixir</div>
     </div>`;
 }
 
@@ -9706,8 +9748,7 @@ function metaTroopsHTML(P) {
   const max = Math.max(...P.troops.map(t => t.n));
   return `
     <div class="card">
-      <div class="card-h">Tower troops</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">How often top players pick each tower troop, and how it does — over ${fmtNum(Math.round(total / 2))} matches since collection began on 28 Oct.</div>
+      <div class="card-h">Tower troops${infoBtn(`How often top players pick each tower troop, and how it does — over ${fmtNum(Math.round(total / 2))} matches since collection began on 28 Oct.`)}</div>
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding-bottom:4px;border-bottom:1px solid var(--border)">
         <span>Tower troop</span><span>Picked · 3-crown · Win rate</span>
       </div>
@@ -9737,7 +9778,7 @@ const metaRateRow = (c, mid, rate) => `<div class="mu-row" data-card="${esc(c.na
     <span style="font-size:12px;color:var(--muted);white-space:nowrap">${mid}</span>
     <span class="${winCls(rate)}" style="font-weight:700;width:40px;text-align:right">${mPct(rate, 0)}</span>
   </div>`;
-const metaCardHead = (title, text) => `<div class="card-h">${title}</div>${text ? `<div style="font-size:12px;color:var(--muted);margin-bottom:6px">${text}</div>` : ''}`;
+const metaCardHead = (title, text) => `<div class="card-h">${title}${text ? infoBtn(text) : ''}</div>`;
 const META_FILLS_IN = `<div style="font-size:12px;color:var(--muted)">Fills in after the next stats update.</div>`;
 
 // Archetype matchups: the 8 most played win conditions against each other, from
@@ -9768,8 +9809,7 @@ function metaArchMatchupsHTML(totals) {
   };
   return `
     <div class="card">
-      <div class="card-h">Archetype matchups</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Win rate (%) of decks with the row's win condition against decks with the column's. From the top decks' games; · under 30 games.</div>
+      <div class="card-h">Archetype matchups${infoBtn(`Win rate (%) of decks with the row's win condition against decks with the column's. From the top decks' games; · under 30 games.`)}</div>
       <div style="display:grid;grid-template-columns:repeat(${arch.length + 1},1fr);gap:2px;align-items:center">
         <div></div>${arch.map(img).map(h => `<div>${h}</div>`).join('')}
         ${arch.map((a, i) => `<div>${img(a)}</div>${grid[i].map((x, j) => cell(x, i, j)).join('')}`).join('')}
@@ -9947,7 +9987,7 @@ window.setMetaMonthMode = function(v) { _metaMonthMode = v; redrawMetaList(); };
 function metaMonthHTML(P, totals) {
   const days = (_metaHist?.data?.days || []).filter(d => d[1] > 0);
   if (!days.length) return '';
-  const head = metaCardHead('Month vs month', '');
+  const head = metaCardHead('Month vs month', 'The last 4 weeks against the 4 before. Changes are in percentage points. Tap a card for its decks.');
   const W = 7 * 864e5, t0 = days[days.length - 1][0];
   const near = t => days.reduce((best, d) => Math.abs(d[0] - t) < Math.abs((best?.[0] ?? Infinity) - t) ? d : best, null);
   const pick = k => { const d = near(t0 - k * W); return d && Math.abs(d[0] - (t0 - k * W)) < 864e5 ? d : null; };
@@ -9988,7 +10028,6 @@ function metaMonthHTML(P, totals) {
           <span style="font-size:12px;color:var(--muted);white-space:nowrap">${mode === 'use' ? `${mPct(r.sb)} → ${mPct(r.sa)}` : `${mPct(r.rb)} → ${mPct(r.ra)}`}</span>
           <span class="${r.diff > 0 ? 'text-green' : 'text-red'}" style="font-weight:700;width:44px;text-align:right">${r.diff > 0 ? '+' : ''}${(r.diff * 100).toFixed(1)}</span>
         </div>`).join('') : `<div style="font-size:12px;color:var(--muted)">${mode === 'win' ? 'Win rates fill in once both blocks have them (saved from 28 Oct).' : 'Nothing to compare yet.'}</div>`}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">Change in percentage points. Tap a card for its decks.</div>
     </div>`;
 }
 
@@ -9999,7 +10038,7 @@ window.setMetaSvSeason = function(v) { _metaSvSeason = +v; redrawMetaList(); };
 window.setMetaSvMode = function(v) { _metaSvMode = v; redrawMetaList(); };
 function metaSeasonVsHTML() {
   const list = metaSeasonList();
-  const head = metaCardHead('Season vs season', '');
+  const head = metaCardHead('Season vs season', 'A season against the one before. Changes are in percentage points, all forms of a card together. Tap a card for its decks.');
   if (!list.length) return _metaSeasons?.error ? '' : `<div class="card">${head}<div style="font-size:12px;color:var(--muted)">Seasons are archived from the collector's first full day (23 Oct 2026) — the first one shows up here soon.</div></div>`;
   const withPrev = list.filter(x => list.some(y => y.end === x.start));
   if (!withPrev.length) return `<div class="card">${head}<div style="font-size:12px;color:var(--muted)">Compares a season with the one before. The ${metaSeasonName(list[list.length - 1].start)} season is the first archived, so the first comparison is ${metaSeasonName(list[list.length - 1].end)} against it.</div></div>`;
@@ -10038,7 +10077,6 @@ function metaSeasonVsHTML() {
           <span style="font-size:12px;color:var(--muted);white-space:nowrap">${mode === 'use' ? `${mPct(r.sb)} → ${mPct(r.sa)}` : `${mPct(r.rb)} → ${mPct(r.ra)}`}</span>
           <span class="${r.diff > 0 ? 'text-green' : 'text-red'}" style="font-weight:700;width:44px;text-align:right">${r.diff > 0 ? '+' : ''}${(r.diff * 100).toFixed(1)}</span>
         </div>`).join('') : `<div style="font-size:12px;color:var(--muted)">Nothing to compare yet.</div>`}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">Change in percentage points, all forms of a card together. Tap a card for its decks.</div>
     </div>`;
 }
 
@@ -10055,8 +10093,7 @@ function metaFormsHTML(totals) {
   if (!rows.length) return '';
   return `
     <div class="card">
-      <div class="card-h">Evo vs Hero vs plain</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Cards top players run in more than one form: each form's share of the card's games, and its win rate.</div>
+      <div class="card-h">Evo vs Hero vs plain${infoBtn(`Cards top players run in more than one form: each form's share of the card's games, and its win rate.`)}</div>
       ${rows.slice(0, _metaFormsAll ? rows.length : META_FORMS_SHOWN).map(t => {
         const real = metaRealForms(t), forms = order.map(f => real.find(c => c.form === f)).filter(Boolean);
         return `
@@ -10298,8 +10335,7 @@ function metaYouHTML(P) {
   if (todo.length) {
     add('upgrade', '\ue00f', 'Cards to upgrade', `
       <div class="card" style="margin-top:12px">
-        <h3 style="margin-bottom:4px">Meta cards to upgrade</h3>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:6px">The cards top players use most that you haven't maxed. Tap one for the full cost.</div>
+        <h3 style="margin-bottom:4px">Meta cards to upgrade${infoBtn(`The cards top players use most that you haven't maxed. Tap one for the full cost.`)}</h3>
         ${todo.map(x => {
           const r = (x.pc.rarity || 'common').toLowerCase(), lvl = toDisplayLevel(r, x.pc.level);
           const cost = computeUpgrade(r, lvl, x.pc.count || 0, MAX_LEVEL);
@@ -10361,15 +10397,13 @@ function metaYourGamesHTML(P, prof, mine, exact) {
   const pct = v => mPct(v, 0), num = v => fmtNum(Math.round(v)), dec = v => v.toFixed(1);
   return `
     <div class="card">
-      <h3 style="margin-bottom:4px">Your games with it</h3>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Your last ${n} game${n === 1 ? '' : 's'} with these eight cards, against ${exact ? 'top players with this exact deck' : 'all top-player decks'}.</div>
+      <h3 style="margin-bottom:4px">Your games with it${infoBtn(`Your last ${n} game${n === 1 ? '' : 's'} with these eight cards, against ${exact ? 'top players with this exact deck' : 'all top-player decks'}.<br><br>${hn ? `Tower damage from your ${hn} Ranked game${hn === 1 ? '' : 's'}` : 'Tower damage needs Ranked games — tower HP elsewhere depends on your levels'}.`)}</h3>
       <div style="display:flex;justify-content:flex-end;gap:10px;font-size:11px;color:var(--muted);padding-bottom:3px;border-bottom:1px solid var(--border)"><span style="width:64px;text-align:right">You</span><span style="width:64px;text-align:right">Top players</span></div>
       ${row('Win rate', wins / n, top.rate, pct, true)}
       ${row('3-crown wins', three / n, top.three, pct, true)}
       ${row(`\ue01b Tower damage dealt${hn ? '' : ' <span class="text-muted" style="font-size:11px">(ranked)</span>'}`, hn ? dealt / hn : null, top.dealt, num, true)}
       ${row('\ue026 Tower damage taken', hn ? taken / hn : null, top.taken, num, false)}
       ${row('\ue00c Elixir leaked', ln ? leak / ln : null, top.leak, dec, false)}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">${hn ? `Tower damage from your ${hn} Ranked game${hn === 1 ? '' : 's'}` : 'Tower damage needs Ranked games — tower HP elsewhere depends on your levels'}.</div>
     </div>`;
 }
 
@@ -10390,16 +10424,16 @@ function metaSwapsHTML(P, mine) {
   });
   const rows = Object.values(swaps).filter(x => x.n >= META_SWAP_MIN_GAMES).sort((a, b) => b.w / b.n - a.w / a.n).slice(0, 6);
   const base = bn >= META_SWAP_MIN_GAMES ? bw / bn : null;
-  const head = `<div class="card"><div class="card-h">One-card swaps</div>`;
+  const head = `<div class="card"><div class="card-h">One-card swaps${infoBtn(`Top decks with seven of your cards and one swapped: the card that goes out, the card that comes in, games, win rate and the difference with your own eight cards. Tap one for its decks.`)}</div>`;
   if (!rows.length) return head + `<div style="font-size:12px;color:var(--muted);">No top deck with seven of your cards has ${META_SWAP_MIN_GAMES}+ games.</div></div>`;
   const img = id => { const c = metaCardOf(String(id)); return c.card?.iconUrls?.medium ? `<img src="${c.card.iconUrls.medium}" alt="" loading="lazy" decoding="async" style="width:22px;height:27px;object-fit:contain">` : ''; };
   return head + `
-      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Top decks with seven of your cards and one swapped${base != null ? `, against your eight cards' <b class="${winCls(base)}">${mPct(base, 0)}</b> with top players (${fmtNum(bn)} games)` : ''}. Tap one for its decks.</div>
+      ${base != null ? `<div style="font-size:12px;color:var(--muted);margin-bottom:4px">Your eight cards: <b class="${winCls(base)}">${mPct(base, 0)}</b> with top players, ${fmtNum(bn)} games</div>` : ''}
       ${rows.map(x => {
         const r = x.w / x.n, diff = base != null ? (r - base) * 100 : null;
-        return `<div class="mu-row" style="cursor:pointer" onclick="metaDecksWith('${esc(x.names.join(', '))}')">
-          ${img(x.out)}<span style="color:var(--muted)">→</span>${img(x.inn)}
-          <span class="mu-name">${esc(metaCardOf(String(x.out)).name)} → <b>${esc(metaCardOf(String(x.inn)).name)}</b></span>
+        return `<div class="mu-row swap" style="cursor:pointer" onclick="metaDecksWith('${esc(x.names.join(', '))}')">
+          ${img(x.out)}${img(x.inn)}
+          <span class="mu-name"><span class="text-muted">${esc(metaCardOf(String(x.out)).name)} →</span><br><b>${esc(metaCardOf(String(x.inn)).name)}</b></span>
           <span style="font-size:12px;color:var(--muted);white-space:nowrap">${fmtNum(x.n)}</span>
           <span class="${winCls(r)}" style="font-weight:700;width:38px;text-align:right">${mPct(r, 0)}</span>
           ${diff != null ? `<span class="${diff > 0 ? 'text-green' : 'text-red'}" style="font-size:11px;width:38px;text-align:right">${diff > 0 ? '+' : ''}${diff.toFixed(1)}</span>` : ''}
@@ -10422,14 +10456,13 @@ function metaYourCountersHTML(data, mine) {
     e.n.forEach((v, i) => { n[i] += v; w[i] += e.w[i]; });
     games += e.n.reduce((a, b) => a + b, 0) / 8;
   }
-  const head = `<div class="card"><div class="card-h">Your deck's hardest matchups</div>`;
+  const head = `<div class="card"><div class="card-h">Your deck's hardest matchups${infoBtn(`The opponent cards top players with your eight cards lose to most (${fmtNum(Math.round(games))} games), and your own record against them — over all your decks.<br><br>Your column: win rate and games, from the battles this device has seen (Battles → Stats → Opponent Cards).`)}</div>`;
   if (games < 20) return head + `<div style="font-size:12px;color:var(--muted);">Top players haven't played your eight cards enough to show its matchups.</div></div>`;
   const min = Math.max(8, games * 0.04);
   const mu = loadMatchups(data.tag)?.cards || {};
   const rows = C.cards.map((id, i) => ({ c: metaCardOf(String(id)), n: n[i], rate: n[i] ? w[i] / n[i] : 0 }))
     .filter(r => r.n >= min).sort((a, b) => a.rate - b.rate).slice(0, 8);
   return head + `
-      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">The opponent cards top players with your eight cards lose to most (${fmtNum(Math.round(games))} games), and your own record against them — over all your decks.</div>
       <div style="display:flex;justify-content:flex-end;gap:10px;font-size:10px;color:var(--muted);padding-bottom:3px;border-bottom:1px solid var(--border)"><span style="width:52px;text-align:right">Top players</span><span style="width:60px;text-align:right">You</span></div>
       ${rows.map(r => {
         const [mw = 0, ml = 0, md = 0] = mu[r.c.name] || [], mn = mw + ml + md;
@@ -10440,7 +10473,6 @@ function metaYourCountersHTML(data, mine) {
           <span class="${mn >= 3 ? winCls(mw / mn) : 'text-muted'}" style="width:60px;text-align:right;font-size:12px">${mn >= 3 ? `<b>${mPct(mw / mn, 0)}</b> <span class="text-muted" style="font-size:10px">${mn}</span>` : mn ? `${mw}–${ml}` : '—'}</span>
         </div>`;
       }).join('')}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">Your column: win rate and games, from the battles this device has seen (Battles → Stats → Opponent Cards).</div>
     </div>`;
 }
 
@@ -10499,8 +10531,7 @@ const FINISH_MAX = 4;
 let _finishIds = [];
 function deckFinisherHTML(P) {
   return `<div class="card" style="margin-top:4px">
-      <h3 style="margin-bottom:6px">Deck finisher</h3>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Pick up to ${FINISH_MAX} cards you want to play — the top-player decks with all of them, best fit for your cards first.</div>
+      <h3 style="margin-bottom:6px">Deck finisher${infoBtn(`Pick up to ${FINISH_MAX} cards you want to play — the top-player decks with all of them, best fit for your cards first.`)}</h3>
       <input type="search" id="finish-search" placeholder="\ue004 Add a card…" autocomplete="off" oninput="finishSearch(this.value)"
         style="width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:9px 12px;font-size:14px;font-family:'MR Icons','Inter',sans-serif">
       <div id="finish-sugg"></div>
@@ -10586,8 +10617,8 @@ function metaUnlockHTML(P, data) {
     items.set(need[0].key, x);
   });
   const list = [...items.values()].sort((a, b) => b.decks.length - a.decks.length || b.games - a.games).slice(0, META_UNLOCK_SHOWN);
-  const head = `<div class="card"><div class="card-h">Best next unlock</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">The card, evolution or hero that would complete the most winning top decks (${META_FIT_MIN_GAMES}+ games) you're one unlock away from. Tap for its decks.</div>`;
+  const head = `<div class="card"><div class="card-h">Best next unlock${infoBtn(`The card, evolution or hero that would complete the most winning top decks (${META_FIT_MIN_GAMES}+ games) you're one unlock away from. Tap for its decks.`)}</div>
+    `;
   if (!list.length) return head + `<div style="font-size:12px;color:var(--muted);">No winning top deck is a single unlock away for you.</div></div>`;
   const kindName = { card: '', evo: 'Evo ', hero: 'Hero ' };
   return head + `${list.map(x => {
@@ -10624,8 +10655,8 @@ function bestDecksForYouHTML(P, data, mine) {
     .sort((a, b) => a.missing.length - b.missing.length || a.gold - b.gold || b.d.rate - a.d.rate)
     .filter((x, i, all) => all.findIndex(y => y.d.names.slice().sort().join() === x.d.names.slice().sort().join()) === i)
     .slice(0, META_FIT_SHOWN);
-  const head = `<div class="news-head over text-accent" role="heading" aria-level="3">Best top decks for your cards</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Winning top-player decks (${META_FIT_MIN_GAMES}+ games) you've unlocked every card of, cheapest to bring to level ${target} first — your current deck's level.</div>`;
+  const head = `<div class="news-head over text-accent" role="heading" aria-level="3"><span>Best top decks for your cards${infoBtn(`Winning top-player decks (${META_FIT_MIN_GAMES}+ games) you've unlocked every card of, cheapest to bring to level ${target} first — your current deck's level.`)}</span></div>
+    `;
   if (!fits.length) return head + `<div style="font-size:12px;color:var(--muted);margin:0 0 12px">No winning top deck uses only cards you've unlocked yet.</div>`;
   return head + fits.map(({ d, gold, avg, missing }) => metaDeckItemHTML(d, P,
     `Your avg level ${avg.toFixed(1)} · ${gold ? `<span class="text-accent">${fmtNum(gold)} \ue003</span> to get all to ${target}` : `<span class="text-green">all at ${target}+ ✓</span>`}`
@@ -10716,8 +10747,8 @@ function warSetHTML(P, data) {
     : _metaWar?.error ? `War games couldn't be loaded (${esc(_metaWar.error)}) — using top ranked decks.` : 'Loading war games…';
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">War decks</h3>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${_warSize} decks without a card in two of them, from your unlocked cards. Ranked by win rate (pulled toward 50% for decks with few games), minus ${Math.round(WAR_LEVEL_PENALTY * 100)} points per level your cards sit below the level the deck is usually played at — war has no level cap. ${note}</div>
+      <h3 style="margin-bottom:6px">War decks${infoBtn(`${_warSize} decks without a card in two of them, from your unlocked cards. Ranked by win rate (pulled toward 50% for decks with few games), minus ${Math.round(WAR_LEVEL_PENALTY * 100)} points per level your cards sit below the level the deck is usually played at — war has no level cap.`)}</h3>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${note}</div>
       ${sizeChips}
       <div class="filter-bar" style="margin-bottom:10px">
         ${chip(_warSource === 'all', 'War + ranked decks', "setWarSource('all')")}${chip(_warSource === 'war', 'War games only', "setWarSource('war')")}
@@ -10767,8 +10798,8 @@ function boatDecksHTML(W, owned, lvl, data, sizeChips) {
     : 'Loading boat attacks…';
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">War decks</h3>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Boat attack decks you can build: an attack counts as won when it destroys at least one tower. Ranked by win rate (pulled toward the average for decks with few attacks), minus ${Math.round(WAR_LEVEL_PENALTY * 100)} points per level your cards sit below the level the deck is usually played at. ${note}</div>
+      <h3 style="margin-bottom:6px">War decks${infoBtn(`Boat attack decks you can build: an attack counts as won when it destroys at least one tower. Ranked by win rate (pulled toward the average for decks with few attacks), minus ${Math.round(WAR_LEVEL_PENALTY * 100)} points per level your cards sit below the level the deck is usually played at.`)}</h3>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${note}</div>
       ${sizeChips}
       ${!list.length ? (B?.attacks ? `<div style="font-size:12px;color:var(--muted)">No boat deck with ${BOAT_MIN_ATTACKS}+ attacks uses only cards you've unlocked yet.</div>` : '')
         : list.map((d, i) => {
@@ -11447,10 +11478,11 @@ function clanLogHTML(tag, part) {
   if (e.pm) moves = Object.keys(e.m).filter(t => e.pm[t]).map(t => ({ t, d: e.m[t][2] - e.pm[t][2] })).filter(x => x.d).sort((a, b) => b.d - a.d);
   const up = moves.filter(x => x.d > 0).slice(0, 3), down = moves.filter(x => x.d < 0).slice(-3).reverse();
   const mv = x => `${open(x.t)}${name(x.t)}</span> <span class="${x.d > 0 ? 'text-green' : 'text-red'}">${x.d > 0 ? '+' : ''}${fmtNum(x.d)}</span>`;
-  const head = foldHeadHTML('What changed', evs.length || (moves.length ? '' : 'nothing yet'), _clanLogOpen, "clanLogAll('fold')"), ev = evs[0];
+  const now = evs.filter(x => x[0] >= new Date().setHours(0, 0, 0, 0)).slice(0, FOLD_TODAY), rest = evs.length - (now.length || (evs.length ? 1 : 0));
+  const head = foldHeadHTML('What changed', _clanLogOpen ? 'show less' : rest ? `${rest} earlier` : moves.length ? 'trophies' : evs.length ? '' : 'nothing yet', _clanLogOpen, _clanLogOpen || rest || moves.length || !evs.length ? "clanLogAll('fold')" : ''), ev = evs[0];
   const best = up[0] || down[0];
   const line = ev ? evParts(ev) : best ? [`\ue002 ${mv(best)}`, `since ${clanWhen(e.pat)}`] : null;
-  const changes = !_clanLogOpen ? `<div class="card fold">${head}${line ? `<div class="fold-1" onclick="clanLogAll('fold')"><span>${line[0]}</span><span>${line[1]}</span></div>` : ''}</div>` : `
+  const changes = !_clanLogOpen ? `<div class="card fold">${head}${now.length ? now.map(evLine).join('') : line ? `<div class="fold-1" onclick="clanLogAll('fold')"><span>${line[0]}</span><span>${line[1]}</span></div>` : ''}</div>` : `
     <div class="card fold">${head}
       ${evs.length ? evs.slice(0, _clanLogAll ? evs.length : 6).map(evLine).join('')
         : `<div style="font-size:12px;color:var(--muted)">${e.pm ? `Nobody joined, left or changed role since ${clanWhen(e.pat)} — it's checked each time you open the clan.` : 'Members saved on this device — joins, leaves, promotions and trophy changes show from the next time you open this clan.'}</div>`}
@@ -11471,11 +11503,10 @@ function clanLogHTML(tag, part) {
     const shownTop = top.slice(0, _clanDonAll ? top.length : 5);
     don = `
     <div class="card" style="padding:10px 12px">
-      <div class="card-h">Donations · last ${weeks.length} weeks</div>
+      <div class="card-h">Donations · last ${weeks.length} weeks${infoBtn(`Each week's highest count seen on this device — open the clan now and then for full weeks. This week since ${clanWhen(thisW.s)}.`)}</div>
       ${shownTop.map((x, i) => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-top:1px solid var(--border)"><span>${i + 1}. ${open(x.t)}${name(x.t)}</span></span><span style="font-weight:700">${fmtNum(x.n)}</span></div>`).join('')}
       ${!_clanDonAll && top.length > 5 ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px" onclick="clanLogAll('don')">Show all (${top.length - 5} more)</button>` : ''}
       ${stopped.length && Date.now() - thisW.s > 2 * 864e5 ? `<div style="font-size:12px;margin-top:8px;padding-top:6px;border-top:1px solid var(--border)"><span class="text-red">Stopped donating</span> <span class="text-muted">(none this week, some before):</span> ${stopped.map(t => `${open(t)}${name(t)}</span>`).join(', ')}</div>` : ''}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">Each week's highest count seen on this device — open the clan now and then for full weeks. This week since ${clanWhen(thisW.s)}.</div>
     </div>`;
   } else {
     don = `<div class="card" style="padding:10px 12px"><div class="card-h">Donations</div><div style="font-size:12px;color:var(--muted)">Donations reset every week, so the history builds up on this device: from the next weekly reset you'll see top donors over the last weeks and who stopped donating.</div></div>`;
@@ -11515,7 +11546,7 @@ function clanHeaderHTML(data) {
   const badge = clanBadgeUrl(data.badgeId);
   const loc = data.location ? `${data.location.isCountry ? countryFlag(data.location.countryCode) : '\ue00b'} ${esc(data.location.name)}` : '';
   const sub = [`\ue02a ${data.members} / 50`, `<span title="Clan war trophies">\ue001 ${fmtNum(data.clanWarTrophies)}</span>`, `\ue03e ${fmtNum(data.donationsPerWeek)} a week`,
-    `\ue005 ${fmtNum(data.requiredTrophies)} needed`, esc(type), loc].filter(Boolean).map(t => `<span style="white-space:nowrap">${t}</span>`).join(' · ');
+    `\ue005 ${fmtNum(data.requiredTrophies)} needed`, esc(type), loc].filter(Boolean).map(t => `<span>${t}</span>`).join('');
   return `
     <div class="ph-head clan-head">
       ${badge ? `<img src="${badge}" alt="">` : ''}
@@ -11524,7 +11555,7 @@ function clanHeaderHTML(data) {
           <button class="ph-name" onclick="linkMenu(event,'clan','${esc(data.tag)}')" title="Clan tag and link"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
           <span class="sb-troph" style="flex-shrink:0"><small>Clan score</small>${fmtNum(data.clanScore)}</span>
         </div>
-        <div class="ph-sub">${sub}</div>
+        <div class="ph-sub"><div class="facts">${sub}</div></div>
         ${data.description ? `<div class="clan-about" role="button" tabindex="0" onclick="this.classList.toggle('open')" title="Tap to read it all">${esc(data.description)}</div>` : ''}
       </div>
     </div>`;
@@ -11668,8 +11699,7 @@ function participationHTML(log, tag) {
   const color = p => p >= 0.9 ? 'var(--green)' : p >= 0.5 ? 'var(--accent)' : 'var(--red)';
   return `
     <div class="card">
-      <h3 style="margin-bottom:4px">War Participation</h3>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Decks used in the last ${races} race${races === 1 ? '' : 's'}, out of ${WAR_DECKS_PER_RACE} for each race they were in the clan for</div>
+      <h3 style="margin-bottom:4px">War Participation${infoBtn(`Decks used in the last ${races} race${races === 1 ? '' : 's'}, out of ${WAR_DECKS_PER_RACE} for each race they were in the clan for`)}</h3>
       <div class="seg" style="margin-bottom:6px">
         <button class="${_partSort === 'low' ? 'active' : ''}" onclick="setPartSort('low')">Lowest first</button>
         <button class="${_partSort === 'high' ? 'active' : ''}" onclick="setPartSort('high')">Highest first</button>
@@ -11824,7 +11854,7 @@ function raceForecastHTML(race, tag) {
     : `<span class="text-accent">\ue014 ${x.finishDay === today ? 'today' : x.finishDay === today + 1 ? 'tomorrow' : `day ${x.finishDay}`}</span>`;
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">Forecast</h3>
+      <h3 style="margin-bottom:6px">Forecast${infoBtn(`Expected: medals so far today or the clan's average war day${isColosseum ? '' : ' this race (else last week), placed by that; later days at its average boat progress'} — a guide, not a promise.`)}</h3>
       ${pass ? `<div style="font-size:13px;margin-bottom:8px">${pass}</div>` : ''}
       ${order.map(x => `<div class="stat-row" style="${x === ours ? 'background:var(--badge-gold);border-radius:3px;padding-left:6px;padding-right:6px' : ''}">
         <span class="stat-label" style="min-width:0;flex:1">
@@ -11833,7 +11863,6 @@ function raceForecastHTML(race, tag) {
         </span>
         <span style="font-size:12px;flex-shrink:0;margin-left:8px;text-align:right">${isColosseum ? `#${byToday.indexOf(x) + 1} today` : finishText(x)}</span>
       </div>`).join('')}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">Expected: medals so far today or the clan's average war day${isColosseum ? '' : ' this race (else last week), placed by that; later days at its average boat progress'} — a guide, not a promise.</div>
     </div>`;
 }
 
@@ -11950,7 +11979,7 @@ function warMvpHTML(log, tag) {
   const shown = _mvpAll ? rows : rows.slice(0, MVP_SHOWN);
   const rising = rows.filter(r => r.trend > 0).sort((a, b) => b.trend - a.trend)[0];
   return `<div class="card">
-      <h3 style="margin-bottom:6px">War MVPs <span style="font-weight:400;font-size:12px;color:var(--muted)">· last ${log.length} races</span></h3>
+      <h3 style="margin-bottom:6px">War MVPs${infoBtn(`Average fame per race played · current members · "lately" = the last 3 races against the ones before`)} <span style="font-weight:400;font-size:12px;color:var(--muted)">· last ${log.length} races</span></h3>
       ${rising && rising.trend >= 100 ? `<div style="font-size:12px;margin-bottom:6px">\ue012 Most improved: <b>${esc(rising.name)}</b> <span class="text-green">+${fmtNum(Math.round(rising.trend))}</span> fame a race lately</div>` : ''}
       ${shown.map((r, i) => `<div class="stat-row" style="cursor:pointer" onclick="viewFriend('${esc(r.tag)}')">
         <span class="stat-label" style="min-width:0;flex:1">
@@ -11960,7 +11989,6 @@ function warMvpHTML(log, tag) {
         <span class="text-accent" style="font-weight:700;flex-shrink:0;margin-left:8px">\ue006 ${fmtNum(Math.round(r.avg))}</span>
       </div>`).join('')}
       ${rows.length > MVP_SHOWN ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;justify-content:center" onclick="_mvpAll=!_mvpAll;clanTab('history')">${_mvpAll ? 'Show less' : `Show all ${rows.length}`}</button>` : ''}
-      <div style="font-size:11px;color:var(--muted);margin-top:6px">Average fame per race played · current members · "lately" = the last 3 races against the ones before</div>
     </div>`;
 }
 

@@ -65,7 +65,11 @@ There is no `screen-home`; the app opens on the Player screen.
 
 **Titles and red (26 Dec 2026):** a block's title sits inside it: `<h3>` or `.card-h` (24px italic 800; a `<span>` / `<small>` in it is the muted note). A bar (`.news-head`, coloured line on the left) heads several blocks (`.over`: Meta → You's deck lists), a list's groups (News) or the parts of one long block (`.in`: Battle Stats). `.mu-sub` / `OV_SECTION_STYLE` are smaller titles inside a block. No grey titles. Red means lost, nerfed, worse or an error; cards still needed are `.text-need` (white), gold stays lime.
 
-**Folded news blocks (user's wish: they took too much of the screen):** Friends' What's new and the Clan screen's What changed show only their title, the number of changes and the newest one (`foldHeadHTML()`, `.fold-1`); a tap unfolds them, for as long as the app is open (`_feedOpen`, `_clanLogOpen`).
+**Folded news blocks (user's wish: they took too much of the screen):** Friends' What's new and the Clan screen's What changed show today's changes (at most `FOLD_TODAY`), the earlier ones folded behind their number; nothing today: the newest one (`foldHeadHTML()`, `.fold-1`). They stay unfolded for as long as the app is open (`_feedOpen`, `_clanLogOpen`). `mergeFeed()` makes one line of a friend's upgrades on several days, and one of their climbs in a season (from → to); today's stay apart.
+
+**Explanations behind an i:** what a block means goes in `infoBtn(html)` right after its title (a small text box, `showInfo()`), not in grey lines under it. Grey lines are for live facts, "not enough data yet" and "tap this" hints. Facts under a name are `<span>`s in `.facts`, whose dots disappear at a line's start.
+
+**Free rewards:** the button beside the News title opens RoyaleAPI's list (`royaleapi.com/free`): the only complete one. RoyaleAPI blocks bots, so the app can't show it itself without their permission.
 
 **Icons (user rule: no emoji in the app's own texts):** 74 own icons in one small font, 'MR Icons' (~8 KB, inside `index.html`), drawn in code in `icons/build.py`, which rebuilds the font, writes it into `index.html` and makes `icons/preview.html`. Written as `\uE0xx` in scripts and `&#xE0xx;` in the page; the list of codes is the comment at the top of the CSS. They take the text's colour. New ones go at the end of `NAMES`. Not in `<option>`, `alert()`, `title` or anything copied or shared as text: the phone's own font draws those. Emoji in this file's descriptions of buttons are from before. Players' own emoji stay as they are.
 
@@ -552,3 +556,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 120. News: Nerfs, Buffs and the other groups have a clear title bar, larger than the card names
 121. Clearer titles everywhere: bars in Battle Stats, larger slanted block titles, titles inside their block; cards still needed in white instead of red; Upgrade → Card in the app's style
 122. What's new (Friends) and What changed (Clan) fold to their newest line; every icon centred (the font's left bearings were wrong)
+123. Explanations behind an i beside the title; What's new and What changed show today's changes with the rest folded, several upgrades or climbs of a friend in one line; full names in One-card swaps; Free rewards button in News; no loose dots under names
