@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-look="sb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
@@ -16,7 +16,8 @@
   const _lightQuery = matchMedia('(prefers-color-scheme: light)');
   function setBarColor() {
     const t = document.documentElement.dataset.theme;
-    document.querySelector('meta[name="theme-color"]').content = (t ? t === 'light' : _lightQuery.matches) ? '#f2f2f7' : '#0f0f1a';
+    document.querySelector('meta[name="theme-color"]').content = (t ? t === 'light' : _lightQuery.matches)
+      ? (document.documentElement.dataset.look ? '#eef0ea' : '#f2f2f7') : (document.documentElement.dataset.look ? '#121413' : '#0f0f1a');
   }
   setBarColor();
   _lightQuery.addEventListener('change', setBarColor);
@@ -24,7 +25,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <title>Max Royale</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -98,6 +99,26 @@
     color-scheme: light;
   }
 
+  /* ── Scoreboard look: the Player screen and the profile modal (setLook()).
+     --lime is a fill with dark text on it (--ink), --accent the same lime as text ── */
+  :root { --fd: 'Rajdhani', sans-serif; --hero: #e8b84b; --legend: var(--accent); }
+  :root[data-look="sb"] {
+    --bg: #121413; --surface: #1d211e; --surface2: #282d29; --surface3: #343a35;
+    --accent: #d7ff3e; --accent2: #e4ff80; --lime: #d7ff3e; --lime-dim: #7d9a3a; --cell: #3b423c; --ink: #121413; --loss: #ff5a4e; --legend: #e8b84b;
+    --text: #eef0ea; --muted: #9aa39a; --border: #343a35; --badge-gold: #333d12; --radius: 4px;
+    --fd: 'Barlow Condensed', 'Inter', sans-serif;
+  }
+  @media (prefers-color-scheme: light) { :root[data-look="sb"]:not([data-theme="dark"]) {
+    --bg: #eef0ea; --surface: #ffffff; --surface2: #e4e7df; --surface3: #d6dacf;
+    --accent: #557a00; --accent2: #669000; --lime: #c4ec2e; --lime-dim: #8fae35; --cell: #cfd4c8; --loss: #d63c30; --legend: #a87a0c;
+    --text: #171a18; --muted: #5c645c; --border: #cdd2c5; --badge-gold: #e6f3bf;
+  } }
+  :root[data-look="sb"][data-theme="light"] {
+    --bg: #eef0ea; --surface: #ffffff; --surface2: #e4e7df; --surface3: #d6dacf;
+    --accent: #557a00; --accent2: #669000; --lime: #c4ec2e; --lime-dim: #8fae35; --cell: #cfd4c8; --loss: #d63c30; --legend: #a87a0c;
+    --text: #171a18; --muted: #5c645c; --border: #cdd2c5; --badge-gold: #e6f3bf;
+  }
+
   html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; font-size: 15px; overflow: hidden; }
 
   /* ── Layout ── */
@@ -118,7 +139,7 @@
   .nav-btn.active.icon-box .icon-wrapper { background: var(--accent); border-color: var(--accent); }
 
   /* ── Typography ── */
-  h1, h2, h3 { font-family: 'Rajdhani', sans-serif; font-weight: 700; }
+  h1, h2, h3 { font-family: var(--fd); font-weight: 700; }
   h1 { font-size: 28px; }
   h2 { font-size: 22px; }
   h3 { font-size: 18px; }
@@ -298,7 +319,7 @@
   .day-head { position: sticky; top: calc(var(--pin-h, 0px) + 44px); z-index: 1; background: var(--bg); padding-bottom: 8px; }
   .day-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 7px 12px; background: var(--surface3); color: var(--text); border: none; border-left: 4px solid var(--accent); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; text-align: left; }
   button.day-bar { cursor: pointer; }
-  .day-bar .day-name, .day-menu .day-name { font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 19px; line-height: 1.2; white-space: nowrap; }
+  .day-bar .day-name, .day-menu .day-name { font-family: var(--fd); font-weight: 700; font-size: 19px; line-height: 1.2; white-space: nowrap; }
   .day-bar .day-name small { font-size: 13px; color: var(--muted); }
   .tab-menu.day-menu { grid-template-columns: 1fr; gap: 6px; }
   .tab-menu.day-menu button { flex-direction: row; justify-content: space-between; min-height: 46px; padding: 6px 14px; }
@@ -324,7 +345,7 @@
 
   /* ── Player / Clan lookup ── */
   .ph-head { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
-  .ph-name { background: none; border: none; padding: 0; color: var(--text); font-family: 'Rajdhani', sans-serif; font-size: 22px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .ph-name { background: none; border: none; padding: 0; color: var(--text); font-family: var(--fd); font-size: 22px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; }
   .ph-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .link-pop { position: fixed; z-index: 1000; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; width: 220px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
   .ph-caret { font-size: 12px; color: var(--muted); }
@@ -380,14 +401,7 @@
   .card-item .card-count { font-size: 11px; color: var(--muted); }
 
   /* ── Battle log ── */
-  .battle-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
-  .battle-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
-  .battle-result { font-family: 'Rajdhani', sans-serif; font-size: 20px; font-weight: 700; }
-  .battle-result.win { color: var(--green); }
-  .battle-result.loss { color: var(--red); }
-  .battle-result.draw { color: var(--muted); }
-  .battle-mode { font-size: 12px; color: var(--muted); }
-  .battle-crowns { font-size: 13px; }
+  .battle-item { background: var(--surface); margin-bottom: 10px; }
   .deck-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
   .deck-card-chip { display: inline-flex; align-items: center; justify-content: center; background: var(--surface3); border-radius: 4px; width: 38px; height: 46px; overflow: hidden; flex-shrink: 0; }
   .deck-card-chip img { width: 100%; height: 100%; object-fit: contain; }
@@ -396,24 +410,105 @@
   .deck-list-tile img { width: 100%; height: auto; display: block; }
   .deck-tile { position: relative; }
   .deck-tile.v-evo  { box-shadow: 0 0 0 2px var(--purple); }
-  .deck-tile.v-hero, .deck-tile.v-champ { box-shadow: 0 0 0 2px var(--accent); }
+  .deck-tile.v-hero, .deck-tile.v-champ { box-shadow: 0 0 0 2px var(--hero); }
   .deck-tile-text { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 9px; color: var(--text); min-height: 46px; padding: 2px; }
   .variant-tag { position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%); font-size: 7px; font-weight: 700; letter-spacing: 0.3px; line-height: 11px; padding: 0 3px; border-radius: 3px; pointer-events: none; }
   .variant-tag.v-evo  { background: var(--purple); color: #fff; }
-  .variant-tag.v-hero, .variant-tag.v-champ { background: var(--accent); color: #1a1a2e; }
+  .variant-tag.v-hero, .variant-tag.v-champ { background: var(--hero); color: #1a1a2e; }
+
+  /* Scoreboard: shared shapes */
+  [data-look="sb"] :is(.seg, .seg button, .card-tools input, .card-tools > button, .btn, .filter-btn, .tab-menu button, .day-bar) { border-radius: 3px; }
+  [data-look="sb"] .btn-primary, [data-look="sb"] .seg button.active, [data-look="sb"] .filter-btn.active, [data-look="sb"] .tab-menu button.active:not(.fp-deck) { background: var(--lime); color: var(--ink); border-color: var(--lime); }
+  .sb { font-family: var(--fd); font-size: 16px; font-weight: 500; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .sb small { font-size: 15px; color: var(--muted); }
+  .sbx { background: var(--surface); padding: 11px 14px 12px; margin-bottom: 10px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+  .sbx .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-right: 10px; }
+  .sbx h3 { font-size: 20px; }
+  .sbx .hd strong, .sb-tri b { font-size: 34px; line-height: 1; font-weight: 800; font-style: italic; white-space: nowrap; }
+  .sbx .hd strong small { font-size: 18px; }
+  .sb-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .sb-tap:active { opacity: .65; }
+  .sb-bar { height: 6px; background: var(--cell); margin-top: 7px; overflow: hidden; }
+  .sb-bar i { display: block; height: 100%; background: var(--lime); }
+  .sb-win { color: var(--accent); } .sb-loss { color: var(--loss); }
+  /* Header: name left, trophies right, the tab strip under it */
+  .sb-head { background: none; border: none; padding: 0; }
+  .sb-head .ph-name { font-size: 30px; line-height: 1.1; font-weight: 800; font-style: italic; }
+  .sb-head .ph-name > span:first-child { padding-right: 5px; }
+  .sb-head .ph-sub { font-family: var(--fd); font-size: 16px; font-weight: 500; line-height: 1.25; margin-top: 2px; }
+  [data-look="sb"] #player-result .ph-sticky { padding-top: 10px; }
+  .sb-troph { font: italic 800 34px/.95 var(--fd); color: var(--accent); white-space: nowrap; }
+  .sb-troph small { display: block; font: 500 13px/1 var(--fd); color: var(--muted); text-align: right; }
+  [data-look="sb"] #player-result .tab-row .tab-bar, [data-look="sb"] #friend-modal .tab-row .tab-bar { background: var(--surface); height: 42px; align-items: stretch; cursor: pointer; overflow: hidden; }
+  [data-look="sb"] :is(#player-result, #friend-modal) .tab-row .tab-bar::after { content: 'All tabs ▾'; margin-left: auto; align-self: center; padding-right: 14px; font: 500 17px var(--fd); color: var(--muted); }
+  [data-look="sb"] :is(#player-result, #friend-modal) .tab-row .tab-btn.active { flex: none; height: auto; border: none; border-radius: 0; background: var(--lime); color: var(--ink); font: 700 20px var(--fd); padding: 0 30px 0 16px; clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%); }
+  [data-look="sb"] :is(#player-result, #friend-modal) .tab-row .tab-btn::before, [data-look="sb"] :is(#player-result, #friend-modal) .tab-row .tab-btn::after { content: none; }
+  /* Overview */
+  .sb-line { display: block; width: 100%; height: auto; margin-top: 4px; }
+  .sb-foot { display: flex; flex-wrap: wrap; gap: 2px 18px; color: var(--muted); }
+  .sb-foot b { font-size: 19px; font-weight: 700; color: var(--text); }
+  .sb-foot .sb-loss b { color: var(--loss); }
+  .sb-cells { display: grid; gap: 3px; margin: 9px 0 8px; }
+  .sb-cells i { height: 12px; background: var(--cell); }
+  .sb-cells .m, .sb-key .m::before { background: var(--lime); }
+  .sb-cells .u, .sb-key .u::before { background: var(--lime-dim); }
+  .sb-cells .x, .sb-key .x::before { background: none; box-shadow: inset 0 0 0 1px var(--muted); }
+  .sb-key { display: flex; justify-content: space-between; gap: 6px; }
+  .sb-key button { background: none; border: none; padding: 4px 0; color: var(--muted); font: 500 16px/1.2 var(--fd); text-align: left; cursor: pointer; }
+  .sb-key button::before { content: ''; display: block; height: 4px; width: 26px; margin-bottom: 5px; background: var(--cell); }
+  .sb-key .c::before { background: none; }
+  .sb-key b { display: block; font-size: 23px; line-height: 1.05; font-weight: 700; color: var(--text); }
+  .sb-tri { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .sb-tri > div { background: var(--surface); padding: 10px 12px 12px; }
+  .sb-tri b { display: block; font-size: 30px; margin-bottom: 2px; }
+  .sb-tri b small { font-size: 17px; }
+  .sb-next { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .sb-next > div { background: var(--surface2); text-align: center; cursor: pointer; padding-bottom: 6px; min-width: 0; }
+  .sb-next .pic { height: 62px; overflow: hidden; background: var(--surface3); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), 0 100%); }
+  .sb-next img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; transform: scale(1.32); display: block; }
+  .sb-next b { display: block; font-size: 18px; font-weight: 700; margin-top: 3px; }
+  .sb-next span { display: block; font-size: 15px; line-height: 1.2; }
+  [data-look="sb"] .card { border-color: transparent; }
+  [data-look="sb"] :is(#tab-overview, #friend-pane) .card > select, [data-look="sb"] :is(#tab-overview, #friend-pane) .card select { border-radius: 3px !important; }
+  /* Battle Log */
+  [data-look="sb"] :is(.card-count, .day-bar, .day-menu) { --green: var(--accent); --red: var(--loss); }
+  .bt { background: var(--surface); margin-bottom: 10px; }
+  .bt-top { display: grid; grid-template-columns: minmax(0, 1fr) 82px minmax(0, 1fr); align-items: center; min-height: 40px; }
+  .bt-top > div { padding: 2px 10px; min-width: 0; }
+  .bt-top > div:last-child { text-align: right; }
+  .bt-nm { font-size: 18px; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bt-nm.tap { cursor: pointer; text-decoration: underline; text-decoration-color: var(--muted); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .bt-sc { align-self: stretch; display: grid; place-items: center; font: 800 30px/1 var(--fd); color: var(--ink); background: var(--cell); clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%); }
+  .bt.win .bt-sc { background: var(--lime); }
+  .bt.loss .bt-sc { background: var(--loss); }
+  .bt.draw .bt-sc { color: var(--text); }
+  .bt-dk { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; margin: 7px 9px 0 8px; padding: 0 0 0 6px; border-left: 3px solid var(--lime); }
+  .bt-dk.op { border-left-color: var(--cell); }
+  .bt-dk .deck-card-chip { width: 100%; height: auto; aspect-ratio: 5 / 6; background: none; }
+  .bt-lb { display: flex; align-items: center; gap: 10px; margin: 8px 8px -2px; color: var(--muted); }
+  .bt-lb .bt-nm { flex: 1; min-width: 0; font-size: 16px; color: var(--text); }
+  .bt-cp { flex-shrink: 0; min-height: 30px; padding: 0 9px; border: none; border-radius: 3px; background: var(--surface2); color: var(--text); font: 500 15px var(--fd); cursor: pointer; white-space: nowrap; }
+  .bt-ft { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 7px 8px 0; color: var(--muted); }
+  .bt-ft > span { display: flex; align-items: center; gap: 8px; }
+  .bt-ft > span:last-child { justify-content: flex-end; }
+  .bt-ft em { font-size: 21px; font-weight: 700; font-style: normal; }
+  .bt-more { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 2px 10px 3px; background: none; border: none; color: var(--muted); font: 500 15px var(--fd); text-align: left; }
+  button.bt-more { cursor: pointer; }
+  .bt-fold { padding: 4px 12px 12px; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 400; }
+  [data-look="sb"] .day-bar { background: var(--surface2); border-left-color: var(--lime); }
 
   /* ── Deck builder ── */
   .deck-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
   .deck-stats { display: flex; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
   .deck-stat { text-align: center; }
-  .deck-stat .val { font-size: 20px; font-weight: 700; font-family: 'Rajdhani', sans-serif; }
+  .deck-stat .val { font-size: 20px; font-weight: 700; font-family: var(--fd); }
   .deck-stat .lbl { font-size: 11px; color: var(--muted); }
   .winrate-bar { margin: 8px 0; }
 
   /* ── Achievements ── */
   .ach-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
   .ach-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
-  .ach-name { font-family: 'Rajdhani', sans-serif; font-size: 17px; font-weight: 700; }
+  .ach-name { font-family: var(--fd); font-size: 17px; font-weight: 700; }
   .ach-stars { color: var(--accent); font-size: 16px; letter-spacing: 2px; }
   .ach-info { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
 
@@ -520,7 +615,7 @@
       <div id="lookup-start">
         <div style="text-align:center;padding:36px 0 22px">
           <img src="icon.png" alt="Max Royale" style="width:96px;height:96px;margin-bottom:16px">
-          <div style="font-family:'Rajdhani',sans-serif;font-size:34px;font-weight:700;color:var(--accent);letter-spacing:1px">Max Royale</div>
+          <div style="font-family:var(--fd);font-size:34px;font-weight:700;color:var(--accent);letter-spacing:1px">Max Royale</div>
           <div style="font-size:13px;color:var(--muted);margin-top:6px">Enter a player tag to get started</div>
         </div>
         <div class="card">
@@ -667,7 +762,7 @@
       <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:4">
         <span style="display:flex;align-items:center;gap:10px">
           <button id="friend-modal-back" onclick="history.back()" title="Back" style="display:none;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:16px;line-height:1">←</button>
-          <span style="font-weight:700;font-family:'Rajdhani',sans-serif;font-size:18px">Player Profile</span>
+          <span style="font-weight:700;font-family:var(--fd);font-size:18px">Player Profile</span>
         </span>
         <button onclick="closeFriendModal()" style="background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:18px;line-height:1">×</button>
       </div>
@@ -1047,7 +1142,7 @@ function decorateCard(c) {
            normalizedPotential: totalCardsNeeded * (RARITY_WEIGHT[r] || 1) };
 }
 
-const RARITY_COLOR = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--accent)', champion:'#e74c3c' };
+const RARITY_COLOR = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--legend)', champion:'#e74c3c' };
 
 // Cards the player hasn't unlocked aren't in /players/{tag} at all, so synthesise
 // them from the catalog. Treated as level-1 with 0 copies purely so the sorts have
@@ -1147,6 +1242,12 @@ function drawUpHead() {
   document.querySelectorAll('#up-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
 }
 const _screenScroll = {};
+// The Player screen and the profile modal have the scoreboard look, the other screens the first one
+function setLook() {
+  const on = currentScreen === 'lookup' || document.getElementById('friend-modal').style.display === 'block';
+  if (on) document.documentElement.dataset.look = 'sb'; else delete document.documentElement.dataset.look;
+  setBarColor();
+}
 function goTo(name) {
   const sc = document.getElementById('content');
   if (name === currentScreen) {  // re-tapping the active bottom button: back to top
@@ -1160,6 +1261,7 @@ function goTo(name) {
   const navBtn = document.getElementById('nav-' + (UP_SCREENS.includes(name) ? 'upgrade' : name));
   if (navBtn) navBtn.classList.add('active');
   currentScreen = name;
+  setLook();
   if (UP_SCREENS.includes(name)) { _upLast = name; drawUpHead(); }
   if (name === 'calc') { drawCalcPick(); if (!allCards.length) maybeLoadCards().then(drawCalcPick); calcUpdate(); if (_calcView === 'drops') renderDropRates(); }
   if (name === 'friends') renderFriends();
@@ -2186,6 +2288,7 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
   const modal = document.getElementById('friend-modal');
   const body  = document.getElementById('friend-modal-body');
   modal.style.display = 'block';
+  setLook();
   document.body.style.overflow = 'hidden';
   body.innerHTML = '<div class="spinner"></div>';
   try {
@@ -2204,10 +2307,10 @@ async function viewFriend(tag, { fromHistory = false } = {}) {
     recordCoPlayers(window._currentProfile?.data?.tag, battles);
     if (!fromHistory) recordHistory(data, battles);
     body.innerHTML = `
-      <div class="ph-head">
+      <div class="ph-head sb-head">
         <div class="flex-between" style="gap:10px">
           <button class="ph-name" onclick="linkMenu(event,'player','${esc(data.tag)}')" title="Player tag and link"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
-          <span style="color:var(--accent);font-weight:700;font-size:15px;flex-shrink:0">🏆 ${fmtNum(roadTrophies(data))}</span>
+          <span class="sb-troph" style="flex-shrink:0"><small>Trophies</small>${fmtNum(roadTrophies(data))}</span>
         </div>
         <div class="ph-sub">${profileFactsHTML(data, data.clan ? `🛡 ${esc(data.clan.name)}` : '')}</div>
       </div>
@@ -2260,6 +2363,7 @@ function hideFriendModal() {
   _modalTabs = {};
   _friendSeq++;
   document.getElementById('friend-modal').style.display = 'none';
+  setLook();
   document.body.style.overflow = '';
   _friendData = null;
   _friendBattles = [];
@@ -2581,7 +2685,7 @@ function friendRenderCards() {
           <div><span style="font-weight:600;font-size:15px">${esc(c.name)}<span class="cp-go">›</span></span><br><span style="font-size:11px;color:${RARITY_COLOR[c.r]||'var(--muted)'}">${c.r.charAt(0).toUpperCase()+c.r.slice(1)}</span>${stars}</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-          <span style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--accent)">Lv ${c.disp}</span>${statusLabel}
+          <span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${c.disp}</span>${statusLabel}
         </div>
       </div>
       ${!c.isMaxed && c.nextStep ? `
@@ -2632,7 +2736,7 @@ function friendTroopHTML(data) {
           ${img ? `<img src="${img}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
           <div><span style="font-weight:600;font-size:15px">${esc(c.name)}</span><br><span style="font-size:11px;color:var(--muted)">${r.charAt(0).toUpperCase()+r.slice(1)}</span></div>
         </div>
-        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--accent)">Lv ${disp}</span>${statusLabel}</div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${disp}</span>${statusLabel}</div>
       </div>
       ${!isMaxed && nextStep ? `
         <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards: ${fmtNum(owned)} / ${fmtNum(needed)}</span><span>${fmtNum(nextStep.gold)} 💰 to Lv ${disp+1}</span></div>
@@ -3190,9 +3294,9 @@ function profileFactsHTML(data, extra = '') {
             : data.bestPathOfLegendSeasonResult;
   const mt = mergeTactics(data);
   return [
-    `👑 King ${king}`,
-    `📊 CL ${fmtNum(cl)}`,
-    pol?.leagueNumber ? `⚔️ ${polLeagueName(pol)}${isUltimateLeague(pol.leagueNumber) && pol.rank ? ` #${fmtNum(pol.rank)}` : ''}` : '',
+    `King ${king}`,
+    `Collection ${fmtNum(cl)}`,
+    pol?.leagueNumber ? `${polLeagueName(pol)}${isUltimateLeague(pol.leagueNumber) && pol.rank ? ` #${fmtNum(pol.rank)}` : ''}` : '',
     mt ? `<span title="Merge Tactics">🧩 ${esc(mt.arena?.name || '')} ${fmtNum(mt.trophies)}</span>` : '',
     extra
   ].filter(Boolean).map(t => `<span style="white-space:nowrap">${t}</span>`).join(' · ');
@@ -3210,11 +3314,11 @@ function renderProfile(data, battles) {
   // One compact block, the same on every tab: the name opens the Accounts menu
   el.innerHTML = `
     <div class="ph-sticky">
-    <div class="ph-head">
+    <div class="ph-head sb-head">
       <div class="flex-between" style="gap:10px">
         <button class="ph-name" onclick="toggleAccountsMenu(event)" title="Switch or add accounts"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
         <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
-          <span style="color:var(--accent);font-weight:700;font-size:15px">🏆 ${fmtNum(roadTrophies(data))}</span>
+          <span class="sb-troph"><small>Trophies</small>${fmtNum(roadTrophies(data))}</span>
           <button class="ph-icon" onclick="loadPlayer(localStorage.getItem('cr_player_tag'))" title="Refresh">🔄</button>
         </div>
       </div>
@@ -3382,7 +3486,7 @@ function esc(str) {
 
 // ── Upgrade Planner ──
 const RARITY_DISPLAY_NAME = { common:'Common', rare:'Rare', epic:'Epic', legendary:'Legendary', champion:'Champion' };
-const RARITY_COLOR_MAP = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--accent)', champion:'#e74c3c' };
+const RARITY_COLOR_MAP = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--legend)', champion:'#e74c3c' };
 const RARITY_ORDER_KEYS = ['common','rare','epic','legendary','champion'];
 // The profile Overview and the friend modal's Overview each render Suggested
 // Upgrades and the Upgrade Planner, and both can be in the DOM at once. Each gets
@@ -3529,7 +3633,7 @@ function renderUpgradePlanner(ctx) {
   const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">📈 Upgrade Planner</h3>
+      <h3 style="margin-bottom:6px">Upgrade Planner</h3>
       <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Cards &amp; gold needed by rarity to reach your target level</p>
       <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
         <select onchange="setPlanMode('${scope}', this.value)" style="${selStyle}">
@@ -3583,22 +3687,13 @@ function buildSuggestedOutput(ctx) {
   }
   if (!upgradable.length) return '<div class="empty-msg">No upgrades available in this scope.</div>';
   const sorted = [...upgradable].sort((a,b) => (a.nextStep?.gold||0) - (b.nextStep?.gold||0)).slice(0,5);
-  return sorted.map(c => {
+  return `<div class="sb sb-next">${sorted.map(c => {
     const deficit = Math.max(0, (c.nextStep?.cards||0) - (c.count||0));
-    const readyLbl = deficit > 0
-      ? `<span class="text-red" style="font-size:11px">+${fmtNum(deficit)} cards</span>`
-      : `<span class="text-green" style="font-size:11px">✓ Ready</span>`;
-    return `<div class="stat-row">
-      <span class="stat-label" style="display:flex;align-items:center;gap:6px">
-        ${c.iconUrls?.medium?`<img src="${c.iconUrls.medium}" alt="" style="width:22px;height:28px;object-fit:contain;flex-shrink:0">`:''}
-        <span>${esc(c.name)} <span style="color:var(--muted);font-size:11px">(Lv ${c.disp}→${c.disp+1})</span></span>
-      </span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
-        <span class="stat-value text-accent">${fmtNum(c.nextStep?.gold)} 💰</span>
-        ${readyLbl}
-      </span>
-    </div>`;
-  }).join('');
+    return `<div data-card="${esc(c.name)}" title="${esc(c.name)}">
+      <div class="pic">${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="${esc(c.name)}">` : ''}</div>
+      <b>${c.disp} › ${c.disp + 1}</b><span>${fmtNum(c.nextStep?.gold)}</span>
+      <span class="${deficit ? 'sb-loss' : 'sb-win'}">${deficit ? `${fmtNum(deficit)} short` : 'ready'}</span></div>`;
+  }).join('')}</div>`;
 }
 function buildPlanOutput(ctx) {
   const data = ctx.data;
@@ -4507,7 +4602,7 @@ function trophyCardBody(scope) {
       ${Object.entries(TROPHY_SERIES).map(([s, l]) => `<button class="${st.series === s ? 'active' : ''}" onclick="setTrophySeries('${scope}','${s}')">${l}</button>`).join('')}
     </div>` : ''}
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:2px">
-      <span style="font-size:24px;font-weight:700;font-family:'Rajdhani',sans-serif">${icon} ${fmtNum(cur)}</span>
+      <span style="font-size:24px;font-weight:700;font-family:var(--fd)">${icon} ${fmtNum(cur)}</span>
       <span style="font-size:13px;white-space:nowrap"><span class="${change > 0 ? 'text-green' : change < 0 ? 'text-red' : 'text-muted'}" style="font-weight:700">${change > 0 ? '+' : ''}${fmtNum(change)}</span> <span class="text-muted">${rangeLabel}</span></span>
     </div>
     <div id="${scope}-trophy-readout" style="font-size:11px;color:var(--muted);min-height:16px;margin-bottom:4px">${st.chart ? `High ${fmtNum(Math.max(...vals))} · Low ${fmtNum(Math.min(...vals))}` : ''}</div>
@@ -5722,6 +5817,33 @@ function battleStatsHTML(data, battles, scope = 'p') {
   return `${jumpRowHTML(`${scope}-battles`, secs)}<div class="card">${metaSecsHTML(secs)}</div>`;
 }
 
+// The Overview's top panel: the rating (or trophies) over the battles in the log, red
+// dots on the losses, and their record. Without enough rated battles only the record.
+function formHTML(data, battles, scope) {
+  const log = battles || [];
+  if (!log.length) return '';
+  const rated = test => log.filter(b => test(b) && b.team?.[0]?.startingTrophies != null).reverse();
+  const pol = rated(b => b.type === 'pathOfLegend'), road = rated(isTrophyRoadBattle);
+  const ranked = pol.length >= road.length, pts = ranked ? pol : road;
+  const vals = pts.map(b => b.team[0].startingTrophies + (b.team[0].trophyChange || 0));
+  const now = (ranked ? data.currentPathOfLegendSeasonResult?.trophies : roadTrophies(data)) || vals[vals.length - 1];
+  let line = '';
+  if (vals.length >= 3) {
+    const lo = Math.min(...vals), span = Math.max(...vals) - lo || 1;
+    const xy = vals.map((v, i) => [(6 + i / (vals.length - 1) * 308).toFixed(1), (58 - (v - lo) / span * 48).toFixed(1)]);
+    const path = xy.map(p => p.join()).join(' ');
+    line = `<svg class="sb-line" viewBox="0 0 320 66" role="img" aria-label="${ranked ? 'Rating' : 'Trophies'} over the last ${vals.length} ${ranked ? 'ranked' : 'Trophy Road'} battles, from ${fmtNum(vals[0])} to ${fmtNum(vals[vals.length - 1])}">
+      <polygon points="6,66 ${path} 314,66" fill="var(--lime)" opacity=".13"/><polyline points="${path}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+      ${xy.map(([x, y], i) => battleResult(pts[i]) === 'loss' ? `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--loss)"/>` : '').join('')}</svg>`;
+  }
+  const n = { win: 0, loss: 0, draw: 0 };
+  log.forEach(b => n[battleResult(b)]++);
+  return `<div class="sbx sb-tap" onclick="ovGo('${scope}','battles')">
+      <div class="hd"><h3>${line ? (ranked ? 'Rating' : 'Trophies') : 'Last battles'}</h3><strong>${line ? fmtNum(now) : `${Math.round(n.win / log.length * 100)}%`}</strong></div>${line}
+      <div class="sb-foot"><span><b>${n.win}</b> won</span><span class="sb-loss"><b>${n.loss}</b> lost</span>${n.draw ? `<span><b>${n.draw}</b> drawn</span>` : ''}<span style="margin-left:auto">last ${log.length} battles</span></div>
+    </div>`;
+}
+
 // scope: 'p' for the profile, 'f' for the friend modal — see makePlanCtx().
 function renderOverview(data, battles, scope = 'p') {
   const cards = data.cards || [];
@@ -5748,8 +5870,6 @@ function renderOverview(data, battles, scope = 'p') {
   const upgradableNow   = enriched.filter(c => c.isUpgradable);
   const canMaxCards     = enriched.filter(c => c.canMax);
   const totalGoldReady  = upgradableNow.reduce((s, c) => s + (c.nextStep?.gold || 0), 0);
-  const cardsTotal      = allCards.length || cards.length;
-  const cardsNotFound   = Math.max(cardsTotal - cards.length, 0);
   const evoIds          = new Set(allCards.filter(hasEvoForm).map(c => c.id));
   const heroIds         = new Set(allCards.filter(hasHeroForm).map(c => c.id));
   const evolvedCount    = evoIds.size > 0
@@ -5793,76 +5913,43 @@ function renderOverview(data, battles, scope = 'p') {
     ? enriched.filter(c => c.disp >= nextKtlReq.min).length
     : null;
 
-  // Top 5 suggested upgrades: upgradable sorted by cheapest gold first
-  const suggested = [...upgradableNow]
-    .sort((a, b) => (a.nextStep?.gold||0) - (b.nextStep?.gold||0))
-    .slice(0, 5);
-
-  const suggestedRows = suggested.map(c =>
-    `<div class="stat-row">
-      <span class="stat-label" style="display:flex;align-items:center;gap:6px">
-        ${c.iconUrls?.medium?`<img src="${c.iconUrls.medium}" alt="" style="width:22px;height:28px;object-fit:contain;flex-shrink:0">`:''}
-        <span>${esc(c.name)} <span style="color:var(--muted);font-size:11px">(Lv ${c.disp}→${c.disp+1})</span></span>
-      </span>
-      <span class="stat-value text-accent">${fmtNum(c.nextStep?.gold)} 💰</span>
-    </div>`
-  ).join('');
+  const pct = (n, of) => Math.round(n / Math.max(of, 1) * 100);
+  const missing = Math.max(totalInGame - enriched.length, 0);
+  // One block per card in the game: maxed, ready to upgrade, the rest, not found
+  const cells = [...Array(maxedCount).fill('m'), ...Array(upgradableNow.length).fill('u'),
+    ...Array(enriched.length - maxedCount - upgradableNow.length).fill(''), ...Array(missing).fill('x')];
+  const key = (cls, n, label, filter) => `<button class="${cls}" onclick="ovGo('${scope}','cards','${filter}')"><b>${fmtNum(n)}</b>${label}</button>`;
+  const tile = (n, of, label, tab, filter = '') => `<div class="sb-tap" onclick="ovGo('${scope}','${tab}','${filter}')"><b>${n}<small>/${of}</small></b><small>${label}</small><div class="sb-bar"><i style="width:${pct(n, of)}%"></i></div></div>`;
+  const troopNotes = [troopsNotFound && `${troopsNotFound} not found`, troopUpgradable.length && `${troopUpgradable.length} ready to upgrade`,
+    troopCanMax && `${troopCanMax} can reach level 16`, troopGoldReady && `${fmtNum(troopGoldReady)} gold`].filter(Boolean);
 
   return `
-    <div class="card">
-      <h3 style="margin-bottom:4px">⚡ Card Insights</h3>
-      <div style="margin-top:20px;margin-bottom:10px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:.5px"><img src="cards-icon.webp" style="width:22px;height:18px;object-fit:contain;filter:brightness(0) invert(0.55)"> Cards</div>
-      <div class="stat-row ov-link" onclick="ovGo('${scope}','cards','maxed')" style="border-bottom:none"><span class="stat-label">Maxed (Level 16)</span><strong class="text-accent">${maxedCount} / ${totalInGame}</strong></div>
-      <div class="progress-wrap mt8">
-        <div class="progress-bar" style="width:${Math.round(maxedCount/Math.max(totalInGame,1)*100)}%;background:var(--accent)"></div>
+    <div class="sb">
+      ${formHTML(data, battles, scope)}
+      <div class="sbx">
+        <div class="hd sb-tap" onclick="ovGo('${scope}','cards')"><h3>Cards maxed</h3><strong>${maxedCount}<small>/${totalInGame}</small></strong></div>
+        <div class="sb-cells sb-tap" onclick="ovGo('${scope}','cards')" role="img" aria-label="${maxedCount} maxed, ${upgradableNow.length} ready, ${missing} not found, of ${totalInGame} cards" style="grid-template-columns:repeat(${Math.ceil(cells.length / 4) || 1},1fr)">${cells.map(c => `<i${c ? ` class="${c}"` : ''}></i>`).join('')}</div>
+        <div class="sb-key">${key('m', maxedCount, `maxed, ${pct(maxedCount, totalInGame)}%`, 'maxed')}${key('u', upgradableNow.length, 'ready', 'upgradable')}${key('c', canMaxCards.length, 'can reach 16', 'canmax')}${key('x', missing, 'not found', 'notfound')}</div>
+        ${totalGoldReady ? `<div class="sb-tap" onclick="ovGo('${scope}','cards','upgradable')" style="margin-top:6px"><small>Upgrading all ready cards costs</small> <b>${fmtNum(totalGoldReady)}</b> <small>gold</small></div>` : ''}
       </div>
-      <div style="font-size:12px;color:var(--muted);margin-top:4px;margin-bottom:8px">${Math.round(maxedCount/Math.max(totalInGame,1)*100)}% maxed</div>
-      ${cardsNotFound > 0 ? `<div class="stat-row ov-link" onclick="ovGo('${scope}','cards','notfound')"><span class="stat-label">Not Found</span><strong class="text-red">${cardsNotFound}</strong></div>` : ''}
-      <div class="stat-row ov-link" onclick="ovGo('${scope}','cards','upgradable')"><span class="stat-label">Upgradable now</span><strong class="text-green">${upgradableNow.length}</strong></div>
-      <div class="stat-row ov-link" onclick="ovGo('${scope}','cards','canmax')"><span class="stat-label">Can reach Level 16 now</span><strong class="text-blue">${canMaxCards.length}</strong></div>
-      <div class="stat-row ov-link" onclick="ovGo('${scope}','cards','upgradable')"><span class="stat-label">Gold to upgrade all ready</span><strong class="text-accent">${fmtNum(totalGoldReady)} 💰</strong></div>
-
-      ${troopEnriched.length ? `
-      <div style="margin-top:14px">
-        <div style="margin-bottom:10px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:.5px"><img src="tower-troop-icon.webp" style="width:14px;height:20px;object-fit:contain;filter:brightness(0) invert(0.55)"> Tower Troops</div>
-        <div class="stat-row ov-link" onclick="ovGo('${scope}','towerTroops')" style="border-bottom:none"><span class="stat-label">Maxed (Level 16)</span><strong class="text-accent">${troopMaxed} / ${troopEnriched.length}</strong></div>
-        <div class="progress-wrap mt8">
-          <div class="progress-bar" style="width:${Math.round(troopMaxed/troopEnriched.length*100)}%;background:var(--accent)"></div>
+      <div class="sb-tri">
+        ${tile(evolvedCount, evoIds.size, 'Evolutions', 'evolutions', 'unlocked')}
+        ${tile(heroCount, heroIds.size, 'Heroes', 'heroes', 'unlocked')}
+        ${troopEnriched.length ? tile(troopMaxed, troopsTotal, 'Troops maxed', 'towerTroops') : ''}
+      </div>
+      ${troopNotes.length ? `<div class="sb-tap" onclick="ovGo('${scope}','towerTroops')" style="margin:-3px 2px 10px"><small>Tower troops: ${troopNotes.join(', ')}</small></div>` : ''}
+      <div class="sbx">
+        <div class="sb-tap" onclick="toggleCardMax('${scope}-cl-breakdown')">
+          <div class="hd"><h3>Collection level <small id="${scope}-cl-breakdown-toggle">▼</small></h3><strong>${fmtNum(collectionLevel)}</strong></div>
+          <div class="sb-bar"><i style="width:${milestoneProgress}%"></i></div>
+          <small>${nextMilestone - collectionLevel} to the next milestone, ${fmtNum(nextMilestone)}</small>
         </div>
-        <div style="font-size:12px;color:var(--muted);margin-top:4px;margin-bottom:8px">${Math.round(troopMaxed/troopEnriched.length*100)}% maxed</div>
-        ${troopsNotFound > 0 ? `<div class="stat-row ov-link" onclick="ovGo('${scope}','towerTroops')"><span class="stat-label">Not Found</span><strong class="text-red">${troopsNotFound}</strong></div>` : ''}
-        <div class="stat-row ov-link" onclick="ovGo('${scope}','towerTroops')"><span class="stat-label">Upgradable now</span><strong class="text-green">${troopUpgradable.length}</strong></div>
-        <div class="stat-row ov-link" onclick="ovGo('${scope}','towerTroops')"><span class="stat-label">Can reach Level 16 now</span><strong class="text-blue">${troopCanMax}</strong></div>
-        ${troopGoldReady > 0 ? `<div class="stat-row ov-link" onclick="ovGo('${scope}','towerTroops')"><span class="stat-label">Gold to upgrade all ready</span><strong class="text-accent">${fmtNum(troopGoldReady)} 💰</strong></div>` : ''}
-      </div>` : ''}
-
-      <div style="margin-top:14px">
-        <div style="margin-bottom:10px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:.5px"><img src="evo-hero-icon.webp" style="width:17px;height:20px;object-fit:contain;filter:grayscale(1) brightness(0) invert(0.55)"> Evolutions &amp; Heroes</div>
-        <div class="stat-row ov-link" onclick="ovGo('${scope}','evolutions','unlocked')" style="border-bottom:none"><span class="stat-label">Evolutions unlocked</span><strong class="text-blue">${evolvedCount} / ${evoIds.size}</strong></div>
-        <div class="progress-wrap mt8"><div class="progress-bar" style="width:${Math.round(evolvedCount/Math.max(evoIds.size,1)*100)}%;background:var(--blue)"></div></div>
-        <div style="font-size:12px;color:var(--muted);margin-top:4px;margin-bottom:8px">${Math.round(evolvedCount/Math.max(evoIds.size,1)*100)}% unlocked</div>
-        <div class="stat-row ov-link" onclick="ovGo('${scope}','heroes','unlocked')" style="border-bottom:none"><span class="stat-label">Heroes unlocked</span><strong class="text-purple">${heroCount} / ${heroIds.size}</strong></div>
-        <div class="progress-wrap mt8"><div class="progress-bar" style="width:${Math.round(heroCount/Math.max(heroIds.size,1)*100)}%;background:var(--purple)"></div></div>
-        <div style="font-size:12px;color:var(--muted);margin-top:4px">${Math.round(heroCount/Math.max(heroIds.size,1)*100)}% unlocked</div>
+        <div id="${scope}-cl-breakdown-max" style="display:none;margin-top:6px">
+          <div class="flex-between"><small>Card and tower troop levels</small><span>+${fmtNum(cardLevelCL)}</span></div>
+          ${evolvedCount > 0 ? `<div class="flex-between"><small>${evolvedCount} evolutions, 5 each</small><span>+${evolvedCount * 5}</span></div>` : ''}
+          ${heroCount > 0 ? `<div class="flex-between"><small>${heroCount} heroes, 5 each</small><span>+${heroCount * 5}</span></div>` : ''}
+        </div>
       </div>
-    </div>
-
-    <div class="card">
-      <h3 style="margin-bottom:12px">📊 Collection Level</h3>
-      <div class="stat-row" onclick="toggleCardMax('${scope}-cl-breakdown')" style="cursor:pointer">
-        <span class="stat-label">Collection Level <span id="${scope}-cl-breakdown-toggle" style="font-size:10px;color:var(--muted)">▼</span></span>
-        <strong style="font-size:20px;font-family:'Rajdhani',sans-serif">${fmtNum(collectionLevel)}</strong>
-      </div>
-      <div id="${scope}-cl-breakdown-max" style="display:none;padding:6px 0 4px;border-bottom:1px solid var(--border);margin-bottom:2px">
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding:2px 0"><span>Cards (levels)</span><span>+${fmtNum(cardLevelCL)}</span></div>
-        ${evolvedCount > 0 ? `<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding:2px 0"><span>Evolutions (×5 each)</span><span style="color:var(--blue)">+${evolvedCount * 5} (${evolvedCount} evos)</span></div>` : ''}
-        ${heroCount > 0 ? `<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding:2px 0"><span>Heroes (×5 each)</span><span style="color:var(--purple)">+${heroCount * 5} (${heroCount} heroes)</span></div>` : ''}
-      </div>
-      <div class="stat-row"><span class="stat-label">Next milestone</span><strong>${fmtNum(nextMilestone)}</strong></div>
-      <div class="progress-wrap mt8">
-        <div class="progress-bar" style="width:${milestoneProgress}%;background:var(--blue)"></div>
-      </div>
-      <div style="font-size:12px;color:var(--muted);margin-top:4px">${collectionLevel - prevMilestone} / ${nextMilestone - prevMilestone} levels to next milestone</div>
     </div>
 
     ${(() => {
@@ -5871,8 +5958,7 @@ function renderOverview(data, battles, scope = 'p') {
       const selStyle = "width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center;margin-bottom:10px";
       return `
         <div class="card">
-          <h3 style="margin-bottom:6px">💡 Suggested Upgrades</h3>
-          <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Cheapest upgrades you can do right now</p>
+          <h3 style="margin-bottom:8px">Cheapest upgrades <span class="text-muted" style="font-size:15px;font-weight:500">level and gold</span></h3>
           <select onchange="setSuggestMode('${scope}', this.value)" style="${selStyle}">
             <option value="account">Whole account</option>
             ${ctx.decks.map(planDeckOptionHTML).join('')}
@@ -5900,7 +5986,7 @@ function goldBudgetHTML(data, battles, scope, decks) {
   const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;font-size:13px;font-family:'Inter',sans-serif;cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">💰 Gold Budget</h3>
+      <h3 style="margin-bottom:6px">Gold Budget</h3>
       <p style="font-size:12px;color:var(--muted);margin-bottom:10px">What to upgrade with the gold ${scope === 'p' ? 'you have' : 'they have'} — only with cards already collected</p>
       <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
         <input type="number" inputmode="numeric" min="0" step="1000" placeholder="Gold, e.g. 50000" value="${esc(gold)}" oninput="setBudgetGold('${scope}', this.value)" style="flex:1;min-width:120px">
@@ -6076,7 +6162,7 @@ function renderCards() {
           </div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-          <span style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--accent)">Lv ${c.disp}</span>
+          <span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${c.disp}</span>
           ${statusLabel}
         </div>
       </div>
@@ -6301,7 +6387,7 @@ async function loadTowerTroopsGrid() {
     }
 
     // Build enriched troop data (mirrors renderCards logic)
-    const rarityColor = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--accent)', champion:'#e74c3c' };
+    const rarityColor = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--legend)', champion:'#e74c3c' };
     const enriched = troops.map(c => {
       const r       = (c.rarity || 'legendary').toLowerCase();
       const disp    = toDisplayLevel(r, c.level);
@@ -6346,7 +6432,7 @@ async function loadTowerTroopsGrid() {
               </div>
             </div>
             <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-              <span style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--accent)">Lv ${c.disp}</span>
+              <span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${c.disp}</span>
               ${statusLabel}
             </div>
           </div>
@@ -6952,8 +7038,8 @@ function battleDetailsHTML(b, team, opp, scope = 'p') {
   return `${boat}${tourn}
     <div style="display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px 10px;font-size:12px;align-items:start">
       <div></div>
-      <div style="color:#5b9bff;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${multi ? (scope === 'p' ? 'Your team' : 'Team') : (scope === 'p' ? 'You' : esc(team[0]?.name || 'Player'))}</div>
-      <div style="color:#e9685c;font-weight:600">${multi ? 'Opponents' : 'Opponent'}</div>
+      <div style="color:var(--accent);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${multi ? (scope === 'p' ? 'Your team' : 'Team') : (scope === 'p' ? 'You' : esc(team[0]?.name || 'Player'))}</div>
+      <div style="font-weight:600">${multi ? 'Opponents' : 'Opponent'}</div>
       ${rows.map(([label, mine, theirs]) => `
         <div style="color:var(--muted);white-space:nowrap">${label}</div><div style="min-width:0">${mine}</div><div style="min-width:0">${theirs}</div>`).join('')}
     </div>`;
@@ -6999,71 +7085,35 @@ function _renderBattleList(scope) {
     const opp  = oppPlayers[0] || {};
     const tCrowns = team.crowns || 0;
     const oCrowns = opp.crowns || 0;
-    let resLabel = 'DRAW', resColor = 'var(--muted)';
-    if (tCrowns > oCrowns) { resLabel = 'VICTORY'; resColor = '#4a90e2'; }
-    else if (tCrowns < oCrowns) { resLabel = 'DEFEAT'; resColor = 'var(--red)'; }
+    const res = battleResult(b);
     const trophyChange = team.trophyChange;
     const is2v2 = teamPlayers.length > 1 || oppPlayers.length > 1;
 
     // Everyone but the log's owner opens their profile when tapped
-    const sideNames = (players, color, align) => players.map(p => {
+    const nameHTML = p => {
       const tap = p.tag && p.tag !== _battleState[scope].data?.tag;
-      return `<div ${tap ? `onclick="viewFriend('${esc(p.tag)}')" title="Open profile" ` : ''}style="color:${color};font-weight:600;font-size:14px;text-align:${align};overflow:hidden;text-overflow:ellipsis;white-space:nowrap${tap ? ';cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px' : ''}">${esc(p.name||'?')}</div>`;
-    }).join('');
-
-    // 1v1 → your deck + the opponent's side by side. 2v2 → both teammates, with
-    // the opponents' two decks behind a fold-out underneath.
-    const teamSet = new Set(teamPlayers);
-    const deckPlayers = is2v2 ? teamPlayers : [...teamPlayers, ...oppPlayers];
-    const showLabels = deckPlayers.length > 1;
-    const deckCol = p => {
-      const names = (p.cards||[]).map(c => c.name).join(', ');
-      const labelColor = teamSet.has(p) ? '#5b9bff' : '#e9685c';
-      return `<div style="flex:1;min-width:0;text-align:center">
-        ${showLabels ? `<div style="font-size:11px;color:${labelColor};font-weight:600;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name||'?')}</div>` : ''}
-        <div style="display:grid;grid-template-columns:repeat(4,38px);gap:4px;justify-content:center;margin-top:4px">${deckRow(p)}</div>
-        <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:6px">
-          ${avgElixirText(p.cards) ? `<span class="text-blue" title="Average elixir cost" style="font-size:12px;font-weight:700;white-space:nowrap">💧 ${avgElixirText(p.cards)}</span>` : ''}
-          <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 9px" onclick="copyDeckLink('${esc(names)}',this)">📋 Copy</button>
-        </div>
-      </div>`;
+      return `<div class="bt-nm${tap ? ' tap' : ''}"${tap ? ` onclick="viewFriend('${esc(p.tag)}')" title="Open profile"` : ''}>${esc(p.name||'?')}</div>`;
     };
-    const deckCols = deckPlayers.map(deckCol).join('');
+    const elixir = p => avgElixirText(p.cards) ? `<span title="Average elixir cost">${avgElixirText(p.cards)} elixir</span>` : '';
+    const copy = p => (p.cards||[]).length ? `<button class="bt-cp" onclick="copyDeckLink('${esc(p.cards.map(c => c.name).join(', '))}',this)" title="Copy ${esc(p.name||'')}'s deck">Copy</button>` : '';
+    const deck = (p, cls = '') => (p.cards||[]).length ? `<div class="bt-dk ${cls}">${deckRow(p)}</div>` : '';
+    // 1v1: both decks, yours first, with elixir and Copy under them, yours left. 2v2: both
+    // teammates' decks, each named, and the opponents' two in the fold-out.
+    const named = (p, cls) => (p.cards||[]).length ? `<div class="bt-lb"><span class="bt-nm">${esc(p.name||'?')}</span>${elixir(p)}${copy(p)}</div>${deck(p, cls)}` : '';
+    const change = trophyChange != null ? `<em class="${trophyChange >= 0 ? 'sb-win' : 'sb-loss'}" title="Trophies">${trophyChange > 0 ? '+' : ''}${trophyChange}</em>` : '<em></em>';
     const oppId = `${scope}-battle-${bi}-opp`;
     const showOppDecks = is2v2 && oppPlayers.some(p => (p.cards||[]).length);
     const details = battleDetailsHTML(b, teamPlayers, oppPlayers, scope);
-    const foldLabel = showOppDecks ? "Opponents' decks & details" : 'Battle details';
-    const oppFold = showOppDecks || details ? `
-          <div onclick="toggleCardMax('${oppId}')" style="cursor:pointer;margin-top:10px;padding-top:6px;border-top:1px solid var(--border);font-size:11px;color:var(--muted);text-align:center;user-select:none">
-            <span id="${oppId}-toggle" data-closed="▼ ${foldLabel}" data-open="▲ Hide ${foldLabel.toLowerCase()}">▼ ${foldLabel}</span>
-          </div>
-          <div id="${oppId}-max" style="display:none;margin-top:8px">
-            ${showOppDecks ? `<div style="display:flex;gap:12px;margin-bottom:12px">${oppPlayers.map(deckCol).join('')}</div>` : ''}
-            ${details}
-          </div>` : '';
+    const foldLabel = showOppDecks ? 'Their decks & details' : 'Details';
+    const when = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(battleModeLabel(b))}, ${formatBattleTime(b.battleTime)}</span>`;
 
     return `
-      <div class="battle-item" style="padding:0;overflow:hidden">
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface2)">
-          <span style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:${resColor}">${resLabel}</span>
-          <span style="font-size:15px;font-weight:700">
-            <span style="color:#4a90e2">${tCrowns}</span>
-            <span style="color:var(--muted)"> 👑 </span>
-            <span style="color:var(--red)">${oCrowns}</span>
-          </span>
-          <span style="font-size:11px;color:var(--muted)">${esc(battleModeLabel(b))}</span>
-        </div>
-        <div style="display:flex">
-          <div style="flex:1;background:rgba(74,144,226,0.10);padding:10px 12px;min-width:0">${sideNames(teamPlayers, '#5b9bff', 'center')}</div>
-          <div style="flex:1;background:rgba(231,76,60,0.10);padding:10px 12px;min-width:0">${sideNames(oppPlayers, '#e9685c', 'center')}</div>
-        </div>
-        <div style="padding:10px 12px">
-          <div style="display:flex;gap:12px">${deckCols}</div>${oppFold}
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;color:var(--muted)">
-            <span>${formatBattleTime(b.battleTime)}</span>
-            ${trophyChange != null ? `<span style="color:${trophyChange>=0?'var(--green)':'var(--red)'}">${trophyChange>=0?'+':''}${trophyChange} 🏆</span>` : ''}
-          </div>
-        </div>
+      <div class="battle-item bt sb ${res}">
+        <div class="bt-top"><div>${teamPlayers.map(nameHTML).join('')}</div><div class="bt-sc" role="img" aria-label="${{ win: 'Won', loss: 'Lost', draw: 'Draw' }[res]} ${tCrowns} to ${oCrowns}">${tCrowns}–${oCrowns}</div><div>${oppPlayers.map(nameHTML).join('')}</div></div>
+        ${is2v2 ? teamPlayers.map(p => named(p)).join('') + (trophyChange != null ? `<div class="bt-ft"><span></span>${change}<span></span></div>` : '')
+          : `${deck(team)}${deck(opp, 'op')}<div class="bt-ft"><span>${copy(team)}${elixir(team)}</span>${change}<span>${elixir(opp)}${copy(opp)}</span></div>`}
+        ${showOppDecks || details ? `<button class="bt-more" onclick="toggleCardMax('${oppId}')">${when}<span id="${oppId}-toggle" style="flex-shrink:0" data-closed="${foldLabel} ▾" data-open="Hide ▴">${foldLabel} ▾</span></button>
+        <div id="${oppId}-max" class="bt-fold" style="display:none">${showOppDecks ? `<div class="sb" style="margin:0 -8px 12px">${oppPlayers.map(p => named(p, 'op')).join('')}</div>` : ''}${details}</div>` : `<div class="bt-more">${when}</div>`}
       </div>`;
   });
   const days = battleDays(filtered);
@@ -8439,7 +8489,7 @@ function drawCardPage(top) {
     <div style="max-width:560px;margin:20px auto;background:var(--bg);border:1px solid var(--border);border-radius:14px;overflow:clip">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1">
         ${_cardStack.length > 1 ? `<button onclick="history.back()" title="Back" style="${round};font-size:16px">←</button>` : ''}
-        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-family:'Rajdhani',sans-serif;font-size:18px">${esc(c.name)}</span>
+        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-family:var(--fd);font-size:18px">${esc(c.name)}</span>
         <button onclick="leaveCardPage()" title="Close" style="${round};font-size:18px">×</button>
       </div>
       <div style="padding:16px 16px 4px">${cardPageHTML(c, cur.scope)}</div>
@@ -11748,7 +11798,7 @@ function warHistoryHTML(log, tag) {
             <div style="font-size:12px;color:var(--muted)">${date} · ⭐ ${fmtNum(mine.clan.fame)} fame</div>
           </div>
           <div style="text-align:right">
-            <div style="font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700">#${mine.rank}</div>
+            <div style="font-family:var(--fd);font-size:20px;font-weight:700">#${mine.rank}</div>
             <div class="${tc >= 0 ? 'text-green' : 'text-red'}" style="font-size:12px">${tc >= 0 ? '+' : ''}${tc} 🏆</div>
           </div>
         </div>
