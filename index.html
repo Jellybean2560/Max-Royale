@@ -329,6 +329,9 @@
   .day-head { position: sticky; top: calc(var(--pin-h, 0px) + 44px); z-index: 1; background: var(--bg); padding-bottom: 8px; }
   .day-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 7px 12px; background: var(--surface2); color: var(--text); border: none; border-left: 4px solid var(--lime); border-radius: 0; font-family: 'MR Icons', 'Inter', sans-serif; font-size: 13px; font-weight: 600; text-align: left; }
   button.day-bar { cursor: pointer; }
+  /* News: a section's title (Nerfs, Buffs, a season), its line and text in the kind's colour */
+  .news-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 16px; padding: 5px 12px; background: var(--surface2); border-left: 4px solid currentColor; font-family: var(--fd); font-size: 24px; line-height: 1.2; font-weight: 800; font-style: italic; }
+  .news-head small { font-size: 17px; font-weight: 700; font-style: normal; color: var(--muted); }
   .day-bar .day-name, .day-menu .day-name { font-family: var(--fd); font-weight: 700; font-size: 19px; line-height: 1.2; white-space: nowrap; }
   .day-bar .day-name small { font-size: 13px; color: var(--muted); }
   .tab-menu.day-menu { grid-template-columns: 1fr; gap: 6px; }
@@ -9110,9 +9113,9 @@ function newsBalanceHTML() {
       ${!all ? '<button class="btn btn-secondary btn-sm" style="width:100%;justify-content:center" onclick="pickNews(\'season\',\'all\')">Look in all seasons</button>' : ''}`;
   else if (all) {
     let prev;
-    rows = list.slice(0, _newsShown).map(x => { const s = seasonStartOf(x.at), head = s === prev ? '' : `<div style="font-size:13px;font-weight:700;margin-top:14px" class="text-accent">${newsSeasonName(s)}</div>`; prev = s; return head + row(x, true, true); }).join('')
+    rows = list.slice(0, _newsShown).map(x => { const s = seasonStartOf(x.at), head = s === prev ? '' : `<div class="news-head text-accent" role="heading" aria-level="3">${newsSeasonName(s)}</div>`; prev = s; return head + row(x, true, true); }).join('')
       + (list.length > _newsShown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center" onclick="moreNews()">Show more (${fmtNum(list.length - _newsShown)} left)</button>` : '');
-  } else rows = Object.keys(NEWS_KINDS).map(k => { const part = list.filter(x => newsKind(x.c) === k); return part.length ? `<div style="font-size:13px;font-weight:700;margin-top:12px" class="text-${{ nerf: 'red', buff: 'green' }[k] || 'accent'}">${NEWS_KINDS[k][2]} <span class="text-muted" style="font-weight:400">${part.length}</span></div>${part.filter(x => !isPlainFix(x.c)).map(x => row(x, ups.length > 1)).join('')}${newsFixesHTML(part.filter(x => isPlainFix(x.c)))}` : ''; }).join('')
+  } else rows = Object.keys(NEWS_KINDS).map(k => { const part = list.filter(x => newsKind(x.c) === k); return part.length ? `<div class="news-head text-${{ nerf: 'red', buff: 'green', rework: 'blue' }[k] || 'accent'}" role="heading" aria-level="3"><span>${NEWS_KINDS[k][2]}</span><small>${part.length}</small></div>${part.filter(x => !isPlainFix(x.c)).map(x => row(x, ups.length > 1)).join('')}${newsFixesHTML(part.filter(x => isPlainFix(x.c)))}` : ''; }).join('')
     + [...new Set(ups.map(u => u.url))].map(url => `<a href="${newsLink(url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px;justify-content:center;text-decoration:none;box-sizing:border-box">${ups.some(u => u.url === url && newsReal(u)) ? "Why? Read it on Supercell's site ↗" : `Read the ${newsShort(Math.max(...ups.filter(u => u.url === url).map(u => u.at)))} bug fixes ↗`}</a>`).join('');
   return bar + line + yourLine + rows;
 }
