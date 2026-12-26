@@ -65,6 +65,8 @@ There is no `screen-home`; the app opens on the Player screen.
 
 **Titles and red (26 Dec 2026):** a block's title sits inside it: `<h3>` or `.card-h` (24px italic 800; a `<span>` / `<small>` in it is the muted note). A bar (`.news-head`, coloured line on the left) heads several blocks (`.over`: Meta → You's deck lists), a list's groups (News) or the parts of one long block (`.in`: Battle Stats). `.mu-sub` / `OV_SECTION_STYLE` are smaller titles inside a block. No grey titles. Red means lost, nerfed, worse or an error; cards still needed are `.text-need` (white), gold stays lime.
 
+**Folded news blocks (user's wish: they took too much of the screen):** Friends' What's new and the Clan screen's What changed show only their title, the number of changes and the newest one (`foldHeadHTML()`, `.fold-1`); a tap unfolds them, for as long as the app is open (`_feedOpen`, `_clanLogOpen`).
+
 **Icons (user rule: no emoji in the app's own texts):** 74 own icons in one small font, 'MR Icons' (~8 KB, inside `index.html`), drawn in code in `icons/build.py`, which rebuilds the font, writes it into `index.html` and makes `icons/preview.html`. Written as `\uE0xx` in scripts and `&#xE0xx;` in the page; the list of codes is the comment at the top of the CSS. They take the text's colour. New ones go at the end of `NAMES`. Not in `<option>`, `alert()`, `title` or anything copied or shared as text: the phone's own font draws those. Emoji in this file's descriptions of buttons are from before. Players' own emoji stay as they are.
 
 **Share as a picture:** `showShare()` / `sharePicture()` — a battle (its Details), a deck (beside the ☆) or a season recap, drawn on a canvas and shown first, then Share (share sheet) or Save. Card art comes through the sync Worker's `/img?u=` (card images only): Supercell's image host sends no CORS header, so a canvas can't use it directly.
@@ -549,3 +551,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 119. Own icons instead of emoji everywhere (a small built-in font); share a battle, deck or season as a picture; pull down to refresh; the season pace as a careful range; Ranked readable in Compare; one line instead of three blocks when every card is maxed
 120. News: Nerfs, Buffs and the other groups have a clear title bar, larger than the card names
 121. Clearer titles everywhere: bars in Battle Stats, larger slanted block titles, titles inside their block; cards still needed in white instead of red; Upgrade → Card in the app's style
+122. What's new (Friends) and What changed (Clan) fold to their newest line; every icon centred (the font's left bearings were wrong)

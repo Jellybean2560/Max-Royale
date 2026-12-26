@@ -150,8 +150,9 @@ def font():
                 area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))
                 if (area < 0) != cw: pts.reverse()
                 pen.moveTo(pts[0]); [pen.lineTo(p) for p in pts[1:]]; pen.closePath()
-        glyphs[n] = pen.glyph()
-    fb.setupGlyf(glyphs); fb.setupHorizontalMetrics({n: (1016, 0) for n in order})
+        glyphs[n] = pen.glyph(); glyphs[n].recalcBounds(None)
+    fb.setupGlyf(glyphs); # the left bearing must be the drawing's own xMin: with 0 a phone moves every icon to its left edge
+    fb.setupHorizontalMetrics({n: (1016, getattr(glyphs[n], 'xMin', 0) or 0) for n in order})
     fb.setupHorizontalHeader(ascent=850, descent=-150); fb.setupNameTable({'familyName': 'MR Icons', 'styleName': 'Regular'})
     fb.setupOS2(sTypoAscender=850, sTypoDescender=-150, usWinAscent=850, usWinDescent=150); fb.setupPost(); fb.font.flavor = 'woff2'
     b = io.BytesIO(); fb.save(b); return b.getvalue()
