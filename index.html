@@ -302,9 +302,16 @@
   :is(.battle-panel, .meta-panel) .fp-foot { position: sticky; bottom: -14px; background: var(--surface); margin: 8px 0 -14px; padding: 8px 0 14px; }
   .filter-panel .fp-foot button { min-height: 42px; flex: 1; font-weight: 600; }
   /* Meta: the view button (and Stats / You's section button) stays pinned */
-  .meta-sticky { position: sticky; top: 0; z-index: 40; background: var(--bg); padding: 8px 0; margin-bottom: 2px; }
+  .meta-sticky, .parts { position: sticky; top: 0; z-index: 40; background: var(--bg); padding: 8px 0; margin-bottom: 2px; }
   .meta-jump { width: 100%; height: 38px; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 3px; border: none; background: var(--surface2); color: var(--text); font-family: var(--fd); font-size: 18px; font-weight: 700; cursor: pointer; }
-  .jump-row .seg { margin-bottom: 0; }
+  /* Upgrade, Social, Library, News: their strip stays pinned too, what pins under it starts at its height */
+  #screen-calc, #screen-deckup, #screen-friends, #screen-clan, #screen-guide, #screen-news { --pin-h: 58px; }
+  .parts { margin-bottom: 2px; }
+  .tab-bar .seg-n { margin: 0 0 0 auto; align-self: center; text-align: center; }
+  .tab-row .tab-bar.has-n::after { margin-left: 8px; }
+  .tab-menu button { position: relative; }
+  .tab-menu .seg-n { position: absolute; top: 7px; left: calc(50% + 9px); margin: 0; }
+  .tab-menu.two-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .meta-sticky .card-tools { position: static; padding: 8px 0 0; }
   /* The section button of the Account tab and Battle Stats, pinned like the Cards tab's search */
   .jump-row { position: sticky; top: calc(var(--pin-h, 0px) - 1px); z-index: 1; background: var(--bg); padding: 4px 0 8px; }
@@ -523,7 +530,6 @@
   .rk-n u { display: block; height: 3px; margin-top: 5px; background: var(--lime); }
   .rk small { font: 500 15px/1 'MR Icons', var(--fd); color: var(--muted); }
   .rk b { font: 700 19px/1 var(--fd); text-align: right; font-variant-numeric: tabular-nums; }
-  #guide-seg button { flex: 1 0 auto; padding: 5px 4px; }
   #collect-seg button { flex: 1 0 auto; padding: 5px 4px; font-size: 16px; white-space: nowrap; }
   #rank-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
   #rank-seg button { padding: 5px 2px; font-size: 16px; white-space: nowrap; }
@@ -701,9 +707,7 @@
   /* ── Sort / Filter bar ── */
   .seg { display: flex; background: var(--surface); border-radius: 3px; padding: 3px; margin-bottom: 12px; }
   .seg button { flex: 1; background: none; border: none; color: var(--muted); font-family: var(--fd); font-size: 17px; line-height: 1.25; font-weight: 500; padding: 5px 8px; border-radius: 2px; cursor: pointer; }
-  :is(#up-seg, .social-seg) button { flex: 1 1 auto; padding: 5px 6px; white-space: nowrap; } /* four fit on a narrow phone */
-  .seg .seg-n { display: inline-block; min-width: 17px; height: 17px; margin-left: 4px; padding: 0 4px; border-radius: 9px; background: #e0263c; color: #fff; font-size: 11px; line-height: 17px; vertical-align: 2px; }
-  #news-seg button { flex: 1 1 auto; padding: 5px 4px; white-space: nowrap; }
+  .seg-n { display: inline-block; min-width: 17px; height: 17px; margin-left: 4px; padding: 0 4px; border-radius: 9px; background: #e0263c; color: #fff; font-size: 11px; line-height: 17px; vertical-align: 2px; }
   .rw { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--border); }
   .rw-tick { flex-shrink: 0; width: 34px; height: 44px; margin-left: -6px; padding: 0; background: none; border: none; cursor: pointer; }
   .rw-tick i { display: block; width: 22px; height: 22px; margin: auto; border: 2px solid var(--muted); border-radius: 3px; font: 16px/18px 'MR Icons'; color: var(--ink); }
@@ -755,16 +759,12 @@
     <div id="screen-calc" class="screen">
       <!-- Shared with the deck part (screen-deckup): moved to whichever is open -->
       <div id="up-head">
-        <div class="flex-between" style="margin-bottom:12px;min-height:36px">
+        <div class="flex-between" style="min-height:36px">
           <h2>Upgrade</h2>
           <span id="up-side"></span>
         </div>
-        <div class="seg" id="up-seg">
-          <button data-v="calc" onclick="setUpPart('calc')">Card</button>
-          <button data-v="deck" onclick="setUpPart('deck')">Deck</button>
-          <button data-v="budget" onclick="setUpPart('budget')">Budget</button>
-        </div>
       </div>
+      <div class="parts" id="up-parts" data-parts="up"></div>
       <div id="calc-pane">
 
       <div class="card">
@@ -838,16 +838,11 @@
 
     <!-- ═══════════════ CLAN LOOKUP ═══════════════ -->
     <div id="screen-clan" class="screen">
-      <div class="flex-between" style="margin-bottom:12px;min-height:36px">
+      <div class="flex-between" style="min-height:36px">
         <h2>Social</h2>
         <button class="ph-icon" id="clan-find" style="display:none" onclick="toggleClanSearch()" title="Look up another clan" aria-label="Look up another clan"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M20 20l-4.800-4.800"/></svg></button>
       </div>
-      <div class="seg social-seg" id="clan-seg">
-        <button data-v="friends" onclick="setSocialPart('friends')">Friends</button>
-        <button class="active" data-v="clan" onclick="setSocialPart('clan')">Clan</button>
-        <button data-v="rank" onclick="setSocialPart('rank')">Leaderboards</button>
-        <button data-v="tourn" onclick="setSocialPart('tourn')">Tournament</button>
-      </div>
+      <div class="parts" data-parts="social"></div>
       <div id="clan-view">
       <div class="card" id="clan-search">
         <div class="field" style="margin-bottom:0">
@@ -891,14 +886,8 @@
 
     <!-- ═══════════════ GUIDE ═══════════════ -->
     <div id="screen-guide" class="screen">
-      <h2 style="margin-bottom:12px;min-height:36px">Library</h2>
-      <div class="seg" id="guide-seg">
-        <button data-v="collect" onclick="setGuidePart('collect')">Collection</button>
-        <button data-v="rank" onclick="setGuidePart('rank')">Rankings</button>
-        <button data-v="spells" onclick="setGuidePart('spells')">Spells</button>
-        <button data-v="drops" onclick="setGuidePart('drops')">Drops</button>
-        <button data-v="costs" onclick="setGuidePart('costs')">Costs</button>
-      </div>
+      <h2 style="min-height:36px">Library</h2>
+      <div class="parts" data-parts="guide"></div>
       <div id="collect-pane"></div>
       <div id="rank-pane"></div>
       <div id="spells-pane"></div>
@@ -908,7 +897,7 @@
 
     <!-- ═══════════════ NEWS ═══════════════ -->
     <div id="screen-news" class="screen">
-      <h2 style="margin-bottom:12px;min-height:36px">News</h2>
+      <h2 style="min-height:36px">News</h2>
       <div id="news-result"></div>
     </div>
 
@@ -920,16 +909,11 @@
 
     <!-- ═══════════════ FRIENDS ═══════════════ -->
     <div id="screen-friends" class="screen">
-      <div class="flex-between" style="margin-bottom:12px;min-height:36px">
+      <div class="flex-between" style="min-height:36px">
         <h2>Social</h2>
         <button class="ph-icon" id="friend-add-btn" onclick="toggleFriendAdd()" title="Add a friend" aria-label="Add a friend"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       </div>
-      <div class="seg social-seg">
-        <button class="active" onclick="setSocialPart('friends')">Friends</button>
-        <button onclick="setSocialPart('clan')">Clan</button>
-        <button onclick="setSocialPart('rank')">Leaderboards</button>
-        <button onclick="setSocialPart('tourn')">Tournament</button>
-      </div>
+      <div class="parts" data-parts="social"></div>
       <div class="card" id="friend-add">
         <div class="field" style="margin-bottom:0">
           <label>Add Friend (Player Tag)</label>
@@ -1498,7 +1482,7 @@ window.setSocialPart = function(v) {
 let _guideView = 'collect';
 window.setGuidePart = function(v) { _guideView = v; drawGuide(); document.getElementById('content').scrollTop = 0; };
 function drawGuide() {
-  document.querySelectorAll('#guide-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === _guideView));
+  drawParts('guide', 'guide', _guideView);
   ['collect', 'rank', 'spells', 'drops', 'costs'].forEach(v => { document.getElementById(`${v}-pane`).style.display = v === _guideView ? '' : 'none'; });
   ({ collect: renderCollect, rank: renderRank, spells: renderSpellCalc, drops: renderDropRates, costs: renderCosts })[_guideView]();
 }
@@ -1513,10 +1497,9 @@ window.setUpPart = function(v) {
 };
 function drawUpHead() {
   if (!UP_SCREENS.includes(currentScreen)) return;
-  document.getElementById('screen-' + currentScreen).prepend(document.getElementById('up-head'));
+  document.getElementById('screen-' + currentScreen).prepend(document.getElementById('up-head'), document.getElementById('up-parts'));
   if (currentScreen === 'calc') document.getElementById('up-side').innerHTML = '';
-  const v = currentScreen === 'deckup' ? 'deck' : _calcView;
-  document.querySelectorAll('#up-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
+  drawParts(currentScreen, 'up', currentScreen === 'deckup' ? 'deck' : _calcView);
 }
 const _screenScroll = {};
 function goTo(name) {
@@ -1571,9 +1554,9 @@ let _tabMenu = null;
 window.openTabMenu = function(btn, scope) {
   const row = btn.closest('.tab-row');
   openPopMenu(row, [...row.querySelectorAll('.tab-btn')].map(b => {
-    const name = b.dataset.tab || b.dataset.ftab || b.dataset.mtab;
-    return gridItemHTML(b.dataset.icon, b.textContent, b.classList.contains('active'), `pickTab('${scope}','${name}')`);
-  }).join(''));
+    const name = b.dataset.tab || b.dataset.ftab || b.dataset.mtab || b.dataset.part;
+    return gridItemHTML(b.dataset.icon, b.textContent + (b.dataset.n ? `<b class="seg-n">${b.dataset.n}</b>` : ''), b.classList.contains('active'), `pickTab('${scope}','${name}')`);
+  }).join(''), PARTS[scope] && row.querySelectorAll('.tab-btn').length === 4 ? 'two-two' : '');
 };
 const gridItemHTML = (icon, label, on, click) =>
   `<button role="menuitem" class="${on ? 'active' : ''}"${on ? ' aria-current="true"' : ''} onclick="${click}"><span class="tm-icon">${icon || '\ue046'}</span>${label}</button>`;
@@ -1628,7 +1611,26 @@ function closeTabMenu() {
   removeTabMenu();
   if (history.state?.tabMenu) history.back();
 }
+// ── The parts of Upgrade, Social, the Library and News: the same strip and grid as a profile's
+// tabs, [part, icon, name]. Choices inside a part stay a row of buttons (.seg) ──
+const PARTS = {
+  up: { set: v => setUpPart(v), list: [['calc', '\ue00e', 'Card'], ['deck', '\ue007', 'Deck'], ['budget', '\ue003', 'Budget']] },
+  social: { set: v => setSocialPart(v), list: [['friends', '\ue02a', 'Friends'], ['clan', '\ue008', 'Clan'], ['rank', '\ue002', 'Leaderboards'], ['tourn', '\ue001', 'Tournament']] },
+  guide: { set: v => setGuidePart(v), list: [['collect', '\ue04b', 'Collection'], ['rank', '\ue01e', 'Rankings'], ['spells', '\ue042', 'Spells'], ['drops', '\ue049', 'Drop Rates'], ['costs', '\ue003', 'Upgrade Costs']] },
+  news: { set: v => setNewsTab(v), list: [['changes', '\ue015', 'Balance Changes'], ['news', '\ue00b', 'Posts'], ['guides', '\ue006', "What's New"], ['rewards', '\ue049', 'Rewards']] },
+};
+// news: { part: how many new things are in it }, a red number on the strip and in the grid
+function partsHTML(kind, cur, list = PARTS[kind].list, news = {}) {
+  const n = list.reduce((t, [v]) => t + (v !== cur && news[v] || 0), 0);
+  return `<div class="tab-row"><div class="tab-bar${n ? ' has-n' : ''}" onclick="openTabMenu(this,'${kind}')">${list.map(([v, icon, l]) =>
+    `<button class="tab-btn${v === cur ? ' active' : ''}" data-part="${v}" data-icon="${icon}"${v !== cur && news[v] ? ` data-n="${news[v]}"` : ''}>${l}</button>`).join('')}${n ? `<b class="seg-n" aria-label="${n} new">${n}</b>` : ''}</div></div>`;
+}
+function drawParts(screen, kind, cur) {
+  const el = document.querySelector(`#screen-${screen} .parts`);
+  if (el) el.innerHTML = partsHTML(kind, cur);
+}
 window.pickTab = function(scope, name) {
+  if (PARTS[scope]) { closeTabMenu(); PARTS[scope].set(name); return; }
   closeTabMenu();
   if (scope === 'f') friendTab(name); else if (scope === 'm') setMetaView(name); else switchTab(name);
 };
@@ -6490,7 +6492,7 @@ function renderBudget() {
       <div class="field"><label for="budget-gold">Your gold</label>
         <input type="number" id="budget-gold" inputmode="numeric" min="0" step="1000" placeholder="e.g. 50000" value="${esc(gold)}" oninput="setBudgetGold(this.value)"></div>
       <div class="field"><label for="budget-pick">Spend it on</label>
-        ${optPickHTML('budget', { items, sel: _budget.focus, art: buildCardArtMap(battles), pick: setBudgetFocus, under: () => document.getElementById('up-head') })}</div>
+        ${optPickHTML('budget', { items, sel: _budget.focus, art: buildCardArtMap(battles), pick: setBudgetFocus, under: () => document.getElementById('up-parts') })}</div>
       <div id="budget-output">${goldBudgetOutput()}</div>
     </div>`;
 }
@@ -9838,7 +9840,7 @@ function redrawNews() {
 const newsOpen = secs => { const l = secs.filter(x => x[2]); return l.find(x => x[0] === _newsTab) || l[0]; };
 function newsSegHTML(secs) {
   const l = secs.filter(x => x[2]), cur = newsOpen(secs);
-  return l.length > 1 ? `<div class="jump-row"><div class="seg" id="news-seg">${l.map(x => `<button class="${x === cur ? 'active' : ''}" onclick="setNewsTab('${x[0]}')">${x[1]}${x[0] === 'rewards' && x !== cur && rewardsUnread().length ? `<b class="seg-n">${rewardsUnread().length}</b>` : ''}</button>`).join('')}</div></div>` : '';
+  return l.length > 1 ? `<div class="parts">${partsHTML('news', cur[0], PARTS.news.list.filter(([v]) => l.some(x => x[0] === v)), { rewards: rewardsUnread().length })}</div>` : '';
 }
 window.setNewsTab = function(v) { _newsTab = v; redrawNews(); document.getElementById('content').scrollTop = 0; };
 function metaNews() {
@@ -12222,7 +12224,7 @@ async function loadClan() {
 let _clanView = 'clan', _tournSeq = 0, _tournTag = '';
 window.setClanView = function(v) {
   _clanView = v;
-  document.querySelectorAll('#clan-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
+  drawParts('clan', 'social', v);
   document.getElementById('clan-view').style.display = v === 'clan' ? '' : 'none';
   document.getElementById('tourn-view').style.display = v === 'tourn' ? '' : 'none';
   document.getElementById('rank-view').style.display = v === 'rank' ? '' : 'none';
@@ -13066,18 +13068,17 @@ renderSavedAccounts();
 
 // Every screen with parts next to each other: the buttons to walk along, in order.
 // On the whole scroller, so the empty space under a short list counts too
-const upParts = () => [...document.querySelectorAll('#up-seg button')];
+// Not a clan's own tabs or the Collection's lists: nowhere does a swipe reach a submenu
+const partBtns = () => [...document.querySelectorAll(`#screen-${currentScreen} .parts .tab-btn`)];
+drawParts('friends', 'social', 'friends');
+drawParts('clan', 'social', _clanView);
 const SWIPES = {
   lookup: () => [...document.querySelectorAll('#player-result .tab-btn[data-tab]')],
   meta: () => [...document.querySelectorAll('#meta-result .tab-btn[data-mtab]')],
-  news: () => [...document.querySelectorAll('#news-seg button')],
-  calc: upParts, deckup: upParts,
-  guide: () => [...document.querySelectorAll('#guide-seg button')],
-  friends: () => [...document.querySelectorAll('#screen-friends .social-seg button')],
-  clan: () => [...document.querySelectorAll('#clan-seg button')],  // not the clan's own tabs: nowhere else does a swipe reach a submenu
+  news: partBtns, calc: partBtns, deckup: partBtns, guide: partBtns, friends: partBtns, clan: partBtns,
 };
 attachTabSwipe(document.getElementById('content'), () => SWIPES[currentScreen]?.() || [],
-  b => b.dataset.tab ? switchTab(b.dataset.tab) : b.dataset.mtab ? setMetaView(b.dataset.mtab) : b.click());
+  b => b.dataset.tab ? switchTab(b.dataset.tab) : b.dataset.mtab ? setMetaView(b.dataset.mtab) : pickTab(b.closest('.tab-bar').getAttribute('onclick').split("'")[1], b.dataset.part));
 attachTabSwipe(document.getElementById('friend-modal-body'),
   () => [...document.querySelectorAll('#friend-modal-body .tab-btn[data-ftab]')], b => friendTab(b.dataset.ftab));
 
