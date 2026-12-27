@@ -524,12 +524,23 @@
   button.ks { padding: 0; background: none; border: none; cursor: pointer; }
   button.ks.no b { color: var(--text); }
   .ks small { display: block; font-size: 11px; color: var(--muted); }
-  .em-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
-  .em { position: relative; aspect-ratio: 1; padding: 4px; border: none; border-radius: 3px; background: var(--surface); cursor: pointer; }
-  .em img { display: block; width: 100%; height: 100%; object-fit: contain; opacity: .5; }
+  /* Checklists of emotes and banner items: tiles to tick, a bar per year */
+  .tk-y { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 0 8px; padding-left: 10px; border-left: 4px solid var(--lime); font: italic 800 24px/1 var(--fd); }
+  .tk-sec:first-child .tk-y { margin-top: 4px; }
+  .tk-y span { font: 500 16px/1 var(--fd); color: var(--muted); }
+  .tk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .tk-grid.frame { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tk-grid.deco { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (min-width: 640px) { .tk-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } .tk-grid.frame { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tk-grid.deco { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .em { position: relative; min-width: 0; padding: 6px; border: none; border-radius: 3px; background: var(--surface); color: var(--text); cursor: pointer; }
+  .em img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; opacity: 0; }
+  .em img.fit { opacity: 1; }
+  .frame .em img { aspect-ratio: 4; }
+  .deco .em img { aspect-ratio: 4 / 3; }
+  .em small { display: block; margin-top: 5px; font: 500 14px/1.1 var(--fd); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  .deco .em small { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .em.on { box-shadow: inset 0 0 0 2px var(--lime); }
-  .em.on img { opacity: 1; }
-  .em.on::after { content: '\e037'; position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; background: var(--lime); color: var(--ink); font: 11px/18px 'MR Icons'; text-align: center; }
+  .em.on::after { content: '\e037'; position: absolute; right: 0; top: 0; width: 20px; height: 20px; background: var(--lime); color: var(--ink); font: 12px/20px 'MR Icons'; text-align: center; }
   .fan-note { margin-top: 14px; font-size: 11px; line-height: 1.5; color: var(--muted); }
   .fan-note a { color: inherit; }
   .kc-res { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 6px; font-size: 13px; color: var(--muted); }
@@ -1532,7 +1543,7 @@ window.addEventListener('resize', () => document.querySelectorAll('.tab-bar').fo
 // Built from the bar's own buttons, so it always lists the same tabs (the modal's
 // Compare and Clan only show for some players). scope: 'p' profile, 'f' modal.
 const TAB_ICONS = { overview: '\ue01e', compare: '\ue015', cards: '\ue04a', evolutions: '\ue016', heroes: '\ue018', towerTroops: '\ue047',
-                    decks: '\ue007', battles: '\ue001', badges: '\ue005', emotes: '\ue04b', account: '\ue017', clan: '\ue008' };
+                    decks: '\ue007', battles: '\ue001', badges: '\ue005', emotes: '\ue04b', banners: '\ue014', account: '\ue017', clan: '\ue008' };
 let _tabMenu = null;
 window.openTabMenu = function(btn, scope) {
   const row = btn.closest('.tab-row');
@@ -1819,7 +1830,8 @@ function switchTab(name) {
   if (name === 'heroes') loadCollect('hero', 'p');
   if (name === 'towerTroops') loadTowerTroopsGrid();
   if (name === 'badges') loadBadgesGrid();
-  if (name === 'emotes') loadEmotes();
+  if (name === 'emotes') loadTicks('emote');
+  if (name === 'banners') loadTicks('banner');
   updateJumps();
 }
 
@@ -2324,7 +2336,7 @@ window.setTheme = function(v, ev) {
 // replaces them.
 const BACKUP_KEYS = ['cr_clan_log_v1', 'cr_player_tag', 'cr_saved_accounts', 'cr_friends', 'cr_friends_sort',
                      'cr_deck_history_v1', 'cr_matchups_v1', 'cr_coplayers_v1', 'cr_trophy_history_v1',
-                     'cr_progress_v1', 'cr_clan_tools', 'cr_play_v1', 'cr_goals_v1', 'cr_saved_decks', 'cr_boat_v1', 'cr_rewards_v1', 'cr_emotes_v1'];
+                     'cr_progress_v1', 'cr_clan_tools', 'cr_play_v1', 'cr_goals_v1', 'cr_saved_decks', 'cr_boat_v1', 'cr_rewards_v1', 'cr_emotes_v1', 'cr_banners_v1'];
 window.exportBackup = function() {
   const data = {};
   BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) data[k] = v; });
@@ -3728,6 +3740,7 @@ function renderProfile(data, battles) {
       <button class="tab-btn" data-tab="battles" data-icon="${TAB_ICONS.battles}">Battles</button>
       <button class="tab-btn" data-tab="badges" data-icon="${TAB_ICONS.badges}">Badges</button>
       <button class="tab-btn" data-tab="emotes" data-icon="${TAB_ICONS.emotes}">Emotes</button>
+      <button class="tab-btn" data-tab="banners" data-icon="${TAB_ICONS.banners}">Banners</button>
       <button class="tab-btn" data-tab="account" data-icon="${TAB_ICONS.account}">Account</button>
     </div>
     </div>
@@ -3743,7 +3756,8 @@ function renderProfile(data, battles) {
     <div id="tab-towerTroops" class="tab-pane" style="display:none">${renderTowerTroopsPane(data)}</div>
     <div id="tab-battles" class="tab-pane" style="display:none">${renderBattles(battles, data)}</div>
     <div id="tab-badges" class="tab-pane" style="display:none">${renderBadgesPane(data)}</div>
-    <div id="tab-emotes" class="tab-pane" style="display:none">${renderEmotesPane(data)}</div>
+    <div id="tab-emotes" class="tab-pane" style="display:none">${renderTicksPane('emote', data)}</div>
+    <div id="tab-banners" class="tab-pane" style="display:none">${renderTicksPane('banner', data)}</div>
     <div id="tab-decks" class="tab-pane" style="display:none">${renderDeckBuilder(battles, data)}</div>
     <div id="tab-account" class="tab-pane" style="display:none">${accountStatsHTML(data, battles, 'p')}</div>
   `;
@@ -7114,34 +7128,60 @@ LISTS.badge = {
   all: list => `${list.filter(b => b.earned).length} / ${list.length} unlocked · ${list.filter(b => b.atMax).length} maxed`,
 };
 
-// ── Emotes (profile only: the API tells how many someone owns, not which): a checklist to tick
-// off by hand, from the collector's /emotes (Supercell's Fan Kit; the pictures come from its image
-// server). cr_emotes_v1: { tag: { emote id: ticked at } } ──
-const emotesUrl = () => META_URL.replace(/\/meta$/, '/emotes'), EMOTES_CACHE_KEY = 'cr_emotes_cache', EMOTES_KEY = 'cr_emotes_v1', EM_PAGE = 100;
-let _emotes = null, _emotesLoading = false, _emoteList = null, _emoteOwn = 0;
-const emotesGot = () => { try { return JSON.parse(localStorage.getItem(EMOTES_KEY) || '{}')[listState('emote', 'p').tag] || {}; } catch(e) { return {}; } };
-function renderEmotesPane(data) {
-  _emoteOwn = (data.badges || []).find(b => b.name === 'EmoteCollection')?.progress || 0;
-  listState('emote', 'p', data.tag);
-  return `${listToolsHTML('emote', 'p', 'Search a character or emote')}
-    <div id="p-emote-list"><div class="spinner"></div></div>
+// ── Emotes and banner items (profile only: the API tells how many someone owns, not which):
+// checklists to tick off by hand. The lists come from Supercell's Fan Kit (the collector's /emotes;
+// banners/list.json plus what's newer in /banners), the pictures from its image server.
+// cr_emotes_v1 / cr_banners_v1: { tag: { id: ticked at } } ──
+const TICKS = {
+  emote: { key: 'cr_emotes_v1', cache: 'cr_emotes_cache', url: '/emotes', file: 'emotes/info.json', fileCache: 'cr_emotes_info', badge: 'EmoteCollection', page: 100, ask: 'Search a character or emote' },
+  banner: { key: 'cr_banners_v1', cache: 'cr_banners_cache', url: '/banners', file: 'banners/list.json', fileCache: 'cr_banners_list', badge: 'BannerCollection', page: 60, ask: 'Search a banner item' },
+};
+for (const t of Object.values(TICKS)) Object.assign(t, { data: null, info: null, list: null, own: 0, loading: false });
+const ticksGot = kind => { try { return JSON.parse(localStorage.getItem(TICKS[kind].key) || '{}')[listState(kind, 'p').tag] || {}; } catch(e) { return {}; } };
+const kitImg = f => /^[A-Za-z0-9]+\.png$/.test(f) ? `https://media.ffycdn.net/eu/supercell/${f}?width=320&format=webp` : f;
+function renderTicksPane(kind, data) {
+  const t = TICKS[kind];
+  t.own = (data.badges || []).find(b => b.name === t.badge)?.progress || 0;
+  listState(kind, 'p', data.tag);
+  return `${kind === 'banner' ? '<div class="seg" id="bn-seg"></div>' : ''}${listToolsHTML(kind, 'p', t.ask)}
+    <div id="p-${kind}-list"><div class="spinner"></div></div>
     <p class="fan-note">This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: <a href="https://supercell.com/en/fan-content-policy/" target="_blank" rel="noopener">www.supercell.com/fan-content-policy</a>.</p>`;
 }
-async function loadEmotes() {
-  if (!_emotes) { try { _emotes = JSON.parse(localStorage.getItem(EMOTES_CACHE_KEY) || 'null'); } catch(e) {} }
-  drawEmotes();
-  if (_emotesLoading || (_emotes?.data && Date.now() - _emotes.savedAt < (_emotes.data.items?.length > 600 ? 6 * 36e5 : 10 * 60e3)) || metaWaitRetry(emotesUrl())) return;
-  _emotesLoading = true;
-  try { await maybeLoadCards().catch(() => {}); _emotes = await fetchMetaJSON(emotesUrl(), EMOTES_CACHE_KEY); _emoteList = null; }
-  catch(e) { if (!_emotes?.data) _emotes = { error: e.message }; }
-  finally { _emotesLoading = false; }
-  drawEmotes();
+// The app's own file beside index.html; without internet the copy from last time
+async function ownFile(path, cache) {
+  try {
+    const res = await fetch(path);
+    if (!res.ok) throw new Error(res.status);
+    const d = await res.json();
+    try { localStorage.setItem(cache, JSON.stringify(d)); } catch(e) {}
+    return d;
+  } catch(e) { try { return JSON.parse(localStorage.getItem(cache) || 'null'); } catch(e2) { return null; } }
 }
-function drawEmotes() {
-  const el = document.getElementById('p-emote-list');
+async function loadTicks(kind) {
+  const t = TICKS[kind], url = META_URL.replace(/\/meta$/, t.url);
+  if (!t.data) { try { t.data = JSON.parse(localStorage.getItem(t.cache) || 'null'); } catch(e) {} }
+  drawTicks(kind);
+  if (t.loading) return;
+  t.loading = true;
+  try {
+    if (!t.info && (t.info = await ownFile(t.file, t.fileCache))) { t.list = null; drawTicks(kind); }
+    const fresh = kind === 'emote' && !(t.data?.data?.items?.length > 600) ? 10 * 60e3 : 6 * 36e5;
+    if (!(t.data?.data && Date.now() - t.data.savedAt < fresh) && !metaWaitRetry(url)) {
+      await maybeLoadCards().catch(() => {});
+      t.data = await fetchMetaJSON(url, t.cache);
+      t.list = null;
+    }
+  } catch(e) { if (!t.data?.data) t.data = { error: e.message }; }
+  finally { t.loading = false; }
+  drawTicks(kind, true);
+}
+function drawTicks(kind, done) {
+  const el = document.getElementById(`p-${kind}-list`), t = TICKS[kind];
   if (!el) return;
-  if (_emotes?.data?.items) return redrawList('emote', 'p');
-  el.innerHTML = _emotes?.error ? `<div class="empty-msg">${esc(_emotes.error)}</div>` : _emotes?.data ? '<div class="empty-msg">The emotes are still being collected. Try again later.</div>' : '<div class="spinner"></div>';
+  // Banners: the app's own list is enough, the collector only adds the newest
+  if (kind === 'banner' ? t.info : t.data?.data?.items && (t.info || !t.loading)) return redrawList(kind, 'p');
+  if (!done) return;  // the spinner's there
+  el.innerHTML = `<div class="empty-msg">${kind === 'banner' ? 'The list couldn\'t be loaded. Check your connection and open this tab again.' : t.data?.data ? 'The emotes are still being collected. Try again later.' : esc(t.data?.error || "The stats service isn't responding right now. Try again in a while.")}</div>`;
 }
 // "emotes_archerqueenevo_nope_dl", "Emote_MusketeerEvo_ShootInRange", "emote_ice_wizard_popcorn"
 // → "Archer Queen Evolution: nope": the card's name when the file starts with one
@@ -7188,48 +7228,120 @@ const EMOTE_EXTRA = [
   [-27, "Barbarians: with the King", "knight-and-king", 159021],
   [-28, "King: with his Royal Recruits", "king-and-royal-recruits", 160305],
 ];
+// { id, name, key (searched), img, y: year, how }, newest first. emotes/info.json: { id: [year, how, number] },
+// number = the wiki's, in order of release: the Fan Kit got everything up to April 2023 in one go
+const EMOTE_HOW = { s: 'Shop', e: 'Offers & events', x: 'Exclusive', r: 'Trophy Road & more' };
 function emoteItems() {
-  if (_emoteList) return _emoteList;
+  const t = TICKS.emote;
+  if (t.list) return t.list;
   const cards = new Map(allCards.flatMap(c => [[emoteKey(c.name), c.name], [emoteKey(c.name).replace(/s$/, ''), c.name]]));
-  const list = (_emotes?.data?.items || []).map(([id, file, img, at]) => { const name = emoteName(file, cards); return { id, name, key: emoteKey(name + file), img: `https://media.ffycdn.net/eu/supercell/${img}?width=160`, at }; });
+  const list = (t.data?.data?.items || []).map(([id, file, img, at]) => { const name = emoteName(file, cards); return { id, name, key: emoteKey(name + file), img: kitImg(img), at }; });
   for (const [id, name, pic, after] of EMOTE_EXTRA) {
     const i = list.findIndex(e => e.id === after);
-    list.splice(i < 0 ? list.length : i, 0, { id, name, key: emoteKey(name + pic), img: `emotes/${pic}.webp` });
+    list.splice(i < 0 ? list.length : i, 0, { id, name, key: emoteKey(name + pic), img: `emotes/${pic}.webp`, at: list[i]?.at || '' });
   }
-  if (allCards.length) _emoteList = list;
+  for (const e of list) {
+    const [y, how, n] = t.info?.[e.id] || [];
+    e.old = e.at < '2023-05';
+    e.y = y || (e.old ? 0 : +e.at.slice(0, 4)); e.how = how || (e.old ? '' : 'e'); e.n = n || 0;
+  }
+  if (t.info) list.sort((a, b) => b.y - a.y || a.old - b.old || (a.old ? b.n - a.n : 0));
+  if (allCards.length) t.list = list;
   return list;
 }
+// Banner items: k 0 a frame, 1 a decoration. banners/list.json: [id, k, name, picture, year], newest
+// first; a negative id is one the Fan Kit lacks, its picture in banners/
+const bannerName = f => f.replace(/[_ ]?(BG|FG)([-_]?\d+)?$/i, '').replace(/^(\d+_(?=\D)|(battle)?_?banners?_?)/i, '').replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/_/g, ' ').trim() || f;
+function bannerItems() {
+  const t = TICKS.banner;
+  if (t.list) return t.list;
+  const own = (t.info || []).map(([id, k, name, img, y]) => ({ id, k, name, img: id < 0 ? `banners/${img}` : kitImg(img), y })), ids = new Set(own.map(e => e.id));
+  const late = (t.data?.data?.items || []).filter(x => !ids.has(x[0])).map(([id, k, file, img, at]) => ({ id, k, name: bannerName(file), img: kitImg(img), y: +at.slice(0, 4) }));
+  return t.list = [...late, ...own].map(e => ({ ...e, key: emoteKey(e.name) }));
+}
+const tickItems = kind => kind === 'emote' ? emoteItems() : bannerItems();
+let _bnKind = 0;  // the part of the Banners tab on screen: 0 frames, 1 decorations
+window.setBannerKind = function(k) { _bnKind = k; listState('banner', 'p').shown = 0; drawBannerSeg(); redrawList('banner', 'p', true); };
+// Ticked, year, search; more: the other filters
+function tickFilter(kind, f, more) {
+  const got = ticksGot(kind), words = f.q.split(/\s+/).map(emoteKey).filter(Boolean);
+  const list = tickItems(kind).filter(e => (!f.have || !!got[e.id] === (f.have === 'yes')) && (!f.year || e.y === +f.year.slice(1)) && more(e) && words.every(w => e.key.includes(w)));
+  return f.sort === 'old' ? list.reverse() : list;
+}
+const tickYears = kind => ['Year', 'year', Object.fromEntries([['', 'All'], ...[...new Set(tickItems(kind).map(e => e.y))].filter(Boolean).sort((a, b) => b - a).map(y => [`y${y}`, String(y)])])];
+const tickHave = ['Ticked', 'have', { '': 'All', yes: 'I have it', no: 'Not yet' }];
+function drawTickList(kind, list, st, cls) {
+  const t = TICKS[kind], got = ticksGot(kind), now = [st.q, st.have, st.year, st.how, st.sort, cls].join('|');
+  if (st.at !== now || !st.shown) { st.at = now; st.shown = t.page; }
+  const years = new Map();
+  for (const e of list) { const y = years.get(e.y) || years.set(e.y, { n: 0, got: 0, tiles: [] }).get(e.y); y.n++; if (got[e.id]) y.got++; }
+  for (const e of list.slice(0, st.shown)) years.get(e.y).tiles.push(tickTileHTML(kind, e, got[e.id]));
+  return `${[...years].filter(([, y]) => y.tiles.length).map(([y, x]) => `<section class="tk-sec"><div class="tk-y">${y || 'Before May 2023'}<span><b class="tk-n">${x.got}</b> / ${x.n} ticked</span></div><div class="tk-grid ${cls}">${x.tiles.join('')}</div></section>`).join('')}
+    ${list.length > st.shown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" onclick="moreTicks('${kind}')">Show more (${fmtNum(list.length - st.shown)})</button>` : ''}`;
+}
+function tickTileHTML(kind, e, on) {
+  const box = _artBox.get(e.img);
+  return `<button class="em${on ? ' on' : ''}" aria-pressed="${!!on}" aria-label="${esc(e.name)}" title="${esc(e.name)}" onclick="tickItem('${kind}',${e.id},this)"><img src="${e.img}" alt="" crossorigin="anonymous" loading="lazy" decoding="async" ${box ? `class="fit" style="object-view-box:${box}"` : ''} onload="fitArt(this)" onerror="this.classList.add('fit')">${kind === 'banner' ? `<small>${esc(e.name)}</small>` : ''}</button>`;
+}
+// The Fan Kit's pictures have empty space around them, some half the picture: show only the part
+// with something in it, so all tiles are equally full. Worked out once per picture
+const _artBox = new Map();
+let _artCtx = null;
+window.fitArt = function(img) {
+  if (img.classList.contains('fit')) return;
+  const key = img.getAttribute('src'), N = 80;
+  try {
+    _artCtx = _artCtx || Object.assign(document.createElement('canvas'), { width: N, height: N }).getContext('2d', { willReadFrequently: true });
+    _artCtx.clearRect(0, 0, N, N);
+    _artCtx.drawImage(img, 0, 0, N, N);
+    const d = _artCtx.getImageData(0, 0, N, N).data;
+    let l = N, t = N, r = -1, b = -1;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[(y * N + x) * 4 + 3] > 50) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+    if (r >= l) {
+      const pc = v => `${(Math.max(0, v) / N * 100).toFixed(1)}%`, box = `inset(${pc(t - 1)} ${pc(N - 2 - r)} ${pc(N - 2 - b)} ${pc(l - 1)})`;
+      _artBox.set(key, box);
+      img.style.objectViewBox = box;
+    }
+  } catch(e) {}
+  img.classList.add('fit');
+};
 LISTS.emote = {
   word: 'emote',
-  none: () => ({ have: '', sort: 'new' }),
+  none: () => ({ have: '', year: '', how: '', sort: 'new' }),
   sorts: { new: 'Newest first', old: 'Oldest first' },
-  groups: () => [['Ticked', 'have', { '': 'All', yes: 'I have it', no: 'Not yet' }]],
-  filter(scope, f) {
-    const got = emotesGot(), words = f.q.split(/\s+/).map(emoteKey).filter(Boolean);
-    const list = emoteItems().filter(e => (!f.have || !!got[e.id] === (f.have === 'yes')) && words.every(w => e.key.includes(w)));
-    return f.sort === 'old' ? list.reverse() : list;
-  },
-  draw(scope, list, st) {
-    const got = emotesGot(), now = [st.q, st.have, st.sort].join('|');
-    if (st.at !== now) { st.at = now; st.shown = EM_PAGE; }
-    return `<div class="em-grid">${list.slice(0, st.shown).map(e => `<button class="em${got[e.id] ? ' on' : ''}" aria-pressed="${!!got[e.id]}" aria-label="${esc(e.name)}" title="${esc(e.name)}" onclick="tickEmote(${e.id},this)"><img src="${e.img}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>
-      ${list.length > st.shown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" onclick="moreEmotes()">Show more (${fmtNum(list.length - st.shown)})</button>` : ''}`;
-  },
-  all: list => `<b id="em-got" style="color:var(--text)">${Object.keys(emotesGot()).length}</b> ticked${_emoteOwn ? ` · you own ${_emoteOwn}` : ''} · ${list.length} in all${infoBtn(`Tap an emote to tick it off when you have it. The game only shares how many you own, not which ones. Exclusive emotes from the past are in the list too. The pictures come from Supercell's Fan Kit; ${EMOTE_EXTRA.length} that aren't in it were found with the Clash Royale Wiki (Fandom).`)}`,
+  groups: () => [tickHave, ...(TICKS.emote.info ? [['How to get it', 'how', { '': 'All', ...EMOTE_HOW }, 2], tickYears('emote')] : [])],
+  filter: (scope, f) => tickFilter('emote', f, e => !f.how || e.how === f.how),
+  draw: (scope, list, st) => drawTickList('emote', list, st, ''),
+  all: list => tickAll('emote', list, `Tap an emote to tick it off when you have it. The game only shares how many you own, not which ones.<br><br><b>Shop</b>: turns up in the shop for gems.<br><b>Offers & events</b>: from after September 2023, when new emotes stopped going to the shop's emote section; they come from offers, events, Lucky Chests or links.<br><b>Exclusive</b>: had for a limited time, never in the emote section.<br><b>Trophy Road & more</b>: you start with them, or get them on the Trophy Road or in Ranked.<br><br>The pictures come from Supercell's Fan Kit. ${EMOTE_EXTRA.length} that aren't in it, and the years and ways to get them, are from the Clash Royale Wiki (Fandom).`),
 };
-window.moreEmotes = function() { listState('emote', 'p').shown += EM_PAGE; redrawList('emote', 'p'); };
+LISTS.banner = {
+  word: 'item',
+  none: () => ({ have: '', year: '', sort: 'new' }),
+  sorts: { new: 'Newest first', old: 'Oldest first' },
+  groups: () => [tickHave, tickYears('banner')],
+  filter: (scope, f) => tickFilter('banner', f, e => e.k === _bnKind),
+  draw(scope, list, st) { drawBannerSeg(); return drawTickList('banner', list, st, _bnKind ? 'deco' : 'frame'); },
+  all: list => tickAll('banner', list, `A battle banner is a frame with a decoration on it; you collect the two apart. Tap one to tick it off when you have it. The game only shares how many you own, not which ones.<br><br>The pictures come from Supercell's Fan Kit; ${fmtNum(bannerItems().filter(e => e.id < 0).length)} that aren't in it, and most names up to 2025, are from the Clash Royale Wiki (Fandom). Newer names are made from the Fan Kit's file names, so the game may call them something else. The years are when Supercell shared the picture.`),
+};
+function drawBannerSeg() {
+  const el = document.getElementById('bn-seg');
+  if (el) el.innerHTML = ['Frames', 'Decorations'].map((l, k) => `<button class="${_bnKind === k ? 'active' : ''}" onclick="setBannerKind(${k})">${l}</button>`).join('');
+}
+const tickAll = (kind, list, info) => `<b id="${kind}-got" style="color:var(--text)">${fmtNum(Object.keys(ticksGot(kind)).length)}</b> ticked${TICKS[kind].own ? ` · you own ${fmtNum(TICKS[kind].own)}` : ''} · ${fmtNum(tickItems(kind).length)} in all${infoBtn(info)}`;
+window.moreTicks = function(kind) { listState(kind, 'p').shown += TICKS[kind].page; redrawList(kind, 'p'); };
 // Ticks in place: the list stays as it is, also under "Not yet", so a wrong tap is easily undone
-window.tickEmote = function(id, btn) {
-  const tag = listState('emote', 'p').tag;
+window.tickItem = function(kind, id, btn) {
+  const { key } = TICKS[kind], { tag } = listState(kind, 'p');
   let s = {};
-  try { s = JSON.parse(localStorage.getItem(EMOTES_KEY) || '{}'); } catch(e) {}
+  try { s = JSON.parse(localStorage.getItem(key) || '{}'); } catch(e) {}
   const got = s[tag] = s[tag] || {}, on = !got[id];
   if (on) got[id] = Date.now(); else delete got[id];
-  try { localStorage.setItem(EMOTES_KEY, JSON.stringify(s)); } catch(e) {}
+  try { localStorage.setItem(key, JSON.stringify(s)); } catch(e) {}
   btn.classList.toggle('on', on);
   btn.setAttribute('aria-pressed', on);
-  const n = document.getElementById('em-got');
-  if (n) n.textContent = Object.keys(got).length;
+  const y = btn.closest('.tk-sec')?.querySelector('.tk-n'), n = document.getElementById(`${kind}-got`);
+  if (y) y.textContent = +y.textContent + (on ? 1 : -1);
+  if (n) n.textContent = fmtNum(Object.keys(got).length);
 };
 
 async function loadBadgesGrid() {
