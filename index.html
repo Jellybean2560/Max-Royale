@@ -376,7 +376,7 @@
   :is(#calc-pane, #budget-pane) .field { margin-bottom: 9px; }
   :is(#calc-pane, #budget-pane) :is(input, select) { padding: 7px 12px; }
   :is(#calc-pane, #budget-pane) label { font-family: var(--fd); font-size: 17px; line-height: 1.2; margin-bottom: 4px; }
-  :is(#calc-pane, #budget-pane) :is(input, select, .card-pick) { font-family: var(--fd); font-size: 18px; line-height: 1.2; font-weight: 600; }
+  :is(#calc-pane, #budget-pane, #spells-pane) :is(input, select, .card-pick) { font-family: var(--fd); font-size: 18px; line-height: 1.2; font-weight: 600; }
   .level-table { width: 100%; border-collapse: collapse; font-family: var(--fd); font-size: 18px; line-height: 1.2; font-variant-numeric: tabular-nums; }
   .level-table :is(th, td):not(:first-child) { text-align: right; }
   .level-table td:first-child { color: var(--muted); }
@@ -516,6 +516,16 @@
   .ks b { display: block; font: 700 14px/1.3 'MR Icons', var(--fd); color: var(--accent); white-space: nowrap; }
   .ks-row.no img { opacity: .55; }
   .ks-row.no b { color: var(--text); }
+  button.ks { padding: 0; background: none; border: none; cursor: pointer; }
+  button.ks.no b { color: var(--text); }
+  .ks small { display: block; font-size: 11px; color: var(--muted); }
+  .kc-res { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 6px; font-size: 13px; color: var(--muted); }
+  .kc-res b { font: italic 800 30px/1 var(--fd); color: var(--text); }
+  .kc-res b.text-accent { color: var(--accent); }
+  .kc-sp img { flex-shrink: 0; width: 30px; height: 36px; object-fit: contain; }
+  .kc-sp > span { font: 600 16px/1.2 var(--fd); color: var(--text); }
+  .kc-sp small { display: block; font: 12px/1.3 'Inter', sans-serif; color: var(--muted); }
+  .kc-x { flex-shrink: 0; width: 28px; height: 32px; }
   .ks-sub { margin-top: 12px; font-size: 13px; color: var(--muted); }
   .ks-more summary { margin-top: 8px; color: var(--accent); font: 600 15px var(--fd); cursor: pointer; }
   .ks-pair { display: flex; align-items: center; gap: 5px; margin-top: 10px; font-size: 13px; color: var(--muted); }
@@ -710,6 +720,7 @@
           <button data-v="calc" onclick="setUpPart('calc')">Card</button>
           <button data-v="deck" onclick="setUpPart('deck')">Deck</button>
           <button data-v="budget" onclick="setUpPart('budget')">Budget</button>
+          <button data-v="spells" onclick="setUpPart('spells')">Spells</button>
           <button data-v="drops" onclick="setUpPart('drops')">Drop Rates</button>
         </div>
       </div>
@@ -754,6 +765,7 @@
       </div>
       <div id="budget-pane" style="display:none"></div>
       <div id="drops-pane" style="display:none"></div>
+      <div id="spells-pane" style="display:none"></div>
     </div>
 
     <!-- ═══════════════ PLAYER LOOKUP ═══════════════ -->
@@ -1435,7 +1447,7 @@ function goTo(name) {
   if (navBtn) navBtn.classList.add('active');
   currentScreen = name;
   if (UP_SCREENS.includes(name)) { _upLast = name; drawUpHead(); }
-  if (name === 'calc') { drawCalcPick(); if (!allCards.length) maybeLoadCards().then(drawCalcPick); calcUpdate(); if (_calcView === 'budget') renderBudget(); if (_calcView === 'drops') renderDropRates(); }
+  if (name === 'calc') { drawCalcPick(); if (!allCards.length) maybeLoadCards().then(drawCalcPick); calcUpdate(); if (_calcView === 'budget') renderBudget(); if (_calcView === 'drops') renderDropRates(); if (_calcView === 'spells') renderSpellCalc(); }
   if (name === 'friends') renderFriends();
   if (name === 'deckup') renderDeckUpgradeScreen();
   if (name === 'meta') renderMetaScreen();
@@ -3030,7 +3042,7 @@ function friendTroopHTML(data) {
           ${img ? `<img src="${img}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
           <div><span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}</span><br><span style="font-size:11px;color:var(--muted)">${r.charAt(0).toUpperCase()+r.slice(1)}</span></div>
         </div>
-        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${disp}</span>${statusLabel}</div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${disp}</span>${statusLabel}<button class="btn btn-secondary btn-sm" onclick="openStats(${c.id},'f','')" aria-label="Stats of ${esc(c.name)}">Stats</button></div>
       </div>
       ${!isMaxed && nextStep ? `
         <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards: ${fmtNum(owned)} / ${fmtNum(needed)}</span><span>${fmtNum(nextStep.gold)} \ue003 to Lv ${disp+1}</span></div>
@@ -4796,8 +4808,10 @@ window.setCalcView = function(v) {
   document.getElementById('calc-pane').style.display = v === 'calc' ? '' : 'none';
   document.getElementById('budget-pane').style.display = v === 'budget' ? '' : 'none';
   document.getElementById('drops-pane').style.display = v === 'drops' ? '' : 'none';
+  document.getElementById('spells-pane').style.display = v === 'spells' ? '' : 'none';
   if (v === 'budget') renderBudget();
   if (v === 'drops') renderDropRates();
+  if (v === 'spells') renderSpellCalc();
 };
 
 const dropFmt = n => n >= 100 ? fmtNum(Math.round(n)) : n >= 10 ? n.toFixed(0) : n >= 1 ? n.toFixed(1) : n.toFixed(2);
@@ -6838,6 +6852,7 @@ async function loadTowerTroopsGrid() {
             <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
               <span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${c.disp}</span>
               ${statusLabel}
+              <button class="btn btn-secondary btn-sm" onclick="openStats(${c.id},'p','')" aria-label="Stats of ${esc(c.name)}">Stats</button>
             </div>
           </div>
           ${!c.isMaxed && c.nextStep ? `
@@ -8944,29 +8959,34 @@ function cardPageHTML(c, scope) {
 // against the game itself (Knight Lv 16: 2822 and 323) ──
 const CARDSTATS_URL = META_URL.replace(/\/meta$/, '/cardstats'), CARDSTATS_KEY = 'cr_cardstats_cache', CARDSTATS_MAX_AGE = 6 * 36e5;
 const STAT_STEPS = [100, 110, 121, 133, 146, 160, 176, 193, 212, 233, 256, 281, 309, 339, 372, 409];
+// Tower troops: health takes the tower's steps (measured in 230 battle logs, levels 8-16), damage too
+// for the Princess and the Chef, but the cards' steps for the Cannoneer and the Duchess
+const TOWER_STEPS = [100, 108, 116, 125, 135, 145, 156, 168, 181, 199, 218, 239, 262, 288, 316, 347], TOWER_DAMAGE = [159000000, 159000004];
 let _cardStats = null, _cardStatsLoading = false, _statBox = null;  // _statBox: the open popup, { id, scope, form '' / 'e' / 'h', lv }
 async function loadCardStats() {
   // Cards the collector hasn't read yet (t: 0): ask again soon
-  const age = Object.values(_cardStats?.data?.cards || {}).some(c => !c.t) ? 10 * 60e3 : CARDSTATS_MAX_AGE;
+  const age = Object.values(_cardStats?.data?.cards || {}).some(c => !c.t) || !_cardStats?.data?.cards?.[159000000] ? 10 * 60e3 : CARDSTATS_MAX_AGE;
   if (_cardStatsLoading || (_cardStats?.data && Date.now() - _cardStats.savedAt < age) || metaWaitRetry(CARDSTATS_URL)) return;
   _cardStatsLoading = true;
   try { _cardStats = await fetchMetaJSON(CARDSTATS_URL, CARDSTATS_KEY); }
   catch(e) { if (!_cardStats?.data) _cardStats = { error: e.message }; }
   finally { _cardStatsLoading = false; }
   drawStats();
+  if (currentScreen === 'calc' && _calcView === 'spells') renderSpellCalc();
 }
 const statGrows = ([label, value]) => /^\d+(-\d+)?$/.test(value || '') && /hitpoints|damage|heal/i.test(label) && parseInt(value, 10) > 9;
 // One value at a level, from the rows of its part. exact: false when the level-11
 // value isn't a rounded-down step itself, so another level can be 1 off
-function statAt(row, rows, lv) {
-  const v = +row[1], step = STAT_STEPS[lv - 1];
+function statAt(row, rows, lv, troop = 0) {
+  const steps = troop && (/hitpoints/i.test(row[0]) || TOWER_DAMAGE.includes(troop)) ? TOWER_STEPS : STAT_STEPS;
+  const v = +row[1], step = steps[lv - 1], at11 = steps[10];
   if (lv === 11) return { v, exact: true };
-  const base = Math.ceil(v * 100 / 256), fits = Math.floor(base * 256 / 100) === v;
+  const base = Math.ceil(v * 100 / at11), fits = Math.floor(base * at11 / 100) === v;
   if (row[0] === 'Damage per second') {
     // The game divides the damage by the hit speed (times the hits: Hunter's ten bullets)
     const dmg = rows.find(x => /^(Area d|D)amage$/.test(x[0])), hit = parseFloat(rows.find(x => x[0] === 'Hit speed')?.[1]);
     const n = dmg && hit ? Math.round(v * hit / +dmg[1]) : 0, per = d => Math.floor(d * n / hit + 1e-6);
-    if (n && per(+dmg[1]) === v) return { v: per(statAt(dmg, rows, lv).v), exact: true };
+    if (n && per(+dmg[1]) === v) return { v: per(statAt(dmg, rows, lv, troop).v), exact: true };
   }
   if (/crown tower/i.test(row[0]) && !/per second/i.test(row[0])) {
     // A whole percentage of the damage at that level, rounded up (Fireball 23%), or a value
@@ -8975,9 +8995,9 @@ function statAt(row, rows, lv) {
     const pct = dmg ? Math.floor(v / +dmg[1] * 100 + 1e-9) : 0, share = d => Math.ceil(d * pct / 100 - 1e-9);
     if (pct && share(+dmg[1]) === v) { const n = share(statAt(dmg, rows, lv).v); return { v: n, exact: !fits || n === Math.floor(base * step / 100) }; }
   }
-  return fits ? { v: Math.floor(base * step / 100), exact: true } : { v: Math.round(v * step / 256), exact: false };
+  return fits ? { v: Math.floor(base * step / 100), exact: true } : { v: Math.round(v * step / at11), exact: false };
 }
-function statPartsHTML(rows, lv) {
+function statPartsHTML(rows, lv, troop = 0) {
   const parts = [];
   // The parts: the card itself first, then what it spawns, its ability, …
   rows.forEach(x => { if (x.length < 2) parts.push({ name: x[0], rows: [] }); else { if (!parts.length) parts.push({ name: '', rows: [] }); parts[parts.length - 1].rows.push(x); } });
@@ -8987,7 +9007,7 @@ function statPartsHTML(rows, lv) {
   return parts.map(p => {
     const rest = p.rows.filter(x => !statGrows(x));
     return (p.name ? `<div class="mu-sub">${esc(p.name)}</div>` : '') + p.rows.filter(statGrows).map(x => {
-      const range = x[1].includes('-'), now = range ? null : statAt(x, p.rows, lv), up = now && lv < MAX_LEVEL ? statAt(x, p.rows, lv + 1).v - now.v : 0;
+      const range = x[1].includes('-'), now = range ? null : statAt(x, p.rows, lv, troop), up = now && lv < MAX_LEVEL ? statAt(x, p.rows, lv + 1, troop).v - now.v : 0;
       return `<div class="cs-row"><span>${esc(x[0])}</span><b>${range ? ends(x, p.rows).map(num).join('–') : num(now)}${up ? `<small>+${fmtNum(up)}</small>` : ''}</b></div>`;
     }).join('') + (rest.length ? `<div class="cs-facts"><div class="facts">${rest.map(([l, v]) => `<span>${esc(l.replace(/ \((tiles|melee)\)/, ''))} <b>${/\(melee\)/.test(l) ? 'Melee: ' : ''}${esc(v)}</b></span>`).join('')}</div></div>` : '');
   }).join('');
@@ -9020,13 +9040,14 @@ function killTarget(c, x, form, lv) {
   return units.length ? { ...units[0], others: units.slice(1).map(u => u.hp + u.shield) } : null;
 }
 // The spells that can hit it at this level: [{ id, name, cost, stay, hits: [damage, …] }], null
-// while the collector hasn't read them all
-function killSpells(c, t, all, lv) {
+// while the collector hasn't read them all. level: one for all, or a function giving a spell's own
+function killSpells(c, t, all, level) {
   const building = String(c.id).startsWith('27'), out = [];
   for (const k of KILL_SPELLS) {
     const sp = allCards.find(x => x.id === k.id), rows = all[k.id]?.s;
     if (!sp) continue;
     if (!rows) return null;
+    const lv = typeof level === 'function' ? level(sp) : level;
     if ((k.ground && FLYING.has(c.name)) || (k.troops && building) || lv < (MIN_LEVEL[(sp.rarity || 'common').toLowerCase()] || 1)) continue;
     const row = (building && rows.find(r => r[0] === 'Building damage per second')) || rows.find(r => /^(Area d|D)amage( per second| \(1 target\))?$/.test(r[0]));
     if (!row) continue;
@@ -9079,9 +9100,55 @@ function killsHTML(c, x, form, lv, all) {
     + (kills.length ? fold(kills, '', s => tile(s, `${s.cost} \ue00c`, `kills it, ${s.cost} elixir`)) : `<div class="cs-facts">No single spell kills it${pair ? '' : ', nor do two together'}.</div>`) + both
     + (not.length ? `<div class="ks-sub">Health left after</div>${fold(not, ' no', s => tile(s, fmtNum(s.left), `${s.left} health left`))}` : '');
 }
+// ── Upgrade → Spells: what's left of a card after one or more spells, each at its own level ──
+// spells: the ids picked (one can be in it twice), slv: levels changed by hand per spell
+let _kc = { id: 0, form: '', lv: 0, spells: [], slv: {} };
+const KC_MAX = 4, spellLevel = sp => _kc.slv[sp.id] || statOwn(sp, 'p') || Math.max(11, MIN_LEVEL[(sp.rarity || 'common').toLowerCase()] || 1);
+const kcCard = () => allCards.find(c => c.id === _kc.id);
+const kcMin = c => MIN_LEVEL[(c?.rarity || 'common').toLowerCase()] || 1;
+const kcLevel = () => Math.max(_kc.lv || statOwn(kcCard(), 'p') || 11, kcMin(kcCard()));
+window.setKc = function(more) { Object.assign(_kc, more); renderSpellCalc(); };
+window.kcSpell = function(id, d) {
+  const sp = allCards.find(c => c.id === id);
+  _kc.slv[id] = Math.min(MAX_LEVEL, Math.max(kcMin(sp), spellLevel(sp) + d));
+  renderSpellCalc();
+};
+window.kcAdd = id => setKc({ spells: [..._kc.spells, id].slice(0, KC_MAX) });
+window.kcDrop = i => setKc({ spells: _kc.spells.filter((_, n) => n !== i) });
+function renderSpellCalc() {
+  const el = document.getElementById('spells-pane');
+  if (!el) return;
+  if (!_cardStats) { try { _cardStats = JSON.parse(localStorage.getItem(CARDSTATS_KEY) || 'null'); } catch(e) {} }
+  if (!allCards.length) maybeLoadCards().then(() => { if (allCards.length) renderSpellCalc(); }).catch(() => {});
+  loadCardStats();
+  const all = _cardStats?.data?.cards, c = kcCard(), lv = kcLevel(), x = all?.[c?.id];
+  const items = allCards.filter(k => !String(k.id).startsWith('28') || /Spirit/.test(k.name)).sort((a, b) => a.name.localeCompare(b.name))
+    .map(k => ({ id: k.id, name: k.name, img: k.iconUrls?.medium || '' }));
+  const step = (fn, lv, min) => `<b class="cs-pick"><button class="ph-icon" onclick="${fn(-1)}" aria-label="A level lower"${lv <= min ? ' disabled' : ''}>‹</button><span>Lv ${lv}</span><button class="ph-icon" onclick="${fn(1)}" aria-label="A level higher"${lv >= MAX_LEVEL ? ' disabled' : ''}>›</button></b>`;
+  const forms = c ? [['', 'Card', c.iconUrls?.medium || ''], hasEvoForm(c) && ['e', 'Evolution', evoImg(c)], hasHeroForm(c) && ['h', 'Hero', heroImg(c)]].filter(Boolean) : [];
+  const head = `<h3 style="margin-bottom:8px">Spell calculator${infoBtn("Pick the card you want to kill and its level, then tap the spells you'd use. The spells start at your own levels (level 11 without a profile, or for a spell you don't have). ≈: only if the card stays in the spell the whole time (Void: if nothing else is near it). A hit that breaks a shield does no more damage. Troops that come with a spell aren't counted, nor the health a building loses by itself.")}</h3>
+      <div id="kc-pick">${cardPickBtnHTML('kc', { items, sel: _kc.id, under: () => document.getElementById('kc-pick'), pick: id => setKc({ id, form: '' }) })}</div>`;
+  const pick = `${forms.length > 1 ? `<div class="cs-forms" style="margin:10px 0 0">${forms.map(([k, label, img]) => `<button class="${k === _kc.form ? 'active' : ''}" aria-pressed="${k === _kc.form}" onclick="setKc({form:'${k}'})"><img src="${img}" alt="">${label}</button>`).join('')}</div>` : ''}
+      ${c ? `<div class="cs-row" style="margin-top:4px"><span>Its level</span>${step(d => `setKc({lv:${lv + d}})`, lv, kcMin(c))}</div>` : ''}`;
+  const show = body => { el.innerHTML = `<div class="card">${head}${pick}${body}</div>`; };
+  if (!c) return show('<div class="cs-facts">Which card do you want to kill?</div>');
+  if (!all) return show(`<div class="empty-msg">${_cardStatsLoading ? '<div class="spinner"></div>' : esc(_cardStats?.error || "The cards' stats couldn't be loaded. Check your connection and try again.")}</div>`);
+  const t = x?.s && killTarget(c, x, _kc.form, lv), list = t && killSpells(c, t, all, spellLevel);
+  if (!t || !list) return show(`<div class="empty-msg">${x?.s && !t ? 'No health known for this card.' : 'Its stats are still being collected.'}</div>`);
+  const full = t.hp + t.shield, chosen = _kc.spells.map(id => ({ id, sp: allCards.find(k => k.id === id), hit: list.find(s => s.id === id) }));
+  const hits = chosen.flatMap(s => s.hit?.hits || []), left = Math.max(0, hpLeft(t, hits)), sure = !chosen.some(s => s.hit?.stay);
+  const less = [...(_kc.form && x[_kc.form] ? x[_kc.form].d : [])].find(r => /^Damage reduction \(/.test(r[0]));
+  const rows = chosen.map((s, i) => `<div class="cs-row kc-sp"><img src="${s.sp?.iconUrls?.medium || ''}" alt=""><span>${esc(s.sp?.name || '')}<small>${s.hit ? `${s.hit.stay ? '≈ ' : ''}${fmtNum(s.hit.hits.reduce((a, b) => a + b, 0))} damage` : "can't hit it"}</small></span>${step(d => `kcSpell(${s.id},${d})`, spellLevel(s.sp), kcMin(s.sp))}<button class="ph-icon kc-x" onclick="kcDrop(${i})" aria-label="Remove ${esc(s.sp?.name || '')}">✕</button></div>`).join('');
+  const more = list.map(s => ({ ...s, left: hpLeft(t, [...hits, ...s.hits]), lv: spellLevel(allCards.find(k => k.id === s.id)) })).sort((a, b) => (b.left <= 0) - (a.left <= 0) || (a.left <= 0 ? a.cost - b.cost || a.stay - b.stay : a.left - b.left));
+  show(`<div class="kc-res"><b class="${left ? '' : 'text-accent'}">${sure ? '' : '≈ '}${left ? fmtNum(left) : 'Dies'}</b><span>${left ? `health left of ${fmtNum(full)}` : `${fmtNum(full)} health`}${t.name ? ` · ${esc(t.name)}, the toughest one` : ''}</span></div>
+      <div class="progress-wrap"><div class="progress-bar" style="width:${left / full * 100}%;background:var(--green)"></div></div>
+      ${less ? `<div class="cs-facts">Not counted: ${esc(less[1])} less damage ${/not attacking/.test(less[0]) ? "while it isn't attacking" : ''}</div>` : ''}${rows}
+      ${!left ? '' : chosen.length >= KC_MAX ? `<div class="cs-facts">${KC_MAX} spells is the most.</div>` : `<div class="ks-sub">${chosen.length ? 'Add another: health left after it' : 'Tap a spell: health left after it'}</div>
+        <div class="ks-row">${more.map(s => `<button class="ks${s.left > 0 ? ' no' : ''}" onclick="kcAdd(${s.id})" aria-label="${esc(s.name)} level ${s.lv}: ${s.left > 0 ? `${s.left} health left` : 'kills it'}"><img src="${s.art}" alt=""><b>${s.stay ? '≈ ' : ''}${s.left > 0 ? fmtNum(s.left) : 'Dies'}</b><small>Lv ${s.lv}</small></button>`).join('')}</div>`}`);
+}
 // The popup: a card's stats per form, opened from its pictures on the card page
 window.openStats = function(id, scope, form) {
-  const c = allCards.find(x => x.id === id), own = statOwn(c, scope);
+  const c = statCard(id, scope), own = statOwn(c, scope);
   if (!c) return;
   if (!_cardStats) { try { _cardStats = JSON.parse(localStorage.getItem(CARDSTATS_KEY) || 'null'); } catch(e) {} }
   removeTabMenu();
@@ -9096,20 +9163,23 @@ window.openStats = function(id, scope, form) {
   drawStats();
   loadCardStats();
 };
-// The level of the player whose card page it is (0: not unlocked, or no profile)
+// Whose card page it is: their tower troops aren't in the catalog
+const statPlayer = scope => (scope === 'f' ? _friendData : window._currentProfile?.data) || {};
+const statCard = (id, scope) => allCards.find(x => x.id === id) || (statPlayer(scope).supportCards || []).find(x => x.id === id);
+// The level of that player's card (0: not unlocked, or no profile)
 function statOwn(c, scope) {
-  const pc = ((scope === 'f' ? _friendData : window._currentProfile?.data)?.cards || []).find(x => x.id === c?.id);
+  const p = statPlayer(scope), pc = [...(p.cards || []), ...(p.supportCards || [])].find(x => x.id === c?.id);
   return pc ? toDisplayLevel((c.rarity || 'common').toLowerCase(), pc.level) : 0;
 }
 window.setStats = function(more) { Object.assign(_statBox, more); closeLinkMenu(); drawStats(); };
 function drawStats() {
-  const el = document.getElementById('stat-box'), c = _statBox && allCards.find(x => x.id === _statBox.id);
+  const el = document.getElementById('stat-box'), c = _statBox && statCard(_statBox.id, _statBox.scope);
   if (!el || !c) return;
   const { scope, form, lv } = _statBox, own = statOwn(c, scope), all = _cardStats?.data?.cards, x = all?.[c.id];
   const min = MIN_LEVEL[(c.rarity || 'common').toLowerCase()] || 1;
   const forms = [['', 'Card', c.iconUrls?.medium || ''], hasEvoForm(c) && ['e', 'Evolution', evoImg(c)], hasHeroForm(c) && ['h', 'Hero', heroImg(c)]].filter(Boolean);
   const btn = (d, label, off) => `<button class="ph-icon" onclick="setStats({lv:${lv + d}})" aria-label="${label}"${off ? ' disabled' : ''}>${d < 0 ? '‹' : '›'}</button>`;
-  const mirror = c.id === 28000006;
+  const mirror = c.id === 28000006, troop = String(c.id).startsWith('159') ? c.id : 0;
   const info = infoBtn(`Level 11 is what every card is played at in challenges and other modes with equal levels; tap it again to go back. The small number is what one level more adds.${own ? ` Tap the level itself to go back to ${scope === 'f' ? 'theirs' : 'yours'}.` : ''}${mirror ? '' : ' The level 11 values come from RoyaleTools; the other levels are worked out from them the way the game does (≈: can be 1 off).'}`);
   const waiting = all ? Object.values(all).filter(y => !y.t).length : 0;
   // Read before evolutions and heroes were, or not at all yet
@@ -9119,12 +9189,12 @@ function drawStats() {
   const body = mirror ? `<div class="cs-row"><span>Level of the copy</span><b>${lv + 1}${lv < MAX_LEVEL ? '<small>+1</small>' : ''}</b></div>
       <div class="cs-facts"><div class="facts"><span>The same for every rarity</span><span>Costs <b>1 elixir more</b> than the card</span>${form ? '<span>Evolution cycles <b>2</b></span>' : ''}</div></div>
       <div class="cs-facts">${form ? 'Plays your last card as its evolution, if it has one.' : 'Plays your last card again. Never in your starting hand.'}</div>`
-    : form ? f && `<div class="mu-sub cs-sec">${form === 'e' ? 'Different as an evolution' : 'Different as a hero'}</div>${statPartsHTML(f.d, lv)}<div class="mu-sub cs-sec">Same as the normal card</div>${statPartsHTML(f.s || x.s, lv)}` : x?.s && statPartsHTML(x.s, lv);
+    : form ? f && `<div class="mu-sub cs-sec">${form === 'e' ? 'Different as an evolution' : 'Different as a hero'}</div>${statPartsHTML(f.d, lv)}<div class="mu-sub cs-sec">Same as the normal card</div>${statPartsHTML(f.s || x.s, lv)}` : x?.s && statPartsHTML(x.s, lv, troop);
   const top = el.scrollTop;
   el.innerHTML = `
     <div class="acc-top"><h2>${esc(c.name)}${body ? info : ''}</h2><button class="ph-icon" onclick="closeTabMenu()" aria-label="Close">✕</button></div>
     ${forms.length > 1 ? `<div class="cs-forms">${forms.map(([k, label, img]) => `<button class="${k === form ? 'active' : ''}" aria-pressed="${k === form}" onclick="setStats({form:'${k}'})"><img src="${img}" alt="">${label}</button>`).join('')}</div>` : ''}
-    ${body ? `<div class="cs-row cs-head"><button class="cs-11${lv === 11 ? ' active' : ''}" aria-pressed="${lv === 11}" onclick="setStats({lv:${lv === 11 ? own || 11 : 11}})">Level 11</button><b class="cs-pick">${btn(-1, 'A level lower', lv <= min)}${own && lv !== own ? `<button class="cs-own" onclick="setStats({lv:${own}})" aria-label="Back to level ${own}">Lv ${lv}</button>` : `<span>Lv ${lv}</span>`}${btn(1, 'A level higher', lv >= MAX_LEVEL)}</b></div>${body}${mirror ? '' : killsHTML(c, x, form, lv, all)}` : none}`;
+    ${body ? `<div class="cs-row cs-head"><button class="cs-11${lv === 11 ? ' active' : ''}" aria-pressed="${lv === 11}" onclick="setStats({lv:${lv === 11 ? own || 11 : 11}})">Level 11</button><b class="cs-pick">${btn(-1, 'A level lower', lv <= min)}${own && lv !== own ? `<button class="cs-own" onclick="setStats({lv:${own}})" aria-label="Back to level ${own}">Lv ${lv}</button>` : `<span>Lv ${lv}</span>`}${btn(1, 'A level higher', lv >= MAX_LEVEL)}</b></div>${body}${mirror || troop ? '' : killsHTML(c, x, form, lv, all)}` : none}`;
   el.scrollTop = top;
 }
 // The player's copy: level, next upgrade, the way to the top, and their battles with and against it

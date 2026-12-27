@@ -74,5 +74,6 @@ export async function readCardStats(old, catalog, now, changed = '') {
     cards[c.id] = { ...(got || cards[c.id]), t: now, v: CARDSTATS_V };
   }
   // Nothing readable, though there were stats before: more likely a changed page than a missing card
-  return { cards, next: Math.min(...catalog.map(due)), error: had && miss === next.length ? `no stats on ${next.map(c => c.name).join(', ')}` : '' };
+  // Looked at once a day at least, for cards new in the catalog
+  return { cards, next: Math.min(now + DAILY, ...catalog.map(due)), error: had && miss === next.length ? `no stats on ${next.map(c => c.name).join(', ')}` : '' };
 }

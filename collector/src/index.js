@@ -598,7 +598,8 @@ async function computeRewards(env, now) {
 const BALANCE_FRESH = 10 * DAY;
 async function computeCardStats(env, now, st) {
   const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'cardstats'`).first();
-  const { cards, next, error } = await readCardStats(JSON.parse(old?.v || 'null'), (await api(env, '/cards')).items, now, st.balance_cards || '');
+  const all = await api(env, '/cards');  // tower troops too
+  const { cards, next, error } = await readCardStats(JSON.parse(old?.v || 'null'), [...all.items, ...(all.supportItems || [])], now, st.balance_cards || '');
   await countReads(env, 'cardstats', now, 1, { cardstats_at: now, cardstats_next: next, cardstats_old: null, cardstats_v: CARDSTATS_V, cardstats_error: error || null, cardstats: JSON.stringify({ cards }) }, 3);
 }
 async function computeWar(env, now) {
