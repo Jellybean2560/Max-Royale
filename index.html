@@ -228,7 +228,7 @@
   .card-tools button { flex-shrink: 0; max-width: 50%; padding: 8px 14px; border-radius:3px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: var(--fd); font-size: 17px; line-height: 1.2; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card-tools button.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
   .card-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
-  .card-count button { background: none; border: none; color: var(--accent); font-family: var(--fd); font-size: 16px; padding: 4px 0; cursor: pointer; white-space: nowrap; }
+  .card-count button:not(.inf) { background: none; border: none; color: var(--accent); font-family: var(--fd); font-size: 16px; padding: 4px 0; cursor: pointer; white-space: nowrap; }
   .tab-menu.filter-panel { display: block; padding: 14px; }
   /* Battles tab: what the search text could be, each marked card or player */
   .bs-drop { position: absolute; top: calc(100% - 4px); left: 0; right: 0; background: var(--surface); border: 1px solid var(--border); border-radius:3px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); overflow: hidden; }
@@ -489,6 +489,29 @@
   .ph-head .ph-sub { font-family: var(--fd); font-size: 16px; font-weight: 500; line-height: 1.25; margin-top: 2px; overflow: hidden; }
   .sb-troph { font: italic 800 34px/.95 var(--fd); color: var(--accent); white-space: nowrap; }
   .sb-troph small { display: block; font: 500 13px/1 var(--fd); color: var(--muted); text-align: right; }
+  /* Accounts and settings: a box in the middle over a dark page */
+  .acc-back { background: rgba(0,0,0,0.82); }
+  #saved-accounts { position: absolute; inset: 0; margin: auto; width: min(420px, calc(100vw - 24px)); height: fit-content; max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 16px 16px; background: var(--surface); }
+  .acc-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 12px 0 8px; background: var(--surface); }
+  #saved-accounts section + section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  #saved-accounts h4 { margin-bottom: 8px; font: 700 19px/1.2 var(--fd); }
+  #saved-accounts h4 small { margin-left: 8px; font: 400 12px 'Inter', sans-serif; color: var(--muted); }
+  #saved-accounts .btn-secondary { flex: 1; min-width: 0; min-height: 40px; justify-content: center; padding: 6px 4px; }
+  .acc-row { display: flex; align-items: center; min-height: 46px; margin-bottom: 6px; padding-right: 12px; border-radius: 3px; background: var(--surface2); }
+  .acc-row button { flex: 1; min-width: 0; padding: 6px 12px; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .acc-row b, .acc-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acc-row small { font: 11px monospace; opacity: .7; }
+  .acc-row.on { background: var(--lime); color: var(--ink); }
+  .acc-row .acc-del { flex: none; padding: 10px 4px 10px 12px; color: var(--red); font-size: 18px; }
+  .acc-row.on .acc-del { color: var(--ink); }
+  .acc-edit { margin-top: 6px; padding: 6px 0; border: none; background: none; color: var(--accent); font: 500 16px var(--fd); cursor: pointer; }
+  /* A card's evolution and hero: the crest behind its picture, the diamonds on it (crestHTML()) */
+  .cl-art, .cl-key { position: relative; flex-shrink: 0; width: 52px; height: 64px; }
+  .cl-art > img { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; transform: scale(1.14) translateY(3px); }
+  .crest { position: absolute; left: 0; top: -4px; width: 52px; height: 22px; pointer-events: none; }
+  .gem-key { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+  .cl-key { height: 22px; }
+  .cl-key .crest { top: 0; }
   .share-box { position: absolute; inset: 0; margin: auto; width: min(420px, calc(100vw - 24px)); height: fit-content; max-height: calc(100vh - 24px); overflow-y: auto; padding: 12px; background: var(--surface); }
   .share-box img { display: block; width: 100%; max-height: calc(100vh - 110px); object-fit: contain; }
   .share-box > div:last-child { display: flex; gap: 8px; margin-top: 10px; }
@@ -721,7 +744,6 @@
       </div>
       <input type="file" id="backup-file" accept=".json,application/json" style="display:none" onchange="importBackup(this)">
       <div style="position:relative">
-        <div id="saved-accounts" style="display:none;position:absolute;left:0;top:76px;z-index:50;background:var(--surface);padding:12px;width:280px;max-width:calc(100vw - 32px);box-shadow:0 8px 24px rgba(0,0,0,0.4)"></div>
         <div id="player-result"></div>
       </div>
     </div>
@@ -1076,7 +1098,7 @@ function updateCardTools(scope, shown) {
   const text = [...on, st.sort !== DEFAULT_CARD_SORT && `sorted by ${optLabel(CARD_SORT_OPTIONS, st.sort)}`].filter(Boolean).join(' · ');
   line.innerHTML = on.length || st.search
     ? `<span><b style="color:var(--text)">${shown}</b> card${shown === 1 ? '' : 's'}${text ? ` · ${text}` : ''}</span><button onclick="clearCardFilters('${scope}')">✕ Clear</button>`
-    : `<span>${st.cards.length} / ${allCards.length || st.cards.length} cards unlocked${text ? ` · ${text}` : ''}</span>`;
+    : `<span>${st.cards.length} / ${allCards.length || st.cards.length} cards unlocked${text ? ` · ${text}` : ''}${infoBtn(crestKeyHTML())}</span>`;
   const go = document.getElementById('fp-show');
   if (go) go.textContent = showCards(shown);
 }
@@ -1244,11 +1266,43 @@ function unownedCardEntries(rawCards) {
 
 // Greyed-out row for a card the player doesn't have yet, matching how the
 // Evolutions and Heroes tabs show locked items.
+// Its picture in the card list, marked like in the game: a crest behind the card's top,
+// purple for an evolution, gold for a hero, half and half for a card with both, with a
+// diamond each. Grey: the card has that form, but the player hasn't unlocked it
+// Colours measured in the game: crest edge, top, bottom, outline; diamond left, upper
+// right, lower right, frame
+const CREST = {
+  evo: ['#dbc0fe', '#693db9', '#41149e', '#2a0f6b', '#9012d5', '#d397e0', '#5b01ca', '#e9c98a'],
+  hero: ['#fffcb0', '#dfa021', '#c37018', '#7a430c', '#eaa324', '#f0e1a9', '#d46a01', '#e9c98a'],
+  evoOff: ['#b6b9c8', '#565a72', '#393b52', '#26283a', '#682392', '#7d3c9c', '#4d128f', '#696575'],
+  heroOff: ['#b6b9c8', '#565a72', '#393b52', '#26283a', '#7a591c', '#8b6c2f', '#71420f', '#777171'],
+};
+function crestHTML(forms) {   // [[kind, unlocked]], one or two
+  const two = forms.length === 2, col = ([k, on]) => CREST[on ? k : k + 'Off'];
+  const roof = two ? ['M6 21V6.500L26 1V21z', 'M26 1L46 6.500V21H26z'] : ['M6 21V6.500L26 1l20 5.500V21z'];
+  const edge = two ? ['M7 7.600L25.300 2.500', 'M26.700 2.500L45 7.600'] : ['M7 7.600L26 2.400l19 5.200'];
+  const label = forms.map(([k, on]) => `${k === 'evo' ? 'Evolution' : 'Hero'} ${on ? 'unlocked' : 'not unlocked'}`).join(', ');
+  // The lower half darker: two flat steps instead of a gradient, which would need an id per row
+  const back = forms.map((f, n) => { const c = col(f), x = n ? 26 : 6, w = two ? 20 : 40;
+    return `<path d="${roof[n]}" fill="${c[1]}"/><path d="M${x} 10.500h${w}V21H${x}z" fill="${c[2]}"/><path d="${edge[n]}" fill="none" stroke="${c[0]}" stroke-width="1.100"/><path d="${roof[n]}" fill="none" stroke="${c[3]}" stroke-width="1.200"/>`; }).join('');
+  const gems = forms.map((f, n) => { const c = col(f), x = two ? 17.500 + n * 17 : 26, y = 14, r = 5.400;
+    return `<path d="M${x} ${y - 7}l7 7-7 7-7-7z" fill="${c[7]}" stroke="#3b2413" stroke-width="1"/><path d="M${x} ${y - r}v${2 * r}l${-r} ${-r}z" fill="${c[4]}"/><path d="M${x} ${y - r}l${r} ${r}h${-r}z" fill="${c[5]}"/><path d="M${x} ${y}h${r}l${-r} ${r}z" fill="${c[6]}"/>`; }).join('');
+  const svg = (cls, body) => `<svg class="crest ${cls}" viewBox="0 0 52 22" ${cls === 'cr-gem' ? 'aria-hidden="true"' : `role="img" aria-label="${label}"`}>${body}</svg>`;
+  return [svg('cr-back', back), svg('cr-gem', gems)];
+}
+const cardListArtHTML = c => {
+  const cat = allCards.find(x => x.id === c.id) || c;
+  const forms = [hasEvoForm(cat) && ['evo', ownsEvo(c)], hasHeroForm(cat) && ['hero', ownsHero(c)]].filter(Boolean);
+  const [back, gem] = forms.length ? crestHTML(forms) : ['', ''];
+  return `<div class="cl-art">${back}${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="${esc(c.name)}" loading="lazy" decoding="async">` : ''}${gem}</div>`;
+};
+const crestKeyHTML = () => '<div class="gem-key">' + [[[['evo', true]], 'Evolution unlocked'], [[['hero', true]], 'Hero unlocked'], [[['evo', true], ['hero', true]], 'Both unlocked'], [[['evo', false], ['hero', false]], 'Not unlocked yet']]
+  .map(([f, t]) => `<span class="cl-key">${crestHTML(f).join('')}</span><span>${t}</span>`).join('') + '</div>';
 function unownedCardRowHTML(c) {
   return `<div style="background:var(--surface);padding:12px;margin-bottom:8px;opacity:0.35;filter:grayscale(1)">
     <div class="flex-between">
       <div style="display:flex;align-items:center;gap:10px" data-card="${esc(c.name)}">
-        ${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
+        ${cardListArtHTML(c)}
         <div>
           <span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}<span class="cp-go">›</span></span><br>
           <span style="font-size:11px;color:${RARITY_COLOR[c.r]||'var(--muted)'}">${c.r.charAt(0).toUpperCase()+c.r.slice(1)}</span>
@@ -1594,7 +1648,7 @@ let _menuWidth = innerWidth;
 window.addEventListener('resize', () => {
   if (innerWidth !== _menuWidth) { _menuWidth = innerWidth; closeTabMenu(); return; }
   const m = _tabMenu?.firstElementChild;
-  if (m) m.style.maxHeight = `${innerHeight - m.getBoundingClientRect().top - 12}px`;
+  if (m?.matches('.tab-menu')) m.style.maxHeight = `${innerHeight - m.getBoundingClientRect().top - 12}px`;
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTabMenu(); });
 
@@ -1632,7 +1686,8 @@ function attachTabSwipe(container, getButtons, activate) {
 function swipeBlocked(el, root) {
   for (let n = el; n && n !== root; n = n.parentElement) {
     if (n.matches?.('.tab-row')) return false;
-    if (n.matches?.('input, textarea, select, svg[onpointermove], .tab-bar:not(.tab-row .tab-bar), .filter-bar')) return true;
+    // A field being typed in keeps its own dragging; one that's only passed over doesn't
+    if (n.matches?.('input[type="range"], svg[onpointermove], .filter-bar') || (n === document.activeElement && n.matches('input, textarea, select'))) return true;
     if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
   }
   return false;
@@ -2021,19 +2076,18 @@ function removeAccount(tag, ev) {
 let _accountsEditMode = false;
 function toggleAccountsMenu(ev) {
   if (ev) ev.stopPropagation();
-  const wrap = document.getElementById('saved-accounts');
-  if (!wrap) return;
-  const opening = wrap.style.display === 'none' || !wrap.style.display;
-  if (opening) _accountsEditMode = false;  // always start in normal mode
-  // Drop down just below the profile header — wherever it is, since it stays
-  // pinned while scrolling — however tall its info line wraps
-  const head = document.querySelector('#player-result .ph-head');
-  if (opening && head) {
-    const r = head.getBoundingClientRect();
-    Object.assign(wrap.style, { position: 'fixed', top: (r.bottom + 4) + 'px', left: r.left + 'px' });
-  }
-  wrap.style.display = opening ? 'block' : 'none';
-  if (opening) renderSavedAccounts();
+  if (document.getElementById('saved-accounts')) return closeTabMenu();
+  removeTabMenu();
+  _accountsEditMode = false;  // always start in normal mode
+  // A box in the middle, the app behind it dimmed. Closed by Back, ✕ or a tap beside it
+  const back = document.createElement('div');
+  back.className = 'tab-menu-back acc-back';
+  back.innerHTML = '<div id="saved-accounts" role="dialog" aria-modal="true" aria-label="Accounts and settings"></div>';
+  back.addEventListener('click', e => { if (e.target === back) closeTabMenu(); });
+  document.body.appendChild(back);
+  _tabMenu = back;
+  pushNav({ tabMenu: true });
+  renderSavedAccounts();
 }
 function toggleAccountsEdit(ev) {
   if (ev) ev.stopPropagation();
@@ -2049,56 +2103,41 @@ function renderSavedAccounts() {
   const list = getSavedAccounts();
   const current = localStorage.getItem('cr_player_tag');
   const shown = window._currentProfile?.data;
+  const sec = (title, note, body) => `<section><h4>${title}${note ? `<small>${note}</small>` : ''}</h4>${body}</section>`;
   wrap.innerHTML = `
-    ${shown ? `
-    <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Link to ${esc(shown.name)}'s profile</div>
-    <div class="flex-row" style="margin-bottom:10px">
-      <button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="copyAppLink(event,'player','${esc(shown.tag)}')">\ue01f Copy link</button>
-      ${navigator.share ? `<button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="shareAppLink(event,'player','${esc(shown.tag)}')">\ue02e Share</button>` : ''}
-    </div>
-    <div style="border-top:1px solid var(--border);margin:0 0 10px"></div>` : ''}
-    ${list.length ? `
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-      <span class="card-h" style="margin:0">Accounts</span>
-      <span onclick="toggleAccountsEdit(event)" style="cursor:pointer;font-size:14px;opacity:${_accountsEditMode?1:0.6}" title="Edit accounts &amp; export">\ue02f</span>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="acc-top"><h2>Accounts &amp; settings</h2><button class="ph-icon" onclick="closeTabMenu()" aria-label="Close">✕</button></div>
+    ${sec('Accounts', '', `
       ${list.map(a => `
-        <span onclick="${_accountsEditMode ? '' : `loadPlayer('${a.tag}');toggleAccountsMenu(event)`}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:${_accountsEditMode?'default':'pointer'};background:${a.tag===current?'var(--lime)':'var(--surface2)'};color:${a.tag===current?'var(--ink)':'var(--text)'};border:1px solid var(--border);border-radius:3px;padding:7px 10px;font-size:13px">
-          <span style="min-width:0;display:flex;flex-direction:column">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${esc(a.name)}</span>
-            <span style="font-size:11px;font-family:monospace;opacity:0.7">${esc(a.tag)}</span>
-          </span>
-          ${_accountsEditMode ? `<span onclick="removeAccount('${a.tag}',event)" style="color:var(--red);font-weight:700;padding:0 4px;flex-shrink:0;cursor:pointer" title="Remove">\ue030</span>` : ''}
-        </span>`).join('')}
-    </div>
-    <div style="border-top:1px solid var(--border);margin:12px 0 10px"></div>` : ''}
-    <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Add an account or look up a player</div>
-    <div class="flex-row">
-      <input type="text" id="account-tag-input" placeholder="#ABC123" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter')menuLookup()">
-      <button class="btn btn-primary btn-sm" onclick="menuLookup()">Go</button>
-    </div>
-    <div style="border-top:1px solid var(--border);margin:12px 0 10px"></div>
-    <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Theme</div>
-    <div class="seg" style="margin-bottom:0">
-      ${[['auto', 'Auto'], ['light', '\ue032 Light'], ['dark', '\ue031 Dark']].map(([v, l]) => `<button class="${themeChoice() === v ? 'active' : ''}" onclick="setTheme('${v}', event)">${l}</button>`).join('')}
-    </div>
-    <div style="border-top:1px solid var(--border);margin:12px 0 10px"></div>
-    <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Backup: accounts, friends, deck, matchup, trophy &amp; progress history</div>
-    <div class="flex-row">
-      <button class="btn btn-secondary btn-sm" style="flex:1" onclick="exportBackup()">\ue034 Save</button>
-      <button class="btn btn-secondary btn-sm" style="flex:1" onclick="document.getElementById('backup-file').click()">\ue02d Restore</button>
-    </div>
-    <div style="border-top:1px solid var(--border);margin:12px 0 10px"></div>
-    ${syncMenuHTML()}
-    ${_accountsEditMode && window._currentProfile?.data ? `
-    <div style="border-top:1px solid var(--border);margin:12px 0 10px"></div>
-    <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Export ${esc(window._currentProfile.data.name)} as a spreadsheet (CSV)</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
-      <button class="btn btn-secondary btn-sm" style="justify-content:center;padding:6px 4px" onclick="exportCSV('battles', event)">\ue001 Battles</button>
-      <button class="btn btn-secondary btn-sm" style="justify-content:center;padding:6px 4px" onclick="exportCSV('decks', event)">\ue007 Decks</button>
-      <button class="btn btn-secondary btn-sm" style="justify-content:center;padding:6px 4px" onclick="exportCSV('opponents', event)">\ue00d Opp. cards</button>
-    </div>` : ''}`;
+        <div class="acc-row${a.tag === current ? ' on' : ''}">
+          <button ${_accountsEditMode ? 'disabled' : ''} onclick="closeTabMenu();loadPlayer('${a.tag}')"><b>${esc(a.name)}</b><small>${esc(a.tag)}</small></button>
+          ${_accountsEditMode ? `<button class="acc-del" onclick="removeAccount('${a.tag}',event)" aria-label="Remove ${esc(a.name)}">\ue030</button>` : a.tag === current ? '<span>\ue037</span>' : ''}
+        </div>`).join('')}
+      <div class="flex-row">
+        <input type="text" id="account-tag-input" placeholder="Add or look up #TAG" aria-label="Add an account or look up a player" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter')menuLookup()">
+        <button class="btn btn-primary btn-sm" onclick="menuLookup()">Go</button>
+      </div>
+      ${list.length ? `<button class="acc-edit" onclick="toggleAccountsEdit(event)">${_accountsEditMode ? 'Done' : '\ue03a Edit accounts'}</button>` : ''}`)}
+    ${shown ? sec('Share profile', esc(shown.name), `
+      <div class="flex-row">
+        <button class="btn btn-secondary btn-sm" onclick="copyAppLink(event,'player','${esc(shown.tag)}')">\ue01f Copy link</button>
+        ${navigator.share ? `<button class="btn btn-secondary btn-sm" onclick="shareAppLink(event,'player','${esc(shown.tag)}')">\ue02e Share</button>` : ''}
+      </div>`) : ''}
+    ${sec('Theme', '', `
+      <div class="seg" style="margin-bottom:0">
+        ${[['auto', 'Auto'], ['light', '\ue032 Light'], ['dark', '\ue031 Dark']].map(([v, l]) => `<button class="${themeChoice() === v ? 'active' : ''}" onclick="setTheme('${v}', event)">${l}</button>`).join('')}
+      </div>`)}
+    ${syncMenuHTML(sec)}
+    ${sec('Backup', 'accounts, friends and all saved history', `
+      <div class="flex-row">
+        <button class="btn btn-secondary btn-sm" onclick="exportBackup()">\ue034 Save</button>
+        <button class="btn btn-secondary btn-sm" onclick="document.getElementById('backup-file').click()">\ue02d Restore</button>
+      </div>`)}
+    ${shown ? sec('Export', 'spreadsheet (CSV)', `
+      <div class="flex-row">
+        <button class="btn btn-secondary btn-sm" onclick="exportCSV('battles', event)">Battles</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportCSV('decks', event)">Decks</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportCSV('opponents', event)">Opp. cards</button>
+      </div>`) : ''}`;
 }
 
 // ── CSV export of the loaded profile: the battle log, the saved deck history and
@@ -2204,7 +2243,7 @@ window.importBackup = async function(input) {
   const when = b.savedAt ? new Date(b.savedAt).toLocaleString() : 'an unknown date';
   if (!confirm(`Restore the backup from ${when}?\n\nThis replaces the accounts, friends and deck history on this device.`)) return;
   BACKUP_KEYS.forEach(k => typeof b.data[k] === 'string' ? localStorage.setItem(k, b.data[k]) : localStorage.removeItem(k));
-  document.getElementById('saved-accounts').style.display = 'none';
+  closeTabMenu();
   renderSavedAccounts();
   const tag = localStorage.getItem('cr_player_tag');
   if (tag) loadPlayer(tag, { quiet: tag === window._currentProfile?.data?.tag });
@@ -2395,29 +2434,28 @@ window.syncOff = function(ev) {
   saveSyncCfg({});
   renderSavedAccounts();
 };
-function syncMenuHTML() {
+function syncMenuHTML(sec) {
   const c = syncCfg();
-  const head = `<div style="font-size:11px;color:var(--muted);margin-bottom:6px">\ue02c Sync between phones</div>`;
-  if (!c.code) return `${head}
+  if (!c.code) return sec('Sync between phones', '', `
     <div class="flex-row">
-      <button class="btn btn-secondary btn-sm" style="flex:1" onclick="syncSetup(event)">Turn on</button>
-      <button class="btn btn-secondary btn-sm" style="flex:1" onclick="syncEnterCode(event)">\ue020 I have a code</button>
-    </div>`;
+      <button class="btn btn-secondary btn-sm" onclick="syncSetup(event)">Turn on</button>
+      <button class="btn btn-secondary btn-sm" onclick="syncEnterCode(event)">\ue020 I have a code</button>
+    </div>`);
   const when = _syncing ? 'syncing…' : c.at ? `synced ${formatAgo(c.at)}` : 'not synced yet';
-  return `${head}
-    <div style="font-size:12px;margin-bottom:6px">${when} · about once a week${c.err && (c.tried || 0) > (c.at || 0) ? ` <span class="text-red">· last try failed</span>` : ''}</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
-      <button class="btn btn-secondary btn-sm" style="justify-content:center;padding:6px 4px" onclick="syncManual(event)" ${_syncing ? 'disabled' : ''}>\ue011 Now</button>
-      <button class="btn btn-secondary btn-sm" style="justify-content:center;padding:6px 4px" onclick="showSyncCode(event)">\ue020 Code</button>
-      <button class="btn btn-secondary btn-sm" style="justify-content:center;padding:6px 4px" onclick="syncOff(event)">Off</button>
-    </div>`;
+  return sec('Sync between phones', `${when} · about once a week${c.err && (c.tried || 0) > (c.at || 0) ? ' · <span class="text-red">last try failed</span>' : ''}`, `
+    <div class="flex-row">
+      <button class="btn btn-secondary btn-sm" onclick="syncManual(event)" ${_syncing ? 'disabled' : ''}>\ue011 Now</button>
+      <button class="btn btn-secondary btn-sm" onclick="showSyncCode(event)">\ue020 Code</button>
+      <button class="btn btn-secondary btn-sm" onclick="syncOff(event)">Off</button>
+    </div>`);
 }
 const formatAgo = t => { const m = (Date.now() - t) / 6e4; return m < 1 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} day${Math.round(m / 1440) === 1 ? '' : 's'} ago`; };
 window.menuLookup = function() {
   const input = document.getElementById('account-tag-input');
   if (!normalizeTag(input?.value)) return;
-  document.getElementById('saved-accounts').style.display = 'none';
-  loadPlayer(input.value);
+  const tag = input.value;
+  closeTabMenu();
+  loadPlayer(tag);
 };
 // Saved accounts as one-tap chips on the start card, so a failed lookup or a
 // fresh start never strands you without a way back to an account.
@@ -2435,14 +2473,6 @@ function showLookupStart(on) {
   const el = document.getElementById('lookup-start');
   if (el) el.style.display = on ? '' : 'none';
 }
-// Close the accounts dropdown when clicking elsewhere
-document.addEventListener('click', e => {
-  const wrap = document.getElementById('saved-accounts');
-  if (wrap && wrap.style.display === 'block' && !wrap.contains(e.target) && !e.target.closest('.ph-name')) {
-    wrap.style.display = 'none';
-  }
-});
-
 // ── Friends (up to 50, stored in localStorage) ──
 const MAX_FRIENDS = 50;
 function getFriends() {
@@ -2909,7 +2939,7 @@ function friendRenderCards() {
     return `<div style="background:var(--surface);padding:12px;margin-bottom:8px">
       <div class="flex-between mb8" data-card="${esc(c.name)}">
         <div style="display:flex;align-items:center;gap:10px">
-          ${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
+          ${cardListArtHTML(c)}
           <div><span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}<span class="cp-go">›</span></span><br><span style="font-size:11px;color:${RARITY_COLOR[c.r]||'var(--muted)'}">${c.r.charAt(0).toUpperCase()+c.r.slice(1)}</span>${stars}</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
@@ -6495,7 +6525,7 @@ function renderCards() {
     return `<div style="background:var(--surface);padding:12px;margin-bottom:8px">
       <div class="flex-between mb8" data-card="${esc(c.name)}">
         <div style="display:flex;align-items:center;gap:10px">
-          ${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
+          ${cardListArtHTML(c)}
           <div>
             <span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}<span class="cp-go">›</span></span><br>
             <span style="font-size:11px;color:${RARITY_COLOR[c.r]||'var(--muted)'}">${c.r.charAt(0).toUpperCase()+c.r.slice(1)}</span>
@@ -12429,11 +12459,22 @@ document.addEventListener('visibilitychange', () => {
 });
 renderSavedAccounts();
 
-attachTabSwipe(document.getElementById('player-result'),
-  () => [...document.querySelectorAll('#player-result .tab-btn[data-tab]')], b => switchTab(b.dataset.tab));
-attachTabSwipe(document.getElementById('meta-result'),
-  () => [...document.querySelectorAll('#meta-result .tab-btn[data-mtab]')], b => setMetaView(b.dataset.mtab));
-attachTabSwipe(document.getElementById('news-result'), () => [...document.querySelectorAll('#news-seg button')], b => b.click());
+// Every screen with parts next to each other: the buttons to walk along, in order.
+// On the whole scroller, so the empty space under a short list counts too
+const upParts = () => [...document.querySelectorAll('#up-seg button')];
+const SWIPES = {
+  lookup: () => [...document.querySelectorAll('#player-result .tab-btn[data-tab]')],
+  meta: () => [...document.querySelectorAll('#meta-result .tab-btn[data-mtab]')],
+  news: () => [...document.querySelectorAll('#news-seg button')],
+  calc: upParts, deckup: upParts,
+  // A clan's own tabs first, then on to Leaderboards and Tournament
+  clan: () => {
+    const views = [...document.querySelectorAll('#clan-seg button')], tabs = [...document.querySelectorAll('#clan-tabs .tab-btn')];
+    return _clanView === 'clan' && tabs.length ? [...tabs, ...views.slice(1)] : views;
+  },
+};
+attachTabSwipe(document.getElementById('content'), () => SWIPES[currentScreen]?.() || [],
+  b => b.dataset.tab ? switchTab(b.dataset.tab) : b.dataset.mtab ? setMetaView(b.dataset.mtab) : b.click());
 attachTabSwipe(document.getElementById('friend-modal-body'),
   () => [...document.querySelectorAll('#friend-modal-body .tab-btn[data-ftab]')], b => friendTab(b.dataset.ftab));
 
@@ -12477,7 +12518,7 @@ const PULL_AT = 74;
   const done = () => { busy = false; place(-50, true); tile.classList.remove('go'); };
   sc.addEventListener('touchstart', e => {
     on = !busy && e.touches.length === 1 && currentScreen === 'lookup' && sc.scrollTop <= 0 && !_tabMenu && !!window._currentProfile
-      && !e.target.closest('input, select, svg[onpointermove], #saved-accounts, .link-pop');
+      && !e.target.closest('input, select, svg[onpointermove], .link-pop');
     [x0, y0, d] = [e.touches[0].clientX, e.touches[0].clientY, 0];
   }, { passive: true });
   sc.addEventListener('touchmove', e => {
