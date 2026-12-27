@@ -127,12 +127,14 @@ def tower(): return U(P((9.6, 1), (14.4, 1), (14.4, 3.4), (9.6, 3.4)), P((6, 4.6
 def image(): return FRAME(2, 3.5, 20, 17, 2.4, 4) | P((5, 18), (10, 10.5), (13, 14.4), (15, 12), (19, 18)) | C(15.6, 8.6, 1.7)
 def chest(): return U(P((4.6, 4), (19.4, 4), (22, 10.4), (14.8, 10.4), (14.8, 9), (9.2, 9), (9.2, 10.4), (2, 10.4)), P((2, 12), (9.2, 12), (9.2, 15.4), (14.8, 15.4), (14.8, 12), (22, 12), (22, 21), (2, 21)), R(10.6, 10.4, 2.8, 3.6))
 
+def smile():  # emotes: a face in a speech bubble
+    return U(C(12, 10.8, 9.8), P((4.2, 15), (11, 19.5), (3, 23))) - U(C(8.4, 8.6, 1.7), C(15.6, 8.6, 1.7), arc(12, 10.8, 5, 20, 160, 2.2))
 def card(): return cut(4.5, 1.5, 15, 21, 4) - P((12, 6.4), (16, 12), (12, 17.6), (8, 12))
 
 NAMES = ['swords', 'trophy', 'coin', 'search', 'medal', 'starI', 'cards', 'shield', 'copy', 'crown', 'globe', 'drop', 'target', 'calc', 'up', 'down', 'refresh', 'trend', 'fall', 'flag',
          'scales', 'bolt', 'person', 'helmet', 'calendar', 'boat', 'burst', 'pause', 'warn', 'bars', 'link', 'key', 'pair', 'plus', 'puzzle', 'gem', 'flame', 'castle', 'clock', 'hourglass',
          'pad', 'people', 'reset', 'cloud', 'folder', 'share', 'gear', 'trash', 'moon', 'sun', 'arrow', 'save', 'road', 'layers', 'check', 'lock', 'unlock', 'pencil', 'ticket', 'bug',
-         'swap', 'box_', 'wrench', 'zz', 'compass', 'rocket', 'versus', 'skull', 'signal', 'dot', 'tower', 'image', 'chest', 'card']
+         'swap', 'box_', 'wrench', 'zz', 'compass', 'rocket', 'versus', 'skull', 'signal', 'dot', 'tower', 'image', 'chest', 'card', 'smile']
 CODE = {n: 0xE001 + i for i, n in enumerate(NAMES)}
 
 def font():
