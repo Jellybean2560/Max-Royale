@@ -12943,10 +12943,11 @@ const SWIPES = {
   news: () => [...document.querySelectorAll('#news-seg button')],
   calc: upParts, deckup: upParts,
   guide: () => [...document.querySelectorAll('#guide-seg button')],
-  // A clan's own tabs first, then on to Leaderboards and Tournament; not to Friends (no swiping there)
+  friends: () => [...document.querySelectorAll('#screen-friends .social-seg button')],
+  // Friends, a clan's own tabs, then on to Leaderboards and Tournament
   clan: () => {
-    const views = [...document.querySelectorAll('#clan-seg button')].slice(1), tabs = [...document.querySelectorAll('#clan-tabs .tab-btn')];
-    return _clanView === 'clan' && tabs.length ? [...tabs, ...views.slice(1)] : views;
+    const views = [...document.querySelectorAll('#clan-seg button')], tabs = [...document.querySelectorAll('#clan-tabs .tab-btn')];
+    return _clanView === 'clan' && tabs.length ? [views[0], ...tabs, ...views.slice(2)] : views;
   },
 };
 attachTabSwipe(document.getElementById('content'), () => SWIPES[currentScreen]?.() || [],
