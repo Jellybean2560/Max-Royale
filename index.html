@@ -4206,14 +4206,6 @@ function buildSuggestedOutput(ctx) {
 // The Tower Troops row of the planner ('p', 'f') and Compare's Road to Level ('cmp') folds out to the
 // rarities there are among them, like the cards' rows
 const troopRarities = list => RARITY_ORDER_KEYS.filter(r => list.some(c => (c.rarity || 'common').toLowerCase() === r));
-// A rarity's row in the whole account's plan: those cards in the Cards tab
-window.openCardsOfRarity = function(scope, r) {
-  goLink(scope === 'f');
-  ovGo(scope, 'cards', 'all');
-  if (scope === 'f') { friendSetCard(r, 'rarity'); return; }
-  _cardRarity = r;
-  renderCards();
-};
 const _troopsOpen = {}, troopArrow = k => `<span style="margin-left:6px;color:var(--muted)">${_troopsOpen[k] ? '▴' : '▾'}</span>`;
 const troopFoldAttrs = k => ` role="button" tabindex="0" aria-expanded="${!!_troopsOpen[k]}" onclick="toggleTroops('${k}')" onkeydown="if(event.key==='Enter')this.click()"`;
 window.toggleTroops = function(k) {
@@ -4243,12 +4235,12 @@ function buildPlanOutput(ctx) {
   // Tower troops cost the same per level as a card of their rarity; a row of their own, not in a deck's plan
   const troops = buildPlanSummary(troopCards, target);
   sum.totalNeeded += troops.totalNeeded; sum.totalGold += troops.totalGold;
-  const rows = [...RARITY_ORDER_KEYS.map(r => [sum.byR[r], RARITY_DISPLAY_NAME[r], RARITY_COLOR_MAP[r], titleSuffix ? '' : r]),
-    [{ needed: troops.totalNeeded, gold: troops.totalGold }, 'Tower Troops', 'var(--text)']].map(([v, name, color, link]) => {
+  const rows = [...RARITY_ORDER_KEYS.map(r => [sum.byR[r], RARITY_DISPLAY_NAME[r], RARITY_COLOR_MAP[r]]),
+    [{ needed: troops.totalNeeded, gold: troops.totalGold }, 'Tower Troops', 'var(--text)']].map(([v, name, color]) => {
     if (v.needed === 0 && v.gold === 0) return '';
     const fold = name === 'Tower Troops';
-    return `<div class="stat-row"${fold ? troopFoldAttrs(ctx.scope) : link ? ` role="button" tabindex="0" title="Show these cards" onclick="openCardsOfRarity('${ctx.scope}','${link}')" onkeydown="if(event.key==='Enter')this.click()"` : ''}>
-      <span class="stat-label" style="color:${color};font-weight:600">${name}${fold ? troopArrow(ctx.scope) : link ? '<span class="cp-go">›</span>' : ''}</span>
+    return `<div class="stat-row"${fold ? troopFoldAttrs(ctx.scope) : ''}>
+      <span class="stat-label" style="color:${color};font-weight:600">${name}${fold ? troopArrow(ctx.scope) : ''}</span>
       <span style="display:flex;gap:12px;align-items:center;font-size:13px"><span class="text-need">+${fmtNum(v.needed)}</span><span class="text-accent">${fmtNum(v.gold)} \ue003</span></span>
     </div>${fold && _troopsOpen[ctx.scope] ? troopRarities(troopCards).map(r => {
       const x = troops.byR[r];
