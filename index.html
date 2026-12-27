@@ -552,7 +552,11 @@
   /* Checklists of emotes and banner items: tiles to tick, a bar per year */
   .tk-y { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 0 8px; padding-left: 10px; border-left: 4px solid var(--lime); font: italic 800 24px/1 var(--fd); }
   .tk-sec:first-child .tk-y { margin-top: 4px; }
-  .tk-y span { font: 500 16px/1 var(--fd); color: var(--muted); }
+  .tk-y { gap: 10px; }
+  .tk-y span { margin-left: auto; font: 500 16px/1 var(--fd); color: var(--muted); white-space: nowrap; }
+  .tk-y button { padding: 7px 10px; margin: -7px 0; border: none; border-radius: 3px; background: var(--surface2); color: var(--accent); font: 600 16px/1 var(--fd); white-space: nowrap; cursor: pointer; }
+  #tick-undo { position: fixed; z-index: 90; left: 16px; right: 16px; bottom: calc(var(--nav-h) + 12px); display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 4px 16px; border-radius: 3px; background: var(--lime); color: var(--ink); font: 700 18px/1.2 var(--fd); }
+  #tick-undo button { padding: 10px 14px; border: none; border-radius: 3px; background: var(--ink); color: var(--lime); font: 700 18px/1 var(--fd); cursor: pointer; }
   .tk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .tk-grid.frame { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .tk-grid.deco { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -702,6 +706,12 @@
   .member-item { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; background: var(--surface); margin-bottom: 6px; }
   .member-name { font-family: var(--fd); font-weight: 700; font-size: 19px; line-height: 1.2; }
   .member-role { font-size: 12px; color: var(--muted); text-transform: capitalize; }
+  .mb { gap: 6px; padding: 9px 11px; }
+  .mb > :first-child { min-width: 0; overflow: hidden; overflow-wrap: anywhere; }
+  .mb .facts { font-size: 12px; color: var(--muted); margin-left: -11px; }
+  .mb .facts > span { padding-left: 11px; }
+  .mb .facts > span::before { left: 3px; }
+  .mb .member-stats { flex-shrink: 0; white-space: nowrap; line-height: 1.2; }
   .member-stats { text-align: right; font-family: var(--fd); font-size: 17px; }
 
   /* ── Sort / Filter bar ── */
@@ -1508,7 +1518,7 @@ function goTo(name) {
     sc.scrollTop = 0;  // instant — smooth scrolling proved unreliable (see revealTab)
     return;
   }
-  _screenScroll[currentScreen] = sc.scrollTop;
+  _screenScroll[currentScreen] = sc.scrollTop; hideTickUndo();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('screen-' + name).classList.add('active');
@@ -4076,14 +4086,14 @@ function renderUpgradePlanner(ctx) {
   const { data, scope } = ctx;
 
   // Detect the lowest display level so the dropdown only shows meaningful targets
-  const allDisp = (data.cards||[]).map(c => toDisplayLevel((c.rarity||'common').toLowerCase(), c.level));
+  const allDisp = [...(data.cards || []), ...planTroops(data)].map(c => toDisplayLevel((c.rarity||'common').toLowerCase(), c.level));
   const minDisp = allDisp.length ? Math.min(...allDisp) : 1;
   const lowestTarget = Math.min(minDisp + 1, MAX_LEVEL);
 
   const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">Upgrade Planner${infoBtn(`Cards &amp; gold needed by rarity to reach your target level`)}</h3>
+      <h3 style="margin-bottom:6px">Upgrade Planner${infoBtn(`Cards &amp; gold needed by rarity to reach your target level. The whole account includes tower troops; a deck is its eight cards.`)}</h3>
       <div class="plan-row">
         ${planPickHTML(ctx, 'plan', ctx.planMode, v => setPlanMode(scope, v))}
         <select onchange="setPlanTarget('${scope}', this.value)" style="${selStyle}">
@@ -4176,6 +4186,7 @@ function buildSuggestedOutput(ctx) {
       <span class="${deficit ? 'text-need' : 'sb-win'}">${deficit ? `${fmtNum(deficit)} short` : 'ready'}</span></div>`;
   }).join('')}</div>${win ? '<div style="font-size:11px;color:var(--muted);margin-top:6px">% = win rate with top players, last 7 days</div>' : ''}`;
 }
+const planTroops = data => (data.supportCards || []).map(c => ({ ...c, rarity: c.rarity || 'legendary' }));
 function buildPlanOutput(ctx) {
   const data = ctx.data;
   if (!data) return '';
@@ -4190,11 +4201,14 @@ function buildPlanOutput(ctx) {
   }
   const target = ctx.planTarget;
   const sum = buildPlanSummary(cards, target);
-  const rows = RARITY_ORDER_KEYS.map(r => {
-    const v = sum.byR[r];
+  // Tower troops cost the same per level as a card of their rarity; a row of their own, not in a deck's plan
+  const troops = buildPlanSummary(titleSuffix ? [] : planTroops(data), target);
+  sum.totalNeeded += troops.totalNeeded; sum.totalGold += troops.totalGold;
+  const rows = [...RARITY_ORDER_KEYS.map(r => [sum.byR[r], RARITY_DISPLAY_NAME[r], RARITY_COLOR_MAP[r]]),
+    [{ needed: troops.totalNeeded, gold: troops.totalGold }, 'Tower Troops', 'var(--text)']].map(([v, name, color]) => {
     if (v.needed === 0 && v.gold === 0) return '';
     return `<div class="stat-row">
-      <span class="stat-label" style="color:${RARITY_COLOR_MAP[r]};font-weight:600">${RARITY_DISPLAY_NAME[r]}</span>
+      <span class="stat-label" style="color:${color};font-weight:600">${name}</span>
       <span style="display:flex;gap:12px;align-items:center;font-size:13px"><span class="text-need">+${fmtNum(v.needed)}</span><span class="text-accent">${fmtNum(v.gold)} \ue003</span></span>
     </div>`;
   }).filter(Boolean).join('');
@@ -6447,7 +6461,7 @@ function renderOverview(data, battles, scope = 'p') {
       </div>
     </div>
 
-    ${!missing && maxedCount === totalInGame ? `<div class="sbx sb"><b>Every card is level ${MAX_LEVEL}.</b> <small>Nothing left to upgrade.</small></div>` : (() => {
+    ${!missing && maxedCount === totalInGame ? `<div class="sbx sb"><b>Every card is level ${MAX_LEVEL}.</b> <small>${troopMaxed < troopEnriched.length ? 'Only tower troops are left to upgrade.' : 'Nothing left to upgrade.'}</small></div>${troopMaxed < troopEnriched.length ? renderUpgradePlanner(makePlanCtx(scope, data, planDeckOptions(data, battles, scope), battles)) : ''}` : (() => {
       // Suggested Upgrades — scoped to whole account or a specific recent deck.
       const ctx = makePlanCtx(scope, data, planDeckOptions(data, battles, scope), battles);
       if (_upsView[scope] === 'win') loadMeta();
@@ -7185,13 +7199,53 @@ function tickFilter(kind, f, more) {
 }
 const tickYears = kind => ['Year', 'year', Object.fromEntries([['', 'All'], ...[...new Set(tickItems(kind).map(e => e.y))].filter(Boolean).sort((a, b) => b - a).map(y => [`y${y}`, String(y)])])];
 const tickHave = ['Ticked', 'have', { '': 'All', yes: 'I have it', no: 'Not yet' }];
+// A year at once: every item the filters leave of it, also those behind Show more. The line at
+// the bottom puts back what it was, also when the list no longer shows them ("Not yet")
+const _tickYears = {}, tickYearText = all => all ? 'Untick all' : 'Tick all';
+let _tickUndo = null, _tickUndoT = 0;
+function setTicks(kind, tag, change) {
+  const { key } = TICKS[kind];
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(key) || '{}'); } catch(e) {}
+  change(s[tag] = s[tag] || {});
+  try { localStorage.setItem(key, JSON.stringify(s)); } catch(e) {}
+}
+window.tickYear = function(kind, y) {
+  const { tag } = listState(kind, 'p'), ids = _tickYears[kind]?.[y] || [], got = ticksGot(kind);
+  if (!tag || !ids.length) return;
+  const off = ids.every(id => got[id]), was = ids.filter(id => off || !got[id]).map(id => [id, got[id]]), now = Date.now();
+  setTicks(kind, tag, g => { for (const [id] of was) if (off) delete g[id]; else g[id] = now; });
+  drawAfterTicks(kind);
+  hideTickUndo();
+  _tickUndo = { kind, tag, was };
+  const el = document.createElement('div');
+  el.id = 'tick-undo';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<span>${fmtNum(was.length)} ${off ? 'unticked' : 'ticked'}</span><button onclick="undoTicks()">Undo</button>`;
+  document.body.appendChild(el);
+  _tickUndoT = setTimeout(hideTickUndo, 10000);
+};
+function hideTickUndo() { clearTimeout(_tickUndoT); document.getElementById('tick-undo')?.remove(); _tickUndo = null; }
+window.undoTicks = function() {
+  const u = _tickUndo;
+  hideTickUndo();
+  if (!u) return;
+  setTicks(u.kind, u.tag, g => { for (const [id, at] of u.was) if (at) g[id] = at; else delete g[id]; });
+  drawAfterTicks(u.kind);
+};
+function drawAfterTicks(kind) {
+  const c = document.getElementById('content'), y = c.scrollTop;
+  redrawList(kind, 'p');
+  c.scrollTop = y;
+}
 function drawTickList(kind, list, st, cls) {
   const t = TICKS[kind], got = ticksGot(kind), now = [st.q, st.have, st.year, st.how, st.sort, cls].join('|');
   if (st.at !== now || !st.shown) { st.at = now; st.shown = t.page; }
   const years = new Map();
   for (const e of list) { const y = years.get(e.y) || years.set(e.y, { n: 0, got: 0, tiles: [] }).get(e.y); y.n++; if (got[e.id]) y.got++; }
   for (const e of list.slice(0, st.shown)) years.get(e.y).tiles.push(tickTileHTML(kind, e, got[e.id]));
-  return `${[...years].filter(([, y]) => y.tiles.length).map(([y, x]) => `<section class="tk-sec"><div class="tk-y">${y || 'Before May 2023'}<span><b class="tk-n">${x.got}</b> / ${x.n} ticked</span></div><div class="tk-grid ${cls}">${x.tiles.join('')}</div></section>`).join('')}
+  _tickYears[kind] = Object.fromEntries([...years.keys()].map(y => [y, list.filter(e => e.y === y).map(e => e.id)]));
+  return `${[...years].filter(([, y]) => y.tiles.length).map(([y, x]) => `<section class="tk-sec"><div class="tk-y">${y || 'Before May 2023'}<span><b class="tk-n">${x.got}</b> / ${x.n}</span>${st.tag ? `<button onclick="tickYear('${kind}','${y}')">${tickYearText(x.got === x.n)}</button>` : ''}</div><div class="tk-grid ${cls}">${x.tiles.join('')}</div></section>`).join('')}
     ${list.length > st.shown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" onclick="moreTicks('${kind}')">Show more (${fmtNum(list.length - st.shown)})</button>` : ''}`;
 }
 function tickTileHTML(kind, e, on) {
@@ -7242,18 +7296,20 @@ const tickAll = (kind, list, info) => `<b id="${kind}-got" style="color:var(--te
 window.moreTicks = function(kind) { listState(kind, 'p').shown += TICKS[kind].page; redrawList(kind, 'p'); };
 // Ticks in place: the list stays as it is, also under "Not yet", so a wrong tap is easily undone
 window.tickItem = function(kind, id, btn) {
-  const { key } = TICKS[kind], { tag } = listState(kind, 'p');
+  const { tag } = listState(kind, 'p');
   if (!tag) return;  // no profile: the line on top says so
-  let s = {};
-  try { s = JSON.parse(localStorage.getItem(key) || '{}'); } catch(e) {}
-  const got = s[tag] = s[tag] || {}, on = !got[id];
-  if (on) got[id] = Date.now(); else delete got[id];
-  try { localStorage.setItem(key, JSON.stringify(s)); } catch(e) {}
+  hideTickUndo();
+  const on = !ticksGot(kind)[id];
+  setTicks(kind, tag, g => { if (on) g[id] = Date.now(); else delete g[id]; });
   btn.classList.toggle('on', on);
   btn.setAttribute('aria-pressed', on);
   const y = btn.closest('.tk-sec')?.querySelector('.tk-n'), n = document.getElementById(`${kind}-got`);
-  if (y) y.textContent = +y.textContent + (on ? 1 : -1);
-  if (n) n.textContent = fmtNum(Object.keys(got).length);
+  if (y) {
+    y.textContent = +y.textContent + (on ? 1 : -1);
+    const all = y.closest('.tk-y').querySelector('button');
+    if (all) all.textContent = tickYearText(y.parentElement.textContent.split(' / ').every((x, i, a) => x === a[0]));
+  }
+  if (n) n.textContent = fmtNum(Object.keys(ticksGot(kind)).length);
 };
 
 async function loadBadgesGrid() {
@@ -13017,16 +13073,14 @@ function memberRowsHTML(members, sort, highlightTag = '', markAway = false) {
     const seen = formatBattleTime(m.lastSeen);
     const away = markAway ? Math.floor(awayDays(m)) : 0, after = markAway ? awayAfter() : 0;
     return `
-    <div class="member-item" onclick="viewFriend('${esc(m.tag)}')" style="cursor:pointer${m.tag === highlightTag ? ';border-color:var(--accent)' : ''}">
+    <div class="member-item mb" onclick="viewFriend('${esc(m.tag)}')" style="cursor:pointer${m.tag === highlightTag ? ';border-color:var(--accent)' : ''}">
       <div>
-        <div class="member-name"><span style="color:var(--muted);font-size:12px">#${cur}</span> ${move} ${esc(m.name)}${markAway && away >= after ? ` <span class="badge" style="font-size:10px;padding:1px 6px;background:${away >= after * 2 ? 'rgba(231,76,60,.15)' : '#3d2f00'};color:${away >= after * 2 ? 'var(--red)' : 'var(--accent)'}">\ue040 ${away}d</span>` : ''}</div>
-        <div class="member-role">${roleLabel[m.role]||m.role} · ${m.tag}</div>
-        ${seen ? `<div style="color:var(--muted);font-size:11px;margin-top:2px">\ue027 ${seen}</div>` : ''}
+        <div class="member-name"><span style="color:var(--muted);font-size:12px">#${cur}</span> ${move} ${esc(m.name)}<span class="cp-go">›</span>${markAway && away >= after ? ` <span class="badge" style="font-size:10px;padding:1px 6px;background:${away >= after * 2 ? 'rgba(231,76,60,.15)' : '#3d2f00'};color:${away >= after * 2 ? 'var(--red)' : 'var(--accent)'}">\ue040 ${away}d</span>` : ''}</div>
+        <div class="facts"><span>${roleLabel[m.role]||m.role}</span><span>${seen}</span><span>${m.tag}</span></div>
       </div>
       <div class="member-stats">
         <div${m.trophies >= ROAD_END ? ' title="The clan list stops at 14,000; the profile shows the rest"' : ''}>\ue002 ${fmtNum(m.trophies)}${m.trophies >= ROAD_END ? '+' : ''}</div>
         <div style="color:var(--muted);font-size:12px">${fmtNum(m.donations)} donations</div>
-        <div style="color:var(--muted);font-size:15px;line-height:1.1">View profile ›</div>
       </div>
     </div>`;
   }).join('');
