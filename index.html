@@ -516,6 +516,11 @@
   .ks b { display: block; font: 700 14px/1.3 'MR Icons', var(--fd); color: var(--accent); white-space: nowrap; }
   .ks-row.no img { opacity: .55; }
   .ks-row.no b { color: var(--text); }
+  .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 10px 6px; }
+  .st-grid button { min-width: 0; padding: 0; border: none; background: none; color: var(--text); text-align: center; cursor: pointer; }
+  .st-grid img { display: block; width: 100%; height: 68px; object-fit: contain; }
+  .st-grid b { display: block; min-height: 19px; font: 700 15px/19px 'MR Icons', var(--fd); color: var(--accent); }
+  .st-grid small { display: block; overflow: hidden; font: 500 13px/1.15 var(--fd); color: var(--muted); }
   button.ks { padding: 0; background: none; border: none; cursor: pointer; }
   button.ks.no b { color: var(--text); }
   .ks small { display: block; font-size: 11px; color: var(--muted); }
@@ -666,7 +671,7 @@
   /* ── Sort / Filter bar ── */
   .seg { display: flex; background: var(--surface); border-radius: 3px; padding: 3px; margin-bottom: 12px; }
   .seg button { flex: 1; background: none; border: none; color: var(--muted); font-family: var(--fd); font-size: 17px; line-height: 1.25; font-weight: 500; padding: 5px 8px; border-radius: 2px; cursor: pointer; }
-  #up-seg button { flex: 1 1 auto; padding: 5px 6px; white-space: nowrap; } /* four fit on a narrow phone */
+  :is(#up-seg, .social-seg) button { flex: 1 1 auto; padding: 5px 6px; white-space: nowrap; } /* four fit on a narrow phone */
   .seg .seg-n { display: inline-block; min-width: 17px; height: 17px; margin-left: 4px; padding: 0 4px; border-radius: 9px; background: #e0263c; color: #fff; font-size: 11px; line-height: 17px; vertical-align: 2px; }
   #news-seg button { flex: 1 1 auto; padding: 5px 4px; white-space: nowrap; }
   .rw { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--border); }
@@ -728,8 +733,6 @@
           <button data-v="calc" onclick="setUpPart('calc')">Card</button>
           <button data-v="deck" onclick="setUpPart('deck')">Deck</button>
           <button data-v="budget" onclick="setUpPart('budget')">Budget</button>
-          <button data-v="spells" onclick="setUpPart('spells')">Spells</button>
-          <button data-v="drops" onclick="setUpPart('drops')">Drop Rates</button>
         </div>
       </div>
       <div id="calc-pane">
@@ -772,8 +775,6 @@
       <div id="calc-result"></div>
       </div>
       <div id="budget-pane" style="display:none"></div>
-      <div id="drops-pane" style="display:none"></div>
-      <div id="spells-pane" style="display:none"></div>
     </div>
 
     <!-- ═══════════════ PLAYER LOOKUP ═══════════════ -->
@@ -808,13 +809,14 @@
     <!-- ═══════════════ CLAN LOOKUP ═══════════════ -->
     <div id="screen-clan" class="screen">
       <div class="flex-between" style="margin-bottom:12px;min-height:36px">
-        <h2 id="clan-title">Clan</h2>
+        <h2>Social</h2>
         <button class="ph-icon" id="clan-find" style="display:none" onclick="toggleClanSearch()" title="Look up another clan" aria-label="Look up another clan"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M20 20l-4.800-4.800"/></svg></button>
       </div>
-      <div class="seg" id="clan-seg">
-        <button class="active" data-v="clan" onclick="setClanView('clan')">Clan</button>
-        <button data-v="rank" onclick="setClanView('rank')">Leaderboards</button>
-        <button data-v="tourn" onclick="setClanView('tourn')">Tournament</button>
+      <div class="seg social-seg" id="clan-seg">
+        <button data-v="friends" onclick="setSocialPart('friends')">Friends</button>
+        <button class="active" data-v="clan" onclick="setSocialPart('clan')">Clan</button>
+        <button data-v="rank" onclick="setSocialPart('rank')">Leaderboards</button>
+        <button data-v="tourn" onclick="setSocialPart('tourn')">Tournament</button>
       </div>
       <div id="clan-view">
       <div class="card" id="clan-search">
@@ -857,6 +859,19 @@
     <!-- ═══════════════ DECK UPGRADE ═══════════════ -->
     <div id="screen-deckup" class="screen"><div id="deckup-body"></div></div>
 
+    <!-- ═══════════════ GUIDE ═══════════════ -->
+    <div id="screen-guide" class="screen">
+      <h2 style="margin-bottom:12px;min-height:36px">Guide</h2>
+      <div class="seg" id="guide-seg">
+        <button data-v="stats" onclick="setGuidePart('stats')">Card Stats</button>
+        <button data-v="spells" onclick="setGuidePart('spells')">Spells</button>
+        <button data-v="drops" onclick="setGuidePart('drops')">Drop Rates</button>
+      </div>
+      <div id="stats-pane"></div>
+      <div id="spells-pane"></div>
+      <div id="drops-pane"></div>
+    </div>
+
     <!-- ═══════════════ NEWS ═══════════════ -->
     <div id="screen-news" class="screen">
       <h2 style="margin-bottom:12px;min-height:36px">News</h2>
@@ -872,8 +887,14 @@
     <!-- ═══════════════ FRIENDS ═══════════════ -->
     <div id="screen-friends" class="screen">
       <div class="flex-between" style="margin-bottom:12px;min-height:36px">
-        <h2>Friends</h2>
+        <h2>Social</h2>
         <button class="ph-icon" id="friend-add-btn" onclick="toggleFriendAdd()" title="Add a friend" aria-label="Add a friend"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+      <div class="seg social-seg">
+        <button class="active" onclick="setSocialPart('friends')">Friends</button>
+        <button onclick="setSocialPart('clan')">Clan</button>
+        <button onclick="setSocialPart('rank')">Leaderboards</button>
+        <button onclick="setSocialPart('tourn')">Tournament</button>
       </div>
       <div class="card" id="friend-add">
         <div class="field" style="margin-bottom:0">
@@ -910,13 +931,13 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="20" x2="20" y2="20"/><rect x="5" y="11" width="3" height="6" rx="1"/><rect x="10.5" y="5" width="3" height="12" rx="1"/><rect x="16" y="8" width="3" height="9" rx="1"/></svg>
       Meta
     </button>
-    <button class="nav-btn" id="nav-clan" onclick="dropLinks();goTo('clan')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3L4 7v5c0 5.25 3.5 10.15 8 11.5 4.5-1.35 8-6.25 8-11.5V7l-8-4z"/></svg>
-      Clan
-    </button>
-    <button class="nav-btn" id="nav-friends" onclick="dropLinks();goTo('friends')">
+    <button class="nav-btn" id="nav-social" onclick="dropLinks();goSocial()">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-      Friends
+      Social
+    </button>
+    <button class="nav-btn" id="nav-guide" onclick="dropLinks();goTo('guide')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6.500C10 4.500 7 4 2.500 4v14.500c4.500 0 7.500.5 9.500 2.500 2-2 5-2.500 9.500-2.500V4C17 4 14 4.500 12 6.500z"/><line x1="12" y1="6.500" x2="12" y2="21"/></svg>
+      Guide
     </button>
     <button class="nav-btn" id="nav-news" onclick="dropLinks();goTo('news')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 8h4v10a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18V4h14v14a2.5 2.5 0 0 0 1.5 2.3"/><rect x="6.5" y="7.5" width="7" height="4.5"/><line x1="6.5" y1="15.5" x2="13.5" y2="15.5"/></svg>
@@ -1423,8 +1444,30 @@ let currentScreen = 'lookup';
 
 // The screens share one scroller (#content), so each remembers its own position —
 // otherwise switching screens lands you halfway down the next one.
-// ── The Upgrade tab: Card (the calculator) and Drop Rates are screen 'calc', Deck is
-// screen 'deckup'; one title and switch, and the bottom button opens the part used last ──
+// ── The Upgrade tab: Card (the calculator) and Budget are screen 'calc', Deck is
+// screen 'deckup'; one title and switch, and the bottom button opens the part used last.
+// Social: screens 'friends' and 'clan' (with Leaderboards and Tournament), each with the
+// same switch; its button opens the one used last, also after a restart (cr_social_last) ──
+const NAV_OF = { calc: 'upgrade', deckup: 'upgrade', friends: 'social', clan: 'social' };
+window.goSocial = function() {
+  let last = '';
+  try { last = localStorage.getItem('cr_social_last'); } catch(e) {}
+  goTo(NAV_OF[currentScreen] === 'social' ? currentScreen : last === 'clan' ? 'clan' : 'friends');
+};
+window.setSocialPart = function(v) {
+  const name = v === 'friends' ? 'friends' : 'clan', moved = currentScreen !== name;
+  if (moved) { _screenScroll[name] = 0; goTo(name); }
+  if (name === 'clan') setClanView(v);
+  try { localStorage.setItem('cr_social_last', name); } catch(e) {}
+};
+// ── The Guide: every card's stats, the spell calculator, drop rates ──
+let _guideView = 'stats';
+window.setGuidePart = function(v) { _guideView = v; drawGuide(); document.getElementById('content').scrollTop = 0; };
+function drawGuide() {
+  document.querySelectorAll('#guide-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === _guideView));
+  ['stats', 'spells', 'drops'].forEach(v => { document.getElementById(`${v}-pane`).style.display = v === _guideView ? '' : 'none'; });
+  ({ stats: renderStatList, spells: renderSpellCalc, drops: renderDropRates })[_guideView]();
+}
 const UP_SCREENS = ['calc', 'deckup'];
 let _upLast = 'calc';
 window.goUpgrade = () => goTo(UP_SCREENS.includes(currentScreen) ? currentScreen : _upLast);
@@ -1452,11 +1495,12 @@ function goTo(name) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('screen-' + name).classList.add('active');
-  const navBtn = document.getElementById('nav-' + (UP_SCREENS.includes(name) ? 'upgrade' : name));
+  const navBtn = document.getElementById('nav-' + (NAV_OF[name] || name));
   if (navBtn) navBtn.classList.add('active');
   currentScreen = name;
   if (UP_SCREENS.includes(name)) { _upLast = name; drawUpHead(); }
-  if (name === 'calc') { drawCalcPick(); if (!allCards.length) maybeLoadCards().then(drawCalcPick); calcUpdate(); if (_calcView === 'budget') renderBudget(); if (_calcView === 'drops') renderDropRates(); if (_calcView === 'spells') renderSpellCalc(); }
+  if (name === 'calc') { drawCalcPick(); if (!allCards.length) maybeLoadCards().then(drawCalcPick); calcUpdate(); if (_calcView === 'budget') renderBudget(); }
+  if (name === 'guide') drawGuide();
   if (name === 'friends') renderFriends();
   if (name === 'deckup') renderDeckUpgradeScreen();
   if (name === 'meta') renderMetaScreen();
@@ -1911,12 +1955,12 @@ try {
 
 // How many tower troops exist (the catalog's supportItems), so "found" counts can
 // show one as missing; 0 until a catalog with it has loaded
-let _towerTroopTotal = 0;
+let _towerTroopTotal = 0, _towerTroops = [];
 function _storeCards(items, supportItems) {
   allCards = items.sort((a,b) => a.name.localeCompare(b.name));
   _cardsCheckedAt = Date.now();
-  if (supportItems?.length) _towerTroopTotal = supportItems.length;
-  try { localStorage.setItem(CARDS_CACHE_KEY, JSON.stringify({ items: allCards, supportCount: _towerTroopTotal, savedAt: Date.now() })); } catch(e) {}
+  if (supportItems?.length) { _towerTroopTotal = supportItems.length; _towerTroops = supportItems; }
+  try { localStorage.setItem(CARDS_CACHE_KEY, JSON.stringify({ items: allCards, supportCount: _towerTroopTotal, support: _towerTroops, savedAt: Date.now() })); } catch(e) {}
 }
 
 async function maybeLoadCards() {
@@ -1927,6 +1971,7 @@ async function maybeLoadCards() {
     if (cached && Array.isArray(cached.items) && cached.items.length && cached.savedAt >= _mostRecentMonthlyCacheCutoff()) {
       allCards = cached.items;
       _towerTroopTotal = cached.supportCount || 0;
+      _towerTroops = cached.support || [];
       revalidateCards(); // may be mid-season stale — see below
       return;
     }
@@ -4415,7 +4460,7 @@ function loadDeckIds(ids) {
 }
 
 // App shortcuts (manifest shortcuts, long-press the icon) open ?screen=<name>
-const SHORTCUT_SCREENS = ['meta', 'calc', 'friends', 'clan', 'deckup', 'news'];
+const SHORTCUT_SCREENS = ['meta', 'calc', 'friends', 'clan', 'deckup', 'guide', 'news'];
 function takeStartScreen() {
   const screen = new URLSearchParams(location.search).get('screen');
   if (!screen) return;
@@ -4820,11 +4865,7 @@ window.setCalcView = function(v) {
   drawUpHead();
   document.getElementById('calc-pane').style.display = v === 'calc' ? '' : 'none';
   document.getElementById('budget-pane').style.display = v === 'budget' ? '' : 'none';
-  document.getElementById('drops-pane').style.display = v === 'drops' ? '' : 'none';
-  document.getElementById('spells-pane').style.display = v === 'spells' ? '' : 'none';
   if (v === 'budget') renderBudget();
-  if (v === 'drops') renderDropRates();
-  if (v === 'spells') renderSpellCalc();
 };
 
 const dropFmt = n => n >= 100 ? fmtNum(Math.round(n)) : n >= 10 ? n.toFixed(0) : n >= 1 ? n.toFixed(1) : n.toFixed(2);
@@ -9067,7 +9108,7 @@ async function loadCardStats() {
   catch(e) { if (!_cardStats?.data) _cardStats = { error: e.message }; }
   finally { _cardStatsLoading = false; }
   drawStats();
-  if (currentScreen === 'calc' && _calcView === 'spells') renderSpellCalc();
+  if (currentScreen === 'guide' && _guideView !== 'drops') drawGuide();
 }
 const statGrows = ([label, value]) => /^\d+(-\d+)?$/.test(value || '') && /hitpoints|damage|heal/i.test(label) && parseInt(value, 10) > 9;
 // One value at a level, from the rows of its part. exact: false when the level-11
@@ -9195,7 +9236,50 @@ function killsHTML(c, x, form, lv, all) {
     + (kills.length ? fold(kills, '', s => tile(s, `${s.cost} \ue00c`, `kills it, ${s.cost} elixir`)) : `<div class="cs-facts">No single spell kills it${pair ? '' : ', nor do two together'}.</div>`) + both
     + (not.length ? `<div class="ks-sub">Health left after</div>${fold(not, ' no', s => tile(s, fmtNum(s.left), `${s.left} health left`))}` : '');
 }
-// ── Upgrade → Spells: what's left of a card after one or more spells, each at its own level ──
+// ── Guide → Card Stats: every card and tower troop as a picture, sorted by a stat at level 11;
+// a tap opens its stats ──
+const STAT_ROW = { hp: /^Hitpoints$/, dmg: /^(Area d|D)amage$/, dps: /^(Area d|D)amage per second$/ };
+function statOf(c, k) {
+  if (k === 'elixir') return c.elixirCost || 0;
+  const rows = _cardStats?.data?.cards?.[c.id]?.s || [], i = rows.findIndex(r => r.length < 2), next = rows.findIndex((r, n) => n > i && r.length < 2);
+  // The card itself, not what it spawns; a group without own stats (Goblin Gang): its first unit
+  const main = i < 0 ? rows : i > 0 ? rows.slice(0, i) : rows.slice(1, next < 0 ? undefined : next);
+  return parseInt(main.find(r => STAT_ROW[k].test(r[0]))?.[1].split('-').pop(), 10) || 0;
+}
+const statKind = c => String(c.id).startsWith('159') ? 'tower' : /^28/.test(c.id) && !/Spirit/.test(c.name) ? 'spell' : /^27/.test(c.id) ? 'building' : 'troop';
+LISTS.stat = {
+  word: 'card',
+  none: () => ({ kind: '', rarity: '', sort: 'name' }),
+  sorts: { name: 'Name', elixir: 'Elixir', hp: 'Hitpoints', dmg: 'Damage', dps: 'Damage per second' },
+  groups: () => [
+    ['Kind', 'kind', { '': 'All', troop: 'Troops', building: 'Buildings', spell: 'Spells', tower: 'Tower troops' }],
+    ['Rarity', 'rarity', { '': 'All', common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', champion: 'Champion' }],
+  ],
+  filter(scope, f) {
+    const q = f.q.toLowerCase().trim(), troops = _towerTroops.length ? _towerTroops : statPlayer('p').supportCards || [];
+    const list = [...allCards, ...troops].filter(c => (!f.kind || statKind(c) === f.kind) && (!f.rarity || (c.rarity || '').toLowerCase() === f.rarity) && (!q || c.name.toLowerCase().includes(q)));
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    if (f.sort === 'name') return list.sort(byName);
+    const v = new Map(list.map(c => [c.id, statOf(c, f.sort)]));
+    // Elixir: cheapest first; a stat: highest first. Without one: last
+    return list.sort((a, b) => !v.get(a.id) - !v.get(b.id) || (f.sort === 'elixir' ? v.get(a.id) - v.get(b.id) : v.get(b.id) - v.get(a.id)) || byName(a, b));
+  },
+  draw(scope, list, st) {
+    const num = c => { const k = st.sort === 'name' ? 'elixir' : st.sort, n = statOf(c, k); return n ? `${fmtNum(n)}${k === 'elixir' ? ' \ue00c' : ''}` : ''; };
+    return `<div class="st-grid">${list.map(c => `<button onclick="openStats(${c.id},'p','')" aria-label="Stats of ${esc(c.name)}"><img src="${c.iconUrls?.medium || ''}" alt="" loading="lazy" decoding="async"><b>${num(c)}</b><small>${esc(c.name)}</small></button>`).join('')}</div>
+      ${['hp', 'dmg', 'dps'].includes(st.sort) ? `<div class="cs-facts">All at level 11, for one unit.${_cardStats?.data ? '' : ` ${esc(_cardStats?.error || 'Loading the stats…')}`}</div>` : ''}`;
+  },
+  all: list => `Tap a card for its stats at any level · ${list.length} cards`,
+};
+function renderStatList() {
+  const el = document.getElementById('stats-pane');
+  if (!_cardStats) { try { _cardStats = JSON.parse(localStorage.getItem(CARDSTATS_KEY) || 'null'); } catch(e) {} }
+  if (!document.getElementById('p-stat-list')) el.innerHTML = `${listToolsHTML('stat', 'p', 'Search a card')}<div id="p-stat-list"><div class="spinner"></div></div>`;
+  if (allCards.length) redrawList('stat', 'p');
+  else maybeLoadCards().then(() => { if (allCards.length) redrawList('stat', 'p'); else document.getElementById('p-stat-list').innerHTML = '<div class="empty-msg">The cards couldn\'t be loaded. Check your connection and try again.</div>'; });
+  loadCardStats();
+}
+// ── Guide → Spells: what's left of a card after one or more spells, each at its own level ──
 // spells: the ids picked (one can be in it twice), slv: levels changed by hand per spell
 let _kc = { id: 0, form: '', lv: 0, spells: [], slv: {} };
 const KC_MAX = 4, spellLevel = sp => _kc.slv[sp.id] || statOwn(sp, 'p') || Math.max(11, MIN_LEVEL[(sp.rarity || 'common').toLowerCase()] || 1);
@@ -9260,7 +9344,7 @@ window.openStats = function(id, scope, form) {
 };
 // Whose card page it is: their tower troops aren't in the catalog
 const statPlayer = scope => (scope === 'f' ? _friendData : window._currentProfile?.data) || {};
-const statCard = (id, scope) => allCards.find(x => x.id === id) || (statPlayer(scope).supportCards || []).find(x => x.id === id);
+const statCard = (id, scope) => allCards.find(x => x.id === id) || (statPlayer(scope).supportCards || []).find(x => x.id === id) || _towerTroops.find(x => x.id === id);
 // The level of that player's card (0: not unlocked, or no profile)
 function statOwn(c, scope) {
   const p = statPlayer(scope), pc = [...(p.cards || []), ...(p.supportCards || [])].find(x => x.id === c?.id);
@@ -12012,7 +12096,6 @@ window.setClanView = function(v) {
   document.getElementById('clan-view').style.display = v === 'clan' ? '' : 'none';
   document.getElementById('tourn-view').style.display = v === 'tourn' ? '' : 'none';
   document.getElementById('rank-view').style.display = v === 'rank' ? '' : 'none';
-  document.getElementById('clan-title').textContent = { tourn: 'Tournament', rank: 'Clan leaderboards' }[v] || 'Clan';
   if (v === 'rank') drawClanRank();
   updateClanSearch();
 };
@@ -12859,9 +12942,10 @@ const SWIPES = {
   meta: () => [...document.querySelectorAll('#meta-result .tab-btn[data-mtab]')],
   news: () => [...document.querySelectorAll('#news-seg button')],
   calc: upParts, deckup: upParts,
-  // A clan's own tabs first, then on to Leaderboards and Tournament
+  guide: () => [...document.querySelectorAll('#guide-seg button')],
+  // A clan's own tabs first, then on to Leaderboards and Tournament; not to Friends (no swiping there)
   clan: () => {
-    const views = [...document.querySelectorAll('#clan-seg button')], tabs = [...document.querySelectorAll('#clan-tabs .tab-btn')];
+    const views = [...document.querySelectorAll('#clan-seg button')].slice(1), tabs = [...document.querySelectorAll('#clan-tabs .tab-btn')];
     return _clanView === 'clan' && tabs.length ? [...tabs, ...views.slice(1)] : views;
   },
 };
