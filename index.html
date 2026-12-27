@@ -489,16 +489,18 @@
   .ph-head .ph-sub { font-family: var(--fd); font-size: 16px; font-weight: 500; line-height: 1.25; margin-top: 2px; overflow: hidden; }
   .sb-troph { font: italic 800 34px/.95 var(--fd); color: var(--accent); white-space: nowrap; }
   .sb-troph small { display: block; font: 500 13px/1 var(--fd); color: var(--muted); text-align: right; }
-  /* Stats popup (openStats()): the picked level beside level 11 */
+  /* Stats popup (openStats()): one level at a time, a button for level 11 */
   .cs-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
   .cs-row > span { flex: 1; min-width: 0; color: var(--muted); }
   .cs-head h3 { flex: 1; margin: 0; white-space: nowrap; }
   .cs-head { padding-top: 0; }
-  .cs-row > b { flex: 0 0 116px; font: 700 19px/1.2 var(--fd); text-align: right; white-space: nowrap; }
+  .cs-row > b { flex: 0 0 auto; font: 700 19px/1.2 var(--fd); text-align: right; white-space: nowrap; }
   .cs-row > b small { margin-left: 5px; font-size: 14px; font-weight: 500; color: var(--accent); }
-  .cs-row > b.cs-11 { flex: 0 0 auto; min-width: 52px; color: var(--muted); }
+  .cs-11 { height: 32px; margin-right: 6px; padding: 0 10px; border: none; border-radius: 3px; background: var(--surface2); color: var(--text); font: 600 16px var(--fd); cursor: pointer; }
+  .cs-11.active { background: var(--lime); color: var(--ink); font-weight: 700; }
   .cs-own { padding: 6px 0; border: none; border-bottom: 1px dashed var(--accent); background: none; color: var(--accent); font: inherit; cursor: pointer; }
   .cs-pick { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .cs-pick > span, .cs-own { min-width: 42px; text-align: center; }
   .cs-pick .ph-icon { width: 32px; height: 32px; font-size: 20px; }
   .cs-pick .ph-icon:disabled { opacity: .3; }
   .cs-facts { overflow: hidden; padding: 8px 0 2px; font-size: 12px; line-height: 1.7; color: var(--muted); }
@@ -8963,7 +8965,7 @@ function statAt(row, rows, lv) {
   return fits ? { v: Math.floor(base * step / 100), exact: true } : { v: Math.round(v * step / 256), exact: false };
 }
 function statPartsHTML(rows, lv) {
-  const two = lv !== 11, parts = [];
+  const parts = [];
   // The parts: the card itself first, then what it spawns, its ability, …
   rows.forEach(x => { if (x.length < 2) parts.push({ name: x[0], rows: [] }); else { if (!parts.length) parts.push({ name: '', rows: [] }); parts[parts.length - 1].rows.push(x); } });
   const num = x => `${x.exact ? '' : '≈ '}${fmtNum(x.v)}`;
@@ -8973,7 +8975,7 @@ function statPartsHTML(rows, lv) {
     const rest = p.rows.filter(x => !statGrows(x));
     return (p.name ? `<div class="mu-sub">${esc(p.name)}</div>` : '') + p.rows.filter(statGrows).map(x => {
       const range = x[1].includes('-'), now = range ? null : statAt(x, p.rows, lv), up = now && lv < MAX_LEVEL ? statAt(x, p.rows, lv + 1).v - now.v : 0;
-      return `<div class="cs-row"><span>${esc(x[0])}</span><b>${range ? ends(x, p.rows).map(num).join('–') : num(now)}${up ? `<small>+${fmtNum(up)}</small>` : ''}</b>${two ? `<b class="cs-11">${range ? esc(x[1].replace('-', '–')) : fmtNum(+x[1])}</b>` : ''}</div>`;
+      return `<div class="cs-row"><span>${esc(x[0])}</span><b>${range ? ends(x, p.rows).map(num).join('–') : num(now)}${up ? `<small>+${fmtNum(up)}</small>` : ''}</b></div>`;
     }).join('') + (rest.length ? `<div class="cs-facts"><div class="facts">${rest.map(([l, v]) => `<span>${esc(l.replace(/ \((tiles|melee)\)/, ''))} <b>${/\(melee\)/.test(l) ? 'Melee: ' : ''}${esc(v)}</b></span>`).join('')}</div></div>` : '');
   }).join('');
 }
@@ -9004,10 +9006,10 @@ function drawStats() {
   const el = document.getElementById('stat-box'), c = _statBox && allCards.find(x => x.id === _statBox.id);
   if (!el || !c) return;
   const { scope, form, lv } = _statBox, own = statOwn(c, scope), all = _cardStats?.data?.cards, x = all?.[c.id];
-  const min = MIN_LEVEL[(c.rarity || 'common').toLowerCase()] || 1, two = lv !== 11;
+  const min = MIN_LEVEL[(c.rarity || 'common').toLowerCase()] || 1;
   const forms = [['', 'Card', c.iconUrls?.medium || ''], hasEvoForm(c) && ['e', 'Evolution', evoImg(c)], hasHeroForm(c) && ['h', 'Hero', heroImg(c)]].filter(Boolean);
   const btn = (d, label, off) => `<button class="ph-icon" onclick="setStats({lv:${lv + d}})" aria-label="${label}"${off ? ' disabled' : ''}>${d < 0 ? '‹' : '›'}</button>`;
-  const info = infoBtn(`${two ? 'Left the level you pick, right level 11: what every card is played at in challenges and other modes with equal levels. ' : ''}The small number is what one level more adds.${own ? ` Tap the level itself to go back to ${scope === 'f' ? 'theirs' : 'yours'}.` : ''} The level 11 values come from RoyaleTools; the other levels are worked out from them the way the game does (≈: can be 1 off).`);
+  const info = infoBtn(`Lv 11 is what every card is played at in challenges and other modes with equal levels; tap it again to go back. The small number is what one level more adds.${own ? ` Tap the level itself to go back to ${scope === 'f' ? 'theirs' : 'yours'}.` : ''} The level 11 values come from RoyaleTools; the other levels are worked out from them the way the game does (≈: can be 1 off).`);
   const waiting = all ? Object.values(all).filter(y => !y.t).length : 0;
   // Read before evolutions and heroes were, or not at all yet
   const none = `<div class="empty-msg">${_cardStatsLoading && !x?.s ? '<div class="spinner"></div>' : !all ? esc(_cardStats?.error || 'Loading…') : x && !x.t ? `Still being collected: ${Object.keys(all).length - waiting} of ${Object.keys(all).length} cards done. This one follows soon.` : `No stats known for ${form ? 'this form' : 'this card'}.`}</div>`;
@@ -9017,7 +9019,7 @@ function drawStats() {
   el.innerHTML = `
     <div class="acc-top"><h2>${esc(c.name)}</h2><button class="ph-icon" onclick="closeTabMenu()" aria-label="Close">✕</button></div>
     ${forms.length > 1 ? `<div class="cs-forms">${forms.map(([k, label, img]) => `<button class="${k === form ? 'active' : ''}" aria-pressed="${k === form}" onclick="setStats({form:'${k}'})"><img src="${img}" alt="">${label}</button>`).join('')}</div>` : ''}
-    ${body ? `<div class="cs-row cs-head"><h3>Stats${info}</h3><b class="cs-pick">${btn(-1, 'A level lower', lv <= min)}${own && lv !== own ? `<button class="cs-own" onclick="setStats({lv:${own}})" aria-label="Back to level ${own}">Lv ${lv}</button>` : `<span>Lv ${lv}</span>`}${btn(1, 'A level higher', lv >= MAX_LEVEL)}</b>${two ? '<b class="cs-11">Lv 11</b>' : ''}</div>${body}` : none}`;
+    ${body ? `<div class="cs-row cs-head"><h3>Stats${info}</h3><b class="cs-pick"><button class="cs-11${lv === 11 ? ' active' : ''}" aria-pressed="${lv === 11}" onclick="setStats({lv:${lv === 11 ? own || 11 : 11}})">Lv 11</button>${btn(-1, 'A level lower', lv <= min)}${own && lv !== own ? `<button class="cs-own" onclick="setStats({lv:${own}})" aria-label="Back to level ${own}">Lv ${lv}</button>` : `<span>Lv ${lv}</span>`}${btn(1, 'A level higher', lv >= MAX_LEVEL)}</b></div>${body}` : none}`;
   el.scrollTop = top;
 }
 // The player's copy: level, next upgrade, the way to the top, and their battles with and against it
