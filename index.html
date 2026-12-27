@@ -516,11 +516,19 @@
   .ks b { display: block; font: 700 14px/1.3 'MR Icons', var(--fd); color: var(--accent); white-space: nowrap; }
   .ks-row.no img { opacity: .55; }
   .ks-row.no b { color: var(--text); }
-  .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 10px 6px; }
-  .st-grid button { min-width: 0; padding: 0; border: none; background: none; color: var(--text); text-align: center; cursor: pointer; }
-  .st-grid img { display: block; width: 100%; height: 68px; object-fit: contain; }
-  .st-grid b { display: block; min-height: 19px; font: 700 15px/19px 'MR Icons', var(--fd); color: var(--accent); }
-  .st-grid small { display: block; overflow: hidden; font: 500 13px/1.15 var(--fd); color: var(--muted); }
+  .rk button { display: grid; grid-template-columns: 26px 32px minmax(0, 1fr) auto 52px; align-items: center; gap: 8px; width: 100%; padding: 4px 0; border: none; border-bottom: 1px solid var(--border); background: none; color: var(--text); text-align: left; cursor: pointer; }
+  .rk i { font: italic 800 18px/1 var(--fd); color: var(--muted); text-align: right; }
+  .rk img { display: block; width: 32px; height: 38px; object-fit: contain; }
+  .rk-n { min-width: 0; font: 600 17px/1.15 var(--fd); }
+  .rk-n u { display: block; height: 3px; margin-top: 5px; background: var(--lime); }
+  .rk small { font: 500 15px/1 'MR Icons', var(--fd); color: var(--muted); }
+  .rk b { font: 700 19px/1 var(--fd); text-align: right; font-variant-numeric: tabular-nums; }
+  #guide-seg button { flex: 1 0 auto; padding: 5px 4px; }
+  #collect-seg button, #rank-seg button { flex: 1 0 auto; padding: 5px 4px; font-size: 16px; white-space: nowrap; }
+  .cost-table { width: 100%; border-collapse: collapse; font: 500 16px/1 var(--fd); font-variant-numeric: tabular-nums; }
+  .cost-table th, .cost-table td { padding: 7px 0 7px 4px; text-align: right; border-bottom: 1px solid var(--border); }
+  .cost-table th { font-weight: 700; color: var(--muted); }
+  .cost-table th:first-child, .cost-table td:first-child { text-align: left; padding-left: 0; font-weight: 700; }
   button.ks { padding: 0; background: none; border: none; cursor: pointer; }
   button.ks.no b { color: var(--text); }
   .ks small { display: block; font-size: 11px; color: var(--muted); }
@@ -874,13 +882,17 @@
     <div id="screen-guide" class="screen">
       <h2 style="margin-bottom:12px;min-height:36px">Guide</h2>
       <div class="seg" id="guide-seg">
-        <button data-v="stats" onclick="setGuidePart('stats')">Card Stats</button>
+        <button data-v="collect" onclick="setGuidePart('collect')">Collection</button>
+        <button data-v="rank" onclick="setGuidePart('rank')">Rankings</button>
         <button data-v="spells" onclick="setGuidePart('spells')">Spells</button>
-        <button data-v="drops" onclick="setGuidePart('drops')">Drop Rates</button>
+        <button data-v="drops" onclick="setGuidePart('drops')">Drops</button>
+        <button data-v="costs" onclick="setGuidePart('costs')">Costs</button>
       </div>
-      <div id="stats-pane"></div>
+      <div id="collect-pane"></div>
+      <div id="rank-pane"></div>
       <div id="spells-pane"></div>
       <div id="drops-pane"></div>
+      <div id="costs-pane"></div>
     </div>
 
     <!-- ═══════════════ NEWS ═══════════════ -->
@@ -1471,13 +1483,13 @@ window.setSocialPart = function(v) {
   if (name === 'clan') setClanView(v);
   try { localStorage.setItem('cr_social_last', name); } catch(e) {}
 };
-// ── The Guide: every card's stats, the spell calculator, drop rates ──
-let _guideView = 'stats';
+// ── The Guide: checklists, cards ranked by a stat, the spell calculator, drop rates, upgrade costs ──
+let _guideView = 'collect';
 window.setGuidePart = function(v) { _guideView = v; drawGuide(); document.getElementById('content').scrollTop = 0; };
 function drawGuide() {
   document.querySelectorAll('#guide-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === _guideView));
-  ['stats', 'spells', 'drops'].forEach(v => { document.getElementById(`${v}-pane`).style.display = v === _guideView ? '' : 'none'; });
-  ({ stats: renderStatList, spells: renderSpellCalc, drops: renderDropRates })[_guideView]();
+  ['collect', 'rank', 'spells', 'drops', 'costs'].forEach(v => { document.getElementById(`${v}-pane`).style.display = v === _guideView ? '' : 'none'; });
+  ({ collect: renderCollect, rank: renderRank, spells: renderSpellCalc, drops: renderDropRates, costs: renderCosts })[_guideView]();
 }
 const UP_SCREENS = ['calc', 'deckup'];
 let _upLast = 'calc';
@@ -1543,7 +1555,7 @@ window.addEventListener('resize', () => document.querySelectorAll('.tab-bar').fo
 // Built from the bar's own buttons, so it always lists the same tabs (the modal's
 // Compare and Clan only show for some players). scope: 'p' profile, 'f' modal.
 const TAB_ICONS = { overview: '\ue01e', compare: '\ue015', cards: '\ue04a', evolutions: '\ue016', heroes: '\ue018', towerTroops: '\ue047',
-                    decks: '\ue007', battles: '\ue001', badges: '\ue005', emotes: '\ue04b', banners: '\ue014', account: '\ue017', clan: '\ue008' };
+                    decks: '\ue007', battles: '\ue001', badges: '\ue005', account: '\ue017', clan: '\ue008' };
 let _tabMenu = null;
 window.openTabMenu = function(btn, scope) {
   const row = btn.closest('.tab-row');
@@ -1830,8 +1842,6 @@ function switchTab(name) {
   if (name === 'heroes') loadCollect('hero', 'p');
   if (name === 'towerTroops') loadTowerTroopsGrid();
   if (name === 'badges') loadBadgesGrid();
-  if (name === 'emotes') loadTicks('emote');
-  if (name === 'banners') loadTicks('banner');
   updateJumps();
 }
 
@@ -3739,8 +3749,6 @@ function renderProfile(data, battles) {
       <button class="tab-btn" data-tab="decks" data-icon="${TAB_ICONS.decks}">Decks</button>
       <button class="tab-btn" data-tab="battles" data-icon="${TAB_ICONS.battles}">Battles</button>
       <button class="tab-btn" data-tab="badges" data-icon="${TAB_ICONS.badges}">Badges</button>
-      <button class="tab-btn" data-tab="emotes" data-icon="${TAB_ICONS.emotes}">Emotes</button>
-      <button class="tab-btn" data-tab="banners" data-icon="${TAB_ICONS.banners}">Banners</button>
       <button class="tab-btn" data-tab="account" data-icon="${TAB_ICONS.account}">Account</button>
     </div>
     </div>
@@ -3756,13 +3764,13 @@ function renderProfile(data, battles) {
     <div id="tab-towerTroops" class="tab-pane" style="display:none">${renderTowerTroopsPane(data)}</div>
     <div id="tab-battles" class="tab-pane" style="display:none">${renderBattles(battles, data)}</div>
     <div id="tab-badges" class="tab-pane" style="display:none">${renderBadgesPane(data)}</div>
-    <div id="tab-emotes" class="tab-pane" style="display:none">${renderTicksPane('emote', data)}</div>
-    <div id="tab-banners" class="tab-pane" style="display:none">${renderTicksPane('banner', data)}</div>
     <div id="tab-decks" class="tab-pane" style="display:none">${renderDeckBuilder(battles, data)}</div>
     <div id="tab-account" class="tab-pane" style="display:none">${accountStatsHTML(data, battles, 'p')}</div>
   `;
   updateTabFade(el.querySelector('.tab-bar'));
   pinUnder('p', el.querySelector('.ph-sticky'), el);
+  // The Guide's checklists are this account's (_currentProfile is set right around this)
+  if (currentScreen === 'guide' && _guideView === 'collect') setTimeout(() => { if (currentScreen === 'guide' && _guideView === 'collect' && document.getElementById('collect-pane').dataset.of !== collectOf()) renderCollect(); });
   updateProfileAge();
   warReminder(data);
   readyNote(data);
@@ -7128,7 +7136,8 @@ LISTS.badge = {
   all: list => `${list.filter(b => b.earned).length} / ${list.length} unlocked · ${list.filter(b => b.atMax).length} maxed`,
 };
 
-// ── Emotes and banner items (profile only: the API tells how many someone owns, not which):
+// ── Guide → Collection: emotes and banner items (the API tells how many someone owns, not which),
+// for the loaded profile:
 // checklists to tick off by hand. The lists come from Supercell's Fan Kit (the collector's /emotes;
 // banners/list.json plus what's newer in /banners), the pictures from its image server.
 // cr_emotes_v1 / cr_banners_v1: { tag: { id: ticked at } } ──
@@ -7139,13 +7148,28 @@ const TICKS = {
 for (const t of Object.values(TICKS)) Object.assign(t, { data: null, info: null, list: null, own: 0, loading: false });
 const ticksGot = kind => { try { return JSON.parse(localStorage.getItem(TICKS[kind].key) || '{}')[listState(kind, 'p').tag] || {}; } catch(e) { return {}; } };
 const kitImg = f => /^[A-Za-z0-9]+\.png$/.test(f) ? `https://media.ffycdn.net/eu/supercell/${f}?width=320&format=webp` : f;
-function renderTicksPane(kind, data) {
-  const t = TICKS[kind];
-  t.own = (data.badges || []).find(b => b.name === t.badge)?.progress || 0;
-  listState(kind, 'p', data.tag);
-  return `${kind === 'banner' ? '<div class="seg" id="bn-seg"></div>' : ''}${listToolsHTML(kind, 'p', t.ask)}
+let _collect = 'emote';  // or 'frame' / 'deco', the two parts of a banner
+const COLLECT = { emote: 'Emotes', frame: 'Banner frames', deco: 'Decorations' };
+const collectOf = () => `${_collect === 'emote' ? 'emote' : 'banner'} ${window._currentProfile?.data?.tag || ''}`;
+window.setCollect = function(v) {
+  _collect = v;
+  if (v !== 'emote') { _bnKind = v === 'deco' ? 1 : 0; listState('banner', 'p').shown = 0; }
+  renderCollect();
+  document.getElementById('content').scrollTop = 0;
+};
+function renderCollect() {
+  const el = document.getElementById('collect-pane'), kind = _collect === 'emote' ? 'emote' : 'banner', t = TICKS[kind], data = window._currentProfile?.data;
+  t.own = (data?.badges || []).find(b => b.name === t.badge)?.progress || 0;
+  listState(kind, 'p', data?.tag);
+  if (el.dataset.of !== collectOf()) {
+    el.dataset.of = collectOf();
+    el.innerHTML = `<div class="seg" id="collect-seg">${Object.entries(COLLECT).map(([v, l]) => `<button data-v="${v}" onclick="setCollect('${v}')">${l}</button>`).join('')}</div>
+    ${data ? '' : '<div class="cs-facts">Ticks are kept per account: look up your tag on the Player screen first.</div>'}${listToolsHTML(kind, 'p', t.ask)}
     <div id="p-${kind}-list"><div class="spinner"></div></div>
     <p class="fan-note">This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: <a href="https://supercell.com/en/fan-content-policy/" target="_blank" rel="noopener">www.supercell.com/fan-content-policy</a>.</p>`;
+  }
+  el.querySelectorAll('#collect-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === _collect));
+  loadTicks(kind);
 }
 // The app's own file beside index.html; without internet the copy from last time
 async function ownFile(path, cache) {
@@ -7260,8 +7284,7 @@ function bannerItems() {
   return t.list = [...late, ...own].map(e => ({ ...e, key: emoteKey(e.name) }));
 }
 const tickItems = kind => kind === 'emote' ? emoteItems() : bannerItems();
-let _bnKind = 0;  // the part of the Banners tab on screen: 0 frames, 1 decorations
-window.setBannerKind = function(k) { _bnKind = k; listState('banner', 'p').shown = 0; drawBannerSeg(); redrawList('banner', 'p', true); };
+let _bnKind = 0;  // the part of a banner on screen: 0 frames, 1 decorations
 // Ticked, year, search; more: the other filters
 function tickFilter(kind, f, more) {
   const got = ticksGot(kind), words = f.q.split(/\s+/).map(emoteKey).filter(Boolean);
@@ -7320,18 +7343,15 @@ LISTS.banner = {
   sorts: { new: 'Newest first', old: 'Oldest first' },
   groups: () => [tickHave, tickYears('banner')],
   filter: (scope, f) => tickFilter('banner', f, e => e.k === _bnKind),
-  draw(scope, list, st) { drawBannerSeg(); return drawTickList('banner', list, st, _bnKind ? 'deco' : 'frame'); },
+  draw: (scope, list, st) => drawTickList('banner', list, st, _bnKind ? 'deco' : 'frame'),
   all: list => tickAll('banner', list, `A battle banner is a frame with a decoration on it; you collect the two apart. Tap one to tick it off when you have it. The game only shares how many you own, not which ones.<br><br>The pictures come from Supercell's Fan Kit; ${fmtNum(bannerItems().filter(e => e.id < 0).length)} that aren't in it, and most names up to 2025, are from the Clash Royale Wiki (Fandom). Newer names are made from the Fan Kit's file names, so the game may call them something else. The years are when Supercell shared the picture.`),
 };
-function drawBannerSeg() {
-  const el = document.getElementById('bn-seg');
-  if (el) el.innerHTML = ['Frames', 'Decorations'].map((l, k) => `<button class="${_bnKind === k ? 'active' : ''}" onclick="setBannerKind(${k})">${l}</button>`).join('');
-}
 const tickAll = (kind, list, info) => `<b id="${kind}-got" style="color:var(--text)">${fmtNum(Object.keys(ticksGot(kind)).length)}</b> ticked${TICKS[kind].own ? ` · you own ${fmtNum(TICKS[kind].own)}` : ''} · ${fmtNum(tickItems(kind).length)} in all${infoBtn(info)}`;
 window.moreTicks = function(kind) { listState(kind, 'p').shown += TICKS[kind].page; redrawList(kind, 'p'); };
 // Ticks in place: the list stays as it is, also under "Not yet", so a wrong tap is easily undone
 window.tickItem = function(kind, id, btn) {
   const { key } = TICKS[kind], { tag } = listState(kind, 'p');
+  if (!tag) return;  // no profile: the line on top says so
   let s = {};
   try { s = JSON.parse(localStorage.getItem(key) || '{}'); } catch(e) {}
   const got = s[tag] = s[tag] || {}, on = !got[id];
@@ -9256,7 +9276,7 @@ async function loadCardStats() {
   catch(e) { if (!_cardStats?.data) _cardStats = { error: e.message }; }
   finally { _cardStatsLoading = false; }
   drawStats();
-  if (currentScreen === 'guide' && _guideView !== 'drops') drawGuide();
+  if (currentScreen === 'guide' && ['rank', 'spells'].includes(_guideView)) drawGuide();
 }
 const statGrows = ([label, value]) => /^\d+(-\d+)?$/.test(value || '') && /hitpoints|damage|heal/i.test(label) && parseInt(value, 10) > 9;
 // One value at a level, from the rows of its part. exact: false when the level-11
@@ -9384,48 +9404,82 @@ function killsHTML(c, x, form, lv, all) {
     + (kills.length ? fold(kills, '', s => tile(s, `${s.cost} \ue00c`, `kills it, ${s.cost} elixir`)) : `<div class="cs-facts">No single spell kills it${pair ? '' : ', nor do two together'}.</div>`) + both
     + (not.length ? `<div class="ks-sub">Health left after</div>${fold(not, ' no', s => tile(s, fmtNum(s.left), `${s.left} health left`))}` : '');
 }
-// ── Guide → Card Stats: every card and tower troop as a picture, sorted by a stat at level 11;
-// a tap opens its stats ──
-const STAT_ROW = { hp: /^Hitpoints$/, dmg: /^(Area d|D)amage$/, dps: /^(Area d|D)amage per second$/ };
+// ── Guide → Rankings: cards and tower troops from high to low by a stat at level 11; a tap opens the card's stats ──
+// Inferno: its last stage; Three Musketeers: from a distance; Void: on one target
+const STAT_ROW = { hp: /^Hitpoints$/, dmg: /^((Area d|D)amage( \((stage 3|1 target)\))?|Ranged damage)$/, dps: /^(Area d|D)amage per second$/ };
 function statOf(c, k) {
-  if (k === 'elixir') return c.elixirCost || 0;
   const rows = _cardStats?.data?.cards?.[c.id]?.s || [], i = rows.findIndex(r => r.length < 2), next = rows.findIndex((r, n) => n > i && r.length < 2);
   // The card itself, not what it spawns; a group without own stats (Goblin Gang): its first unit
   const main = i < 0 ? rows : i > 0 ? rows.slice(0, i) : rows.slice(1, next < 0 ? undefined : next);
-  return parseInt(main.find(r => STAT_ROW[k].test(r[0]))?.[1].split('-').pop(), 10) || 0;
+  const get = k => parseInt(main.find(r => STAT_ROW[k].test(r[0]))?.[1].split('-').pop(), 10) || 0, v = get(k);
+  if (v || k !== 'dps' || statKind(c) === 'spell') return v;
+  // Not listed for every card: damage / hit speed, the same as the listed ones (checked for all but the Hunter, 27 Dec 2026)
+  const speed = parseFloat(main.find(r => r[0] === 'Hit speed')?.[1]);
+  return speed ? Math.floor(get('dmg') / speed + 1e-6) : 0;
 }
 const statKind = c => String(c.id).startsWith('159') ? 'tower' : /^28/.test(c.id) && !/Spirit/.test(c.name) ? 'spell' : /^27/.test(c.id) ? 'building' : 'troop';
-LISTS.stat = {
+const RANK_BY = { hp: 'Hitpoints', dmg: 'Damage', dps: 'Damage / sec' }, RK_PAGE = 40;
+const RANK_COST = { u2: ['Up to 2', c => c <= 2], u3: ['Up to 3', c => c <= 3], u4: ['Up to 4', c => c <= 4], o5: ['5 or more', c => c >= 5] };
+let _rankBy = 'hp';
+window.setRankBy = function(v) { _rankBy = v; renderRank(); document.getElementById('content').scrollTop = 0; };
+LISTS.rank = {
   word: 'card',
-  none: () => ({ kind: '', rarity: '', sort: 'name' }),
-  sorts: { name: 'Name', elixir: 'Elixir', hp: 'Hitpoints', dmg: 'Damage', dps: 'Damage per second' },
+  none: () => ({ kind: '', rarity: '', cost: '', sort: 'high' }),
+  sorts: { high: 'Highest first', low: 'Lowest first' },
   groups: () => [
     ['Kind', 'kind', { '': 'All', troop: 'Troops', building: 'Buildings', spell: 'Spells', tower: 'Tower troops' }],
+    ['Elixir', 'cost', { '': 'All', ...Object.fromEntries(Object.entries(RANK_COST).map(([k, [l]]) => [k, l])) }],
     ['Rarity', 'rarity', { '': 'All', common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', champion: 'Champion' }],
   ],
+  // [{ c, v: the stat, n: its place }]: places go by the filters, a search only picks from them.
+  // Cards without the stat (a spell's hitpoints) only turn up in a search
   filter(scope, f) {
     const q = f.q.toLowerCase().trim(), troops = _towerTroops.length ? _towerTroops : statPlayer('p').supportCards || [];
-    const list = [...allCards, ...troops].filter(c => (!f.kind || statKind(c) === f.kind) && (!f.rarity || (c.rarity || '').toLowerCase() === f.rarity) && (!q || c.name.toLowerCase().includes(q)));
-    const byName = (a, b) => a.name.localeCompare(b.name);
-    if (f.sort === 'name') return list.sort(byName);
-    const v = new Map(list.map(c => [c.id, statOf(c, f.sort)]));
-    // Elixir: cheapest first; a stat: highest first. Without one: last
-    return list.sort((a, b) => !v.get(a.id) - !v.get(b.id) || (f.sort === 'elixir' ? v.get(a.id) - v.get(b.id) : v.get(b.id) - v.get(a.id)) || byName(a, b));
+    const list = [...allCards, ...troops].filter(c => (!f.kind || statKind(c) === f.kind) && (!f.rarity || (c.rarity || '').toLowerCase() === f.rarity) && (!f.cost || (c.elixirCost && RANK_COST[f.cost][1](c.elixirCost))))
+      .map(c => ({ c, v: statOf(c, _rankBy) })).filter(x => x.v || q)
+      .sort((a, b) => !a.v - !b.v || (f.sort === 'low' ? a.v - b.v : b.v - a.v) || a.c.name.localeCompare(b.c.name));
+    list.forEach((x, i) => { x.n = !x.v ? 0 : i && list[i - 1].v === x.v ? list[i - 1].n : i + 1; });
+    return q ? list.filter(x => x.c.name.toLowerCase().includes(q)) : list;
   },
   draw(scope, list, st) {
-    const num = c => { const k = st.sort === 'name' ? 'elixir' : st.sort, n = statOf(c, k); return n ? `${fmtNum(n)}${k === 'elixir' ? ' \ue00c' : ''}` : ''; };
-    return `<div class="st-grid">${list.map(c => `<button onclick="openStats(${c.id},'p','')" aria-label="Stats of ${esc(c.name)}"><img src="${c.iconUrls?.medium || ''}" alt="" loading="lazy" decoding="async"><b>${num(c)}</b><small>${esc(c.name)}</small></button>`).join('')}</div>
-      ${['hp', 'dmg', 'dps'].includes(st.sort) ? `<div class="cs-facts">All at level 11, for one unit.${_cardStats?.data ? '' : ` ${esc(_cardStats?.error || 'Loading the stats…')}`}</div>` : ''}`;
+    if (!_cardStats?.data) return `<div class="empty-msg">${esc(_cardStats?.error || 'Loading the stats…')}</div>`;
+    const now = [_rankBy, st.q, st.kind, st.cost, st.rarity, st.sort].join('|');
+    if (st.at !== now || !st.shown) { st.at = now; st.shown = RK_PAGE; }
+    const max = Math.max(1, ...LISTS.rank.filter(scope, { ...st, q: '' }).map(x => x.v));
+    return `<div class="rk">${list.slice(0, st.shown).map(({ c, v, n }) => `<button onclick="openStats(${c.id},'p','')" aria-label="${n ? `Number ${n}: ` : ''}${esc(c.name)}, ${v ? fmtNum(v) : 'none'}. Open its stats"><i>${n || ''}</i><img src="${c.iconUrls?.medium || ''}" alt="" loading="lazy" decoding="async"><span class="rk-n">${esc(c.name)}<u style="width:${(v / max * 100).toFixed(1)}%"></u></span><small>${c.elixirCost ? `${c.elixirCost} \ue00c` : ''}</small><b>${v ? fmtNum(v) : '–'}</b></button>`).join('')}</div>
+      ${list.length > st.shown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" onclick="moreRank()">Show more (${list.length - st.shown})</button>` : ''}`;
   },
-  all: list => `Tap a card for its stats at any level · ${list.length} cards`,
+  all: list => `<b style="color:var(--text)">${list.length}</b> cards at level 11${infoBtn('Every card at level 11, so they compare fairly. Counted for one unit and one hit or bullet, without a shield. Damage that builds up counts at its highest. These are the plain cards, without evolution or hero.<br><br>Tap a card for all its stats, at any level and for its evolution and hero.')}`,
 };
-function renderStatList() {
-  const el = document.getElementById('stats-pane');
+window.moreRank = function() { listState('rank', 'p').shown += RK_PAGE; redrawList('rank', 'p'); };
+function renderRank() {
+  const el = document.getElementById('rank-pane');
   if (!_cardStats) { try { _cardStats = JSON.parse(localStorage.getItem(CARDSTATS_KEY) || 'null'); } catch(e) {} }
-  if (!document.getElementById('p-stat-list')) el.innerHTML = `${listToolsHTML('stat', 'p', 'Search a card')}<div id="p-stat-list"><div class="spinner"></div></div>`;
-  if (allCards.length) redrawList('stat', 'p');
-  else maybeLoadCards().then(() => { if (allCards.length) redrawList('stat', 'p'); else document.getElementById('p-stat-list').innerHTML = '<div class="empty-msg">The cards couldn\'t be loaded. Check your connection and try again.</div>'; });
+  if (!document.getElementById('p-rank-list')) el.innerHTML = `<div class="seg" id="rank-seg">${Object.entries(RANK_BY).map(([v, l]) => `<button data-v="${v}" onclick="setRankBy('${v}')">${l}</button>`).join('')}</div>${listToolsHTML('rank', 'p', 'Search a card')}<div id="p-rank-list"></div>`;
+  el.querySelectorAll('#rank-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === _rankBy));
+  const say = html => { document.getElementById('p-rank-list').innerHTML = html; };
+  const draw = () => {
+    if (!allCards.length) say('<div class="empty-msg">The cards couldn\'t be loaded. Check your connection and try again.</div>');
+    else if (_cardStats?.data) redrawList('rank', 'p');
+    else say(_cardStats?.error ? `<div class="empty-msg">${esc(_cardStats.error)}</div>` : '<div class="spinner"></div>');
+  };
+  if (allCards.length) draw();
+  else { say('<div class="spinner"></div>'); maybeLoadCards().catch(() => {}).then(draw); }
   loadCardStats();
+}
+// ── Guide → Costs: cards and gold per level for every rarity (LEVEL_DATA) ──
+function renderCosts() {
+  const R = Object.keys(LEVEL_DATA), short = { common: 'Com.', rare: 'Rare', epic: 'Epic', legendary: 'Leg.', champion: 'Champ.' };
+  const step = (r, lv) => LEVEL_DATA[r][lv - 1 - MIN_LEVEL[r]], usual = lv => step('common', lv).gold;
+  const head = first => `<tr><th>${first}</th>${R.map(r => `<th style="color:${r === 'common' ? 'var(--text)' : RARITY_COLOR[r]}">${short[r]}</th>`).join('')}`;
+  const odd = R.flatMap(r => LEVEL_DATA[r].map((x, i) => [r, MIN_LEVEL[r] + i + 1, x.gold]).filter(([, lv, g]) => g !== usual(lv)));
+  const sum = (r, k) => LEVEL_DATA[r].reduce((n, x) => n + x[k], 0);
+  document.getElementById('costs-pane').innerHTML = `<div class="card"><h3>Per level</h3>
+      <table class="cost-table">${head('To')}<th>Gold</th></tr>${Array.from({ length: MAX_LEVEL - 1 }, (_, i) => i + 2).map(lv => `<tr><td>${lv}</td>${R.map(r => `<td>${step(r, lv) ? fmtNum(step(r, lv).cards) : ''}</td>`).join('')}<td>${fmtNum(usual(lv))}</td></tr>`).join('')}</table>
+      <div class="cs-facts">Cards per rarity, and the gold. ${odd.map(([r, lv, g]) => `${r[0].toUpperCase() + r.slice(1)} to ${lv}: ${fmtNum(g)} gold.`).join(' ')}</div></div>
+    <div class="card"><h3>From start to level ${MAX_LEVEL}</h3>
+      <table class="cost-table tot"><tr><th></th><th>Starts at</th><th>Cards</th><th>Gold</th></tr>${R.map(r => `<tr><td style="color:${r === 'common' ? 'var(--text)' : RARITY_COLOR[r]}">${r[0].toUpperCase() + r.slice(1)}</td><td>${MIN_LEVEL[r]}</td><td>${fmtNum(sum(r, 'cards'))}</td><td>${fmtNum(sum(r, 'gold'))}</td></tr>`).join('')}</table>
+      <div class="cs-facts">What your own cards still need is in Upgrade.</div></div>`;
 }
 // ── Guide → Spells: what's left of a card after one or more spells, each at its own level ──
 // spells: the ids picked (one can be in it twice), slv: levels changed by hand per spell
