@@ -706,6 +706,12 @@
   .member-item { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; background: var(--surface); margin-bottom: 6px; }
   .member-name { font-family: var(--fd); font-weight: 700; font-size: 19px; line-height: 1.2; }
   .member-role { font-size: 12px; color: var(--muted); text-transform: capitalize; }
+  .stat-row[role="button"] { cursor: pointer; }
+  .tr-sub { padding-left: 12px; box-shadow: inset 3px 0 var(--lime); font-size: 15px; }
+  .tr-sub b { font-weight: 600; }
+  .tr-sub small { color: var(--muted); }
+  .tr-side { display: block; }
+  .tr-side > small { display: block; }
   .mb { gap: 6px; padding: 9px 11px; }
   .mb > :first-child { min-width: 0; overflow: hidden; overflow-wrap: anywhere; }
   .mb .facts { font-size: 12px; color: var(--muted); margin-left: -11px; }
@@ -2907,13 +2913,18 @@ function compareRoadOutput(me, them) {
   // The one with less to go is highlighted, cards and gold each on their own
   const cell = (n, g, on, og) => !n && !g ? '<span class="cmp-win">✓ Done</span>'
     : `<span><span class="${n < on ? 'cmp-win' : ''}">${fmtNum(n)}</span><small class="${g < og ? 'cmp-win' : ''}">${fmtNum(g)} \ue003</small></span>`;
-  const row = (label, style, x, y) => `<div class="cmp-row cmp-road" style="${style}"><span>${label}</span>${cell(x[0], x[1], y[0], y[1])}${cell(y[0], y[1], x[0], x[1])}</div>`;
+  const row = (label, style, x, y, more = '') => `<div class="cmp-row cmp-road" style="${style}"${more}><span>${label}</span>${cell(x[0], x[1], y[0], y[1])}${cell(y[0], y[1], x[0], x[1])}</div>`;
   const locked = both.map(cards => cards.filter(c => c.locked).length);
+  const [mt, tt] = both.map(cards => cards.filter(c => c.troop));  // the same troops in the same order
+  const troopRows = !_troopsOpen.cmp ? '' : mt.map((m, i) => {
+    const [x, y] = [m, tt[i]].map(c => cardsToMaxStats(c, _cmpTarget)), side = (c, s, o) => `<span class="tr-side">${cell(s.needed, s.gold, o.needed, o.gold)}<small>${troopLevelText(c)}</small></span>`;
+    return `<div class="cmp-row cmp-road tr-sub"><span><b style="color:${RARITY_COLOR_MAP[x.rarity]}">${esc(m.name)}</b></span>${side(m, x, y)}${side(tt[i], y, x)}</div>`;
+  }).join('');
   return `
     <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Cards and gold still needed to bring every card and tower troop to level ${_cmpTarget}. Green has less to go.</div>
     <div class="cmp-row cmp-road cmp-head"><span></span><span>${esc(me.name)}</span><span>${esc(them.name)}</span></div>
     ${RARITY_ORDER_KEYS.map(r => row(`<b style="color:${RARITY_COLOR_MAP[r]};font-weight:600">${RARITY_DISPLAY_NAME[r]}</b>`, '', [ca.byR[r].needed, ca.byR[r].gold], [cb.byR[r].needed, cb.byR[r].gold])).join('')}
-    ${row('<b style="font-weight:600">Tower Troops</b>', '', [ta.totalNeeded, ta.totalGold], [tb.totalNeeded, tb.totalGold])}
+    ${row(`<b style="font-weight:600">Tower Troops</b>${troopArrow('cmp')}`, 'cursor:pointer', [ta.totalNeeded, ta.totalGold], [tb.totalNeeded, tb.totalGold], troopFoldAttrs('cmp'))}${troopRows}
     ${row('Total', 'font-weight:700;border-bottom:none', [a.totalNeeded, a.totalGold], [b.totalNeeded, b.totalGold])}
     ${locked[0] || locked[1] ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">Includes cards and tower troops not unlocked yet (you ${locked[0]}, ${esc(them.name)} ${locked[1]}), counted from their starting level.</div>` : ''}`;
 }
@@ -4192,6 +4203,15 @@ function buildSuggestedOutput(ctx) {
       <span class="${deficit ? 'text-need' : 'sb-win'}">${deficit ? `${fmtNum(deficit)} short` : 'ready'}</span></div>`;
   }).join('')}</div>${win ? '<div style="font-size:11px;color:var(--muted);margin-top:6px">% = win rate with top players, last 7 days</div>' : ''}`;
 }
+// The Tower Troops row of the planner ('p', 'f') and Compare's Road to Level ('cmp') folds out to each
+// troop: the sum alone hides that one of them may be maxed already
+const _troopsOpen = {}, troopArrow = k => `<span style="margin-left:6px;color:var(--muted)">${_troopsOpen[k] ? '▴' : '▾'}</span>`;
+const troopFoldAttrs = k => ` role="button" tabindex="0" aria-expanded="${!!_troopsOpen[k]}" onclick="toggleTroops('${k}')" onkeydown="if(event.key==='Enter')this.click()"`;
+const troopLevelText = c => c.locked ? 'Not unlocked' : `Lv ${toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level)}`;
+window.toggleTroops = function(k) {
+  _troopsOpen[k] = !_troopsOpen[k];
+  if (k === 'cmp') setCompareTarget(_cmpTarget); else _redrawPlan(k, 'planTarget', _planCtx[k]?.planTarget);
+};
 const planTroops = data => (data.supportCards || []).map(c => ({ ...c, rarity: c.rarity || 'legendary' }));
 function buildPlanOutput(ctx) {
   const data = ctx.data;
@@ -4216,10 +4236,14 @@ function buildPlanOutput(ctx) {
   const rows = [...RARITY_ORDER_KEYS.map(r => [sum.byR[r], RARITY_DISPLAY_NAME[r], RARITY_COLOR_MAP[r]]),
     [{ needed: troops.totalNeeded, gold: troops.totalGold }, 'Tower Troops', 'var(--text)']].map(([v, name, color]) => {
     if (v.needed === 0 && v.gold === 0) return '';
-    return `<div class="stat-row">
-      <span class="stat-label" style="color:${color};font-weight:600">${name}</span>
+    const fold = name === 'Tower Troops';
+    return `<div class="stat-row"${fold ? troopFoldAttrs(ctx.scope) : ''}>
+      <span class="stat-label" style="color:${color};font-weight:600">${name}${fold ? troopArrow(ctx.scope) : ''}</span>
       <span style="display:flex;gap:12px;align-items:center;font-size:13px"><span class="text-need">+${fmtNum(v.needed)}</span><span class="text-accent">${fmtNum(v.gold)} \ue003</span></span>
-    </div>`;
+    </div>${fold && _troopsOpen[ctx.scope] ? troopCards.map(c => {
+      const x = cardsToMaxStats(c, target);
+      return `<div class="stat-row tr-sub"><span><b style="color:${RARITY_COLOR_MAP[x.rarity]}">${esc(c.name)}</b> <small>${troopLevelText(c)}</small></span>${x.gold ? `<span style="display:flex;gap:12px"><span class="text-need">+${fmtNum(x.needed)}</span><span class="text-accent">${fmtNum(x.gold)} \ue003</span></span>` : '<span class="text-green">✓ Done</span>'}</div>`;
+    }).join('') : ''}`;
   }).filter(Boolean).join('');
   // Only those that start below the target cost something
   const locked = [...cards, ...troopCards].filter(c => c.locked && cardsToMaxStats(c, target).gold), nTroops = locked.filter(c => c.troop).length, nCards = locked.length - nTroops;
