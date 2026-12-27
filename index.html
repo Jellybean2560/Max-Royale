@@ -510,6 +510,18 @@
   .cs-forms .active { background: var(--lime); color: var(--ink); font-weight: 700; }
   #stat-box h2 { font-size: min(28px, 7.4vw); white-space: nowrap; }
   #stat-box .cs-head { position: sticky; top: 54px; z-index: 1; padding: 6px 0; background: var(--surface); }
+  .ks-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 4px; margin-top: 8px; }
+  .ks { min-width: 0; text-align: center; }
+  .ks img { display: block; width: 100%; max-width: 44px; height: 48px; margin: 0 auto; object-fit: contain; }
+  .ks b { display: block; font: 700 14px/1.3 'MR Icons', var(--fd); color: var(--accent); white-space: nowrap; }
+  .ks-row.no img { opacity: .55; }
+  .ks-row.no b { color: var(--text); }
+  .ks-sub { margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .ks-more summary { margin-top: 8px; color: var(--accent); font: 600 15px var(--fd); cursor: pointer; }
+  .ks-pair { display: flex; align-items: center; gap: 5px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .ks-pair img { width: 26px; height: 32px; object-fit: contain; }
+  .ks-pair span { min-width: 0; color: var(--text); font: 600 16px/1.2 var(--fd); }
+  .ks-pair small { color: var(--accent); font-size: 14px; }
   .cs-sec { padding-left: 8px; border-left: 3px solid var(--accent); margin-top: 14px; }
   /* Accounts and settings: a box in the middle over a dark page */
   .acc-back { background: rgba(0,0,0,0.82); }
@@ -8980,6 +8992,93 @@ function statPartsHTML(rows, lv) {
     }).join('') + (rest.length ? `<div class="cs-facts"><div class="facts">${rest.map(([l, v]) => `<span>${esc(l.replace(/ \((tiles|melee)\)/, ''))} <b>${/\(melee\)/.test(l) ? 'Melee: ' : ''}${esc(v)}</b></span>`).join('')}</div></div>` : '');
   }).join('');
 }
+// ── Which spells kill a card: the damage spells at the card's level against its hitpoints.
+// hits: how often it hits when the stats don't say; stay: only when the target stays in it
+// (Void: is alone in it). Checked 27 Dec 2026 against RoyaleTools' spell lines (189 of 191 the same; Void on the Ram Rider and Goblinstein differs) ──
+const KILL_SPELLS = [
+  { id: 28000008 }, { id: 28000017 }, { id: 28000011, ground: 1 }, { id: 28000015, ground: 1 }, { id: 28000002 }, { id: 28000024, stay: 1, troops: 1 },
+  { id: 28000001 }, { id: 28000014, ground: 1, stay: 1 }, { id: 28000026 }, { id: 28000018 }, { id: 28000012, hits: 2, stay: 1, troops: 1 },
+  { id: 28000000 }, { id: 28000009, stay: 1 }, { id: 28000005 }, { id: 28000023, hits: 3, stay: 1 }, { id: 28000007 }, { id: 28000003 },
+];
+const FLYING = new Set(['Minions', 'Minion Horde', 'Minion Giant', 'Mega Minion', 'Bats', 'Balloon', 'Baby Dragon', 'Inferno Dragon', 'Electro Dragon', 'Skeleton Dragons', 'Skeleton Barrel', 'Lava Hound', 'Flying Machine', 'Phoenix', 'Spirit Empress']);
+// Cards that are several units at once, though their page lists one with a part: how many of the part
+const WITH_PART = { 'Goblin Giant': 2, 'Ram Rider': 1, 'Goblinstein': 1 };
+// What a spell has to get through: { hp, shield, name, others } — the toughest unit; name: which
+// one, when the card is a group (Rascals); others: the health of the units beside it. null: nothing to kill
+function killTarget(c, x, form, lv) {
+  if (String(c.id).startsWith('28') && !/Spirit/.test(c.name)) return null;
+  const main = rows => { const i = rows.findIndex(r => r.length < 2); return i < 0 ? rows : rows.slice(0, i); };
+  const val = (rows, l) => { const r = rows.find(r => r[0] === l && /^\d+$/.test(r[1])); return r ? statAt(r, rows, lv).v : 0; };
+  const count = rows => +(rows.find(r => r[0] === 'Count')?.[1] || '1').replace(/\D/g, '') || 1;
+  const own = [...(form && x[form] ? [main(x[form].d), main(x[form].s || [])] : []), main(x.s)], first = l => own.reduce((n, rows) => n || val(rows, l), 0);
+  const parts = [];
+  x.s.forEach(r => r.length < 2 ? parts.push({ name: r[0], rows: [] }) : parts.length && parts[parts.length - 1].rows.push(r));
+  const units = [], add = (hp, shield, name, n) => { for (let i = 0; hp && i < n; i++) units.push({ hp, shield, name }); };
+  add(first('Hitpoints'), first('Shield hitpoints'), '', count(main(x.s)));
+  if (!units.length || WITH_PART[c.name]) parts.forEach(p => add(val(p.rows, 'Hitpoints'), val(p.rows, 'Shield hitpoints'), p.name, WITH_PART[c.name] || count(p.rows)));
+  units.sort((a, b) => b.hp + b.shield - a.hp - a.shield);
+  return units.length ? { ...units[0], others: units.slice(1).map(u => u.hp + u.shield) } : null;
+}
+// The spells that can hit it at this level: [{ id, name, cost, stay, hits: [damage, …] }], null
+// while the collector hasn't read them all
+function killSpells(c, t, all, lv) {
+  const building = String(c.id).startsWith('27'), out = [];
+  for (const k of KILL_SPELLS) {
+    const sp = allCards.find(x => x.id === k.id), rows = all[k.id]?.s;
+    if (!sp) continue;
+    if (!rows) return null;
+    if ((k.ground && FLYING.has(c.name)) || (k.troops && building) || lv < (MIN_LEVEL[(sp.rarity || 'common').toLowerCase()] || 1)) continue;
+    const row = (building && rows.find(r => r[0] === 'Building damage per second')) || rows.find(r => /^(Area d|D)amage( per second| \(1 target\))?$/.test(r[0]));
+    if (!row) continue;
+    const n = k.hits || parseInt((rows.find(r => r[0] === 'Waves')?.[1] || '').replace(/\D/g, ''), 10) || (/per second/.test(row[0]) ? Math.floor(parseFloat(rows.find(r => r[0] === 'Duration')?.[1])) : 1) || 1;
+    let hits = Array(n).fill(statAt(row, rows, lv).v);
+    if (k.id === 28000023) {
+      // Void: each hit does less the more units are in it, more again once the small ones are gone
+      const tier = m => { const w = rows.find(r => r[0] === `Damage (${m > 4 ? '5+ targets' : m > 1 ? '2 to 4 targets' : '1 target'})`); return w ? statAt(w, rows, lv).v : hits[0]; };
+      let others = t.others;
+      hits = hits.map(() => { const d = tier(others.length + 1); others = others.map(o => o - d).filter(o => o > 0); return d; });
+    }
+    out.push({ id: k.id, name: sp.name, cost: sp.elixirCost, stay: !!k.stay, art: sp.iconUrls?.medium || '', hits });
+  }
+  return out;
+}
+// What's left after these hits, below 0 what was to spare. A hit that breaks the shield does no more
+function hpLeft(t, hits) {
+  let { hp, shield } = t;
+  for (const h of hits) if (shield > 0) shield = Math.max(0, shield - h); else hp -= h;
+  return hp > 0 ? hp + shield : hp;
+}
+// The cheapest two spells that kill it together, with the most to spare; not Rage, Freeze or
+// Royal Delivery, which nobody plays for that. The big one is named first, unless a shield has to go
+function killPair(t, spells) {
+  let best = null;
+  spells = spells.filter(s => ![28000002, 28000005, 28000018].includes(s.id));
+  for (const a of spells) for (const b of spells) {
+    if (a === b || (!t.shield && b.cost > a.cost)) continue;
+    const left = hpLeft(t, [...a.hits, ...b.hits]), cost = a.cost + b.cost;
+    if (left <= 0 && (!best || cost < best.cost || (cost === best.cost && left < best.left))) best = { a, b, left, cost };
+  }
+  return best;
+}
+function killsHTML(c, x, form, lv, all) {
+  const t = killTarget(c, x, form, lv);
+  if (!t) return '';
+  const spells = killSpells(c, t, all, lv);
+  const head = `<div class="mu-sub cs-sec">Spells that kill it${infoBtn(`Every spell at the same level as the card. ≈: only if it stays in the spell the whole time (Void: if nothing else is near it). A hit that breaks a shield does no more damage. Troops that come with a spell aren't counted${String(c.id).startsWith('27') ? ', nor the health a building loses by itself' : ''}.`)}</div>`;
+  if (!spells) return head + '<div class="cs-facts">The spells\' stats are still being collected.</div>';
+  const res = spells.map(s => ({ ...s, left: hpLeft(t, s.hits) }));
+  const kills = res.filter(s => s.left <= 0).sort((a, b) => a.cost - b.cost || a.stay - b.stay || a.left - b.left), not = res.filter(s => s.left > 0).sort((a, b) => a.left - b.left);
+  const tile = (s, txt, label) => `<span class="ks" role="img" aria-label="${esc(s.name)}: ${label}"><img src="${s.art}" alt="" loading="lazy"><b>${s.stay ? '≈ ' : ''}${txt}</b></span>`;
+  // Six, the rest folded: the popup stays short
+  const fold = (l, cls, one) => { const row = l => `<div class="ks-row${cls}">${l.map(one).join('')}</div>`; return row(l.slice(0, 6)) + (l.length > 6 ? `<details class="ks-more"><summary>${l.length - 6} more</summary>${row(l.slice(6))}</details>` : ''); };
+  // Two spells: only worth naming when no sure single spell is cheaper
+  const sure = kills.find(s => !s.stay), direct = killPair(t, res.filter(s => !s.stay)), pair = direct || killPair(t, res);
+  const both = pair && (!sure || pair.cost <= sure.cost) && (!sure || pair.cost > 4) ? `<div class="ks-pair">Together: <img src="${pair.a.art}" alt=""><img src="${pair.b.art}" alt=""><span>${esc(pair.a.name)}${t.shield ? ', then ' : ' + '}${esc(pair.b.name)}<small> ${direct ? '' : '≈ '}${pair.cost} elixir</small></span></div>` : '';
+  const less = [...(form && x[form] ? x[form].d : [])].find(r => /^Damage reduction \(/.test(r[0]));
+  return head + (t.name ? `<div class="cs-facts">Counted for the toughest one: ${esc(t.name)}</div>` : '') + (less ? `<div class="cs-facts">Not counted: ${esc(less[1])} less damage ${/not attacking/.test(less[0]) ? "while it isn't attacking" : ''}</div>` : '')
+    + (kills.length ? fold(kills, '', s => tile(s, `${s.cost} \ue00c`, `kills it, ${s.cost} elixir`)) : `<div class="cs-facts">No single spell kills it${pair ? '' : ', nor do two together'}.</div>`) + both
+    + (not.length ? `<div class="ks-sub">Health left after</div>${fold(not, ' no', s => tile(s, fmtNum(s.left), `${s.left} health left`))}` : '');
+}
 // The popup: a card's stats per form, opened from its pictures on the card page
 window.openStats = function(id, scope, form) {
   const c = allCards.find(x => x.id === id), own = statOwn(c, scope);
@@ -9020,7 +9119,7 @@ function drawStats() {
   el.innerHTML = `
     <div class="acc-top"><h2>${esc(c.name)}${body ? info : ''}</h2><button class="ph-icon" onclick="closeTabMenu()" aria-label="Close">✕</button></div>
     ${forms.length > 1 ? `<div class="cs-forms">${forms.map(([k, label, img]) => `<button class="${k === form ? 'active' : ''}" aria-pressed="${k === form}" onclick="setStats({form:'${k}'})"><img src="${img}" alt="">${label}</button>`).join('')}</div>` : ''}
-    ${body ? `<div class="cs-row cs-head"><button class="cs-11${lv === 11 ? ' active' : ''}" aria-pressed="${lv === 11}" onclick="setStats({lv:${lv === 11 ? own || 11 : 11}})">Level 11</button><b class="cs-pick">${btn(-1, 'A level lower', lv <= min)}${own && lv !== own ? `<button class="cs-own" onclick="setStats({lv:${own}})" aria-label="Back to level ${own}">Lv ${lv}</button>` : `<span>Lv ${lv}</span>`}${btn(1, 'A level higher', lv >= MAX_LEVEL)}</b></div>${body}` : none}`;
+    ${body ? `<div class="cs-row cs-head"><button class="cs-11${lv === 11 ? ' active' : ''}" aria-pressed="${lv === 11}" onclick="setStats({lv:${lv === 11 ? own || 11 : 11}})">Level 11</button><b class="cs-pick">${btn(-1, 'A level lower', lv <= min)}${own && lv !== own ? `<button class="cs-own" onclick="setStats({lv:${own}})" aria-label="Back to level ${own}">Lv ${lv}</button>` : `<span>Lv ${lv}</span>`}${btn(1, 'A level higher', lv >= MAX_LEVEL)}</b></div>${body}${killsHTML(c, x, form, lv, all)}` : none}`;
   el.scrollTop = top;
 }
 // The player's copy: level, next upgrade, the way to the top, and their battles with and against it
