@@ -9109,17 +9109,22 @@ function drawStats() {
   const min = MIN_LEVEL[(c.rarity || 'common').toLowerCase()] || 1;
   const forms = [['', 'Card', c.iconUrls?.medium || ''], hasEvoForm(c) && ['e', 'Evolution', evoImg(c)], hasHeroForm(c) && ['h', 'Hero', heroImg(c)]].filter(Boolean);
   const btn = (d, label, off) => `<button class="ph-icon" onclick="setStats({lv:${lv + d}})" aria-label="${label}"${off ? ' disabled' : ''}>${d < 0 ? '‹' : '›'}</button>`;
-  const info = infoBtn(`Level 11 is what every card is played at in challenges and other modes with equal levels; tap it again to go back. The small number is what one level more adds.${own ? ` Tap the level itself to go back to ${scope === 'f' ? 'theirs' : 'yours'}.` : ''} The level 11 values come from RoyaleTools; the other levels are worked out from them the way the game does (≈: can be 1 off).`);
+  const mirror = c.id === 28000006;
+  const info = infoBtn(`Level 11 is what every card is played at in challenges and other modes with equal levels; tap it again to go back. The small number is what one level more adds.${own ? ` Tap the level itself to go back to ${scope === 'f' ? 'theirs' : 'yours'}.` : ''}${mirror ? '' : ' The level 11 values come from RoyaleTools; the other levels are worked out from them the way the game does (≈: can be 1 off).'}`);
   const waiting = all ? Object.values(all).filter(y => !y.t).length : 0;
   // Read before evolutions and heroes were, or not at all yet
-  const none = `<div class="empty-msg">${c.id === 28000006 && !form ? 'Mirror copies your last card, so it has no stats of its own.' : _cardStatsLoading && !x?.s ? '<div class="spinner"></div>' : !all ? esc(_cardStats?.error || 'Loading…') : x && !x.t ? `Still being collected: ${Object.keys(all).length - waiting} of ${Object.keys(all).length} cards done. This one follows soon.` : `No stats known for ${form ? 'this form' : 'this card'}.`}</div>`;
+  const none = `<div class="empty-msg">${_cardStatsLoading && !x?.s ? '<div class="spinner"></div>' : !all ? esc(_cardStats?.error || 'Loading…') : x && !x.t ? `Still being collected: ${Object.keys(all).length - waiting} of ${Object.keys(all).length} cards done. This one follows soon.` : `No stats known for ${form ? 'this form' : 'this card'}.`}</div>`;
   const f = form && x?.[form];
-  const body = form ? f && `<div class="mu-sub cs-sec">${form === 'e' ? 'Different as an evolution' : 'Different as a hero'}</div>${statPartsHTML(f.d, lv)}<div class="mu-sub cs-sec">Same as the normal card</div>${statPartsHTML(f.s || x.s, lv)}` : x?.s && statPartsHTML(x.s, lv);
+  // The Mirror (from the game's own card screen): no stats, only the level of the card it plays, one above its own for every rarity
+  const body = mirror ? `<div class="cs-row"><span>Level of the copy</span><b>${lv + 1}${lv < MAX_LEVEL ? '<small>+1</small>' : ''}</b></div>
+      <div class="cs-facts"><div class="facts"><span>The same for every rarity</span><span>Costs <b>1 elixir more</b> than the card</span>${form ? '<span>Evolution cycles <b>2</b></span>' : ''}</div></div>
+      <div class="cs-facts">${form ? 'Plays your last card as its evolution, if it has one.' : 'Plays your last card again. Never in your starting hand.'}</div>`
+    : form ? f && `<div class="mu-sub cs-sec">${form === 'e' ? 'Different as an evolution' : 'Different as a hero'}</div>${statPartsHTML(f.d, lv)}<div class="mu-sub cs-sec">Same as the normal card</div>${statPartsHTML(f.s || x.s, lv)}` : x?.s && statPartsHTML(x.s, lv);
   const top = el.scrollTop;
   el.innerHTML = `
     <div class="acc-top"><h2>${esc(c.name)}${body ? info : ''}</h2><button class="ph-icon" onclick="closeTabMenu()" aria-label="Close">✕</button></div>
     ${forms.length > 1 ? `<div class="cs-forms">${forms.map(([k, label, img]) => `<button class="${k === form ? 'active' : ''}" aria-pressed="${k === form}" onclick="setStats({form:'${k}'})"><img src="${img}" alt="">${label}</button>`).join('')}</div>` : ''}
-    ${body ? `<div class="cs-row cs-head"><button class="cs-11${lv === 11 ? ' active' : ''}" aria-pressed="${lv === 11}" onclick="setStats({lv:${lv === 11 ? own || 11 : 11}})">Level 11</button><b class="cs-pick">${btn(-1, 'A level lower', lv <= min)}${own && lv !== own ? `<button class="cs-own" onclick="setStats({lv:${own}})" aria-label="Back to level ${own}">Lv ${lv}</button>` : `<span>Lv ${lv}</span>`}${btn(1, 'A level higher', lv >= MAX_LEVEL)}</b></div>${body}${killsHTML(c, x, form, lv, all)}` : none}`;
+    ${body ? `<div class="cs-row cs-head"><button class="cs-11${lv === 11 ? ' active' : ''}" aria-pressed="${lv === 11}" onclick="setStats({lv:${lv === 11 ? own || 11 : 11}})">Level 11</button><b class="cs-pick">${btn(-1, 'A level lower', lv <= min)}${own && lv !== own ? `<button class="cs-own" onclick="setStats({lv:${own}})" aria-label="Back to level ${own}">Lv ${lv}</button>` : `<span>Lv ${lv}</span>`}${btn(1, 'A level higher', lv >= MAX_LEVEL)}</b></div>${body}${mirror ? '' : killsHTML(c, x, form, lv, all)}` : none}`;
   el.scrollTop = top;
 }
 // The player's copy: level, next upgrade, the way to the top, and their battles with and against it
