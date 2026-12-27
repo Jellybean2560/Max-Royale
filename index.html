@@ -2870,17 +2870,21 @@ function compareHTML(me, them) {
       <div id="f-cmp-list">${compareCardListHTML(me, them)}</div>
     </div>`;
 }
-// What each still needs to bring every card to a level. Unlike the Upgrade Planner,
+// What each still needs to bring every card and tower troop (troop: true) to a level. Unlike the Upgrade Planner,
 // cards not unlocked yet count too (from their starting level, no copies) — left
 // out, the player missing cards would look closer to done than they are.
 function compareRoadCards(me, them) {
-  const byName = {};
-  [...allCards, ...(me.cards || []), ...(them.cards || [])].forEach(c => { if (c.name && !byName[c.name]) byName[c.name] = c; });
-  const full = d => {
-    const own = Object.fromEntries((d.cards || []).map(c => [c.name, c]));
-    return Object.values(byName).map(c => own[c.name] || { name: c.name, rarity: c.rarity, level: 1, count: 0, locked: true });
+  // kind of card: all there are of it, and a player's own
+  const full = (all, own, troop) => {
+    const byName = {};
+    [...all, ...own(me), ...own(them)].forEach(c => { if (c.name && !byName[c.name]) byName[c.name] = c; });
+    return [me, them].map(d => {
+      const has = Object.fromEntries(own(d).map(c => [c.name, c]));
+      return Object.values(byName).map(c => ({ ...(has[c.name] || { name: c.name, rarity: c.rarity, level: 1, count: 0, locked: true }), troop }));
+    });
   };
-  return [full(me), full(them)];
+  const cards = full(allCards, d => d.cards || [], false), troops = full(planTroops({ supportCards: _towerTroops }), planTroops, true);
+  return [0, 1].map(i => [...cards[i], ...troops[i]]);
 }
 function compareRoadHTML(me, them) {
   const both = compareRoadCards(me, them);
@@ -2899,17 +2903,19 @@ function compareRoadHTML(me, them) {
 }
 function compareRoadOutput(me, them) {
   const both = compareRoadCards(me, them), [a, b] = both.map(cards => buildPlanSummary(cards, _cmpTarget));
+  const [ca, cb, ta, tb] = [false, true].flatMap(t => both.map(cards => buildPlanSummary(cards.filter(c => c.troop === t), _cmpTarget)));
   // The one with less to go is highlighted, cards and gold each on their own
   const cell = (n, g, on, og) => !n && !g ? '<span class="cmp-win">✓ Done</span>'
     : `<span><span class="${n < on ? 'cmp-win' : ''}">${fmtNum(n)}</span><small class="${g < og ? 'cmp-win' : ''}">${fmtNum(g)} \ue003</small></span>`;
   const row = (label, style, x, y) => `<div class="cmp-row cmp-road" style="${style}"><span>${label}</span>${cell(x[0], x[1], y[0], y[1])}${cell(y[0], y[1], x[0], x[1])}</div>`;
   const locked = both.map(cards => cards.filter(c => c.locked).length);
   return `
-    <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Cards and gold still needed to bring every card to level ${_cmpTarget}. Green has less to go.</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Cards and gold still needed to bring every card and tower troop to level ${_cmpTarget}. Green has less to go.</div>
     <div class="cmp-row cmp-road cmp-head"><span></span><span>${esc(me.name)}</span><span>${esc(them.name)}</span></div>
-    ${RARITY_ORDER_KEYS.map(r => row(`<b style="color:${RARITY_COLOR_MAP[r]};font-weight:600">${RARITY_DISPLAY_NAME[r]}</b>`, '', [a.byR[r].needed, a.byR[r].gold], [b.byR[r].needed, b.byR[r].gold])).join('')}
+    ${RARITY_ORDER_KEYS.map(r => row(`<b style="color:${RARITY_COLOR_MAP[r]};font-weight:600">${RARITY_DISPLAY_NAME[r]}</b>`, '', [ca.byR[r].needed, ca.byR[r].gold], [cb.byR[r].needed, cb.byR[r].gold])).join('')}
+    ${row('<b style="font-weight:600">Tower Troops</b>', '', [ta.totalNeeded, ta.totalGold], [tb.totalNeeded, tb.totalGold])}
     ${row('Total', 'font-weight:700;border-bottom:none', [a.totalNeeded, a.totalGold], [b.totalNeeded, b.totalGold])}
-    ${locked[0] || locked[1] ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">Includes cards not unlocked yet (you ${locked[0]}, ${esc(them.name)} ${locked[1]}), counted from their starting level.</div>` : ''}`;
+    ${locked[0] || locked[1] ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">Includes cards and tower troops not unlocked yet (you ${locked[0]}, ${esc(them.name)} ${locked[1]}), counted from their starting level.</div>` : ''}`;
 }
 window.setCompareTarget = function(v) {
   _cmpTarget = parseInt(v, 10) || MAX_LEVEL;
@@ -2936,9 +2942,9 @@ function compareGainsBody(me, them) {
   const plus = v => v == null ? '—' : (v > 0 ? '+' : '') + fmtNum(v);
   const cell = (v, o) => `<span class="${v != null && o != null && v > o ? 'cmp-win' : ''}">${plus(v)}</span>`;
   const rows = [['Levels Gained', 'levels'], ['Gold Spent', 'gold'], ['Unlocked', 'unlocked'], ['Collection Level', 'cl'], ['Trophies', 'trophies'], ['Battles', 'battles'], ['Wins', 'wins']];
-  // The gap to every card at the top level, and which way it moved (gold, cards only)
+  // The gap to every card and tower troop at the top level, and which way it moved (gold)
   const [ra, rb] = compareRoadCards(me, them).map(cards => buildPlanSummary(cards, MAX_LEVEL).totalGold);
-  const gap = Math.abs(ra - rb), iTrail = ra > rb, closed = iTrail ? a.cardGold - b.cardGold : b.cardGold - a.cardGold;
+  const gap = Math.abs(ra - rb), iTrail = ra > rb, closed = iTrail ? a.gold - b.gold : b.gold - a.gold;
   const who = iTrail ? 'You have' : `${esc(them.name)} has`, than = iTrail ? esc(them.name) : 'you';
   const line = !gap ? 'You both have the same gold to go to level ' + MAX_LEVEL + '.'
     : `${who} <b>${fmtNum(gap)}</b> \ue003 more to go to level ${MAX_LEVEL} than ${than}. ${gap + closed < 0 ? `${iTrail ? esc(them.name) : 'You'} had <b>${fmtNum(-gap - closed)}</b> more to go before, and moved ahead.` : closed > 0 ? `That gap got <b>${fmtNum(closed)}</b> smaller.` : closed < 0 ? `That gap grew by <b>${fmtNum(-closed)}</b>.` : 'That gap stayed the same.'}`;
@@ -5285,9 +5291,9 @@ function recordProgress(data, at = Date.now()) {
 
 const rarityById = (...players) => Object.fromEntries([...allCards, ...players.flatMap(d => [...(d.cards || []), ...(d.supportCards || [])])].map(c => [c.id, (c.rarity || 'common').toLowerCase()]));
 // Between two snapshots: levels gained, what they cost by the upgrade table
-// (cardGold without tower troops) and cards / evolutions / heroes / troops unlocked
+// and cards / evolutions / heroes / troops unlocked
 function snapGains(base, cur, rar) {
-  const g = { levels: 0, gold: 0, cardGold: 0, unlocked: 0 };
+  const g = { levels: 0, gold: 0, unlocked: 0 };
   for (const kind of ['cards', 'troops']) for (const [id, v] of Object.entries(cur[kind] || {})) {
     const old = base[kind]?.[id];
     if (old == null) { g.unlocked++; continue; }
@@ -5296,7 +5302,6 @@ function snapGains(base, cur, rar) {
       const gold = computeUpgrade(rar[id], old >> 2, 0, v >> 2).totalGold;
       g.levels += (v >> 2) - (old >> 2);
       g.gold += gold;
-      if (kind === 'cards') g.cardGold += gold;
     }
   }
   return g;
@@ -5309,11 +5314,11 @@ function roadHTML(data) {
   const total = cards.reduce((n, c) => { const r = (c.rarity || 'common').toLowerCase(); return n + computeUpgrade(r, MIN_LEVEL[r], 0, MAX_LEVEL).totalGold; }, 0);
   if (!total) return '';
   const head = `<h3 style="margin-bottom:8px">Road to Level ${MAX_LEVEL}</h3>`;
-  if (!left.totalGold) return `<div class="card">${head}<div class="empty-msg" style="padding:10px 0">Every card is level ${MAX_LEVEL}!</div></div>`;
+  if (!left.totalGold) return `<div class="card">${head}<div class="empty-msg" style="padding:10px 0">Every card and tower troop is level ${MAX_LEVEL}!</div></div>`;
   const now = Date.now(), list = progressList(data.tag), cur = progressSnap(data, now), rar = rarityById(data);
   const paces = [30, 90].map(w => {
     const base = list.filter(s => s.at <= now - w * 864e5).pop() || list[0], days = base ? (now - base.at) / 864e5 : 0;
-    return days >= ROAD_MIN_DAYS ? { days, at: base.at, day: snapGains(base, cur, rar).cardGold / days } : null;
+    return days >= ROAD_MIN_DAYS ? { days, at: base.at, day: snapGains(base, cur, rar).gold / days } : null;
   }).filter(Boolean);
   const pct = Math.min(99.9, (1 - left.totalGold / total) * 100);
   const rows = [ovRow('Gold to go', `<span class="text-accent">${fmtNum(left.totalGold)} \ue003</span>`), ovRow('Cards to go', fmtNum(left.totalNeeded))];
@@ -5327,7 +5332,7 @@ function roadHTML(data) {
     const [x, y] = [roughTime(lo), roughTime(hi)];
     const on = new Date(now + lo * 864e5).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
     rows.push(ovRow('At that pace', `<b>≈ ${x === y ? x : x.split(' ')[1] === y.split(' ')[1] ? `${x.split(' ')[0]}–${y}` : `${x} – ${y}`}</b>${x === y && lo < 3650 ? ` <span class="text-muted">· ${on}</span>` : ''}`));
-    note = `${paces[0].day > 0 ? '' : `No upgrades since ${progressWhen(paces[0].at)}, so this uses the longer run. `}A rough guess from the gold spent on upgrades since ${progressWhen(known[known.length - 1].at)}. It looks at gold only: finding enough cards can take longer, and new cards add to the road.`;
+    note = `${paces[0].day > 0 ? '' : `No upgrades since ${progressWhen(paces[0].at)}, so this uses the longer run. `}A rough guess from the gold spent on upgrades since ${progressWhen(known[known.length - 1].at)}. Tower troops count too. It looks at gold only: finding enough cards can take longer, and new cards add to the road.`;
   }
   return `<div class="card">${head}
     <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>Done, by gold</span><b>${pct.toFixed(1)}%</b></div>
