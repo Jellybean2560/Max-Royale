@@ -7156,10 +7156,46 @@ function emoteName(file, cards) {
   const t = w.join(' ');
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+// Emotes Supercell left out of its Fan Kit, compared by eye with the Clash Royale Wiki's list on
+// 27 Dec 2026: [own id (never reuse: ticks are saved by it), name, picture in emotes/, the emote it came right after]
+const EMOTE_EXTRA = [
+  [-1, "Hog Rider: angry", "rokkus-angry", 51021],
+  [-2, "Hog Rider: laughing", "rokkus-laugh", 51021],
+  [-3, "Hog Rider: plunger", "terry-plunger", 51021],
+  [-4, "Hog Rider: turning into a hog", "terry-transform", 51021],
+  [-5, "Royal Hogs: bow", "pim-pim-smash", 51021],
+  [-6, "Archers Evolution: arrow", "evolved-archer-arrow", 63351],
+  [-7, "P.E.K.K.A: strutting", "pekka-strutting", 63910],
+  [-8, "Elixir Golem: Easter eggs", "elixir-golem-easter-eggs", 67073],
+  [-9, "P.E.K.K.A: Easter bunny", "pekka-bunny-suit", 67073],
+  [-10, "Bats: arms crossed", "bat-coins", 72869],
+  [-11, "Bats: sleeping", "bat-hanging", 72869],
+  [-12, "Rock", "king-rock", 80232],
+  [-13, "Paper", "king-paper", 80232],
+  [-14, "Scissors", "king-scissors", 80232],
+  [-15, "G", "king-g", 80232],
+  [-16, "GG", "king-gg", 79392],
+  [-17, "LOL", "king-l0l", 79392],
+  [-18, "Rune Giant: puppet", "rune-giant-puppet", 87035],
+  [-19, "Lumberjack Evolution: drinking", "evolved-lumberjack-drinking", 87035],
+  [-20, "Lumberjack Evolution: hugging a log", "evolved-lumberjack-log-hug", 87035],
+  [-21, "Berserker: howling", "berserker-howling", 87035],
+  [-22, "Berserker: sharpening", "berserker-sharpening", 87035],
+  [-23, "Barbarians: hearts", "barbarian-lovely-face", 87035],
+  [-24, "OK", "king-ok", 87037],
+  [-25, "Wizard Evolution: flame", "evolved-wizard-super-flame", 100858],
+  [-26, "Giant Skeleton: guitar", "giant-skeleton-slash", 115388],
+  [-27, "Barbarians: with the King", "knight-and-king", 159021],
+  [-28, "King: with his Royal Recruits", "king-and-royal-recruits", 160305],
+];
 function emoteItems() {
   if (_emoteList) return _emoteList;
   const cards = new Map(allCards.flatMap(c => [[emoteKey(c.name), c.name], [emoteKey(c.name).replace(/s$/, ''), c.name]]));
   const list = (_emotes?.data?.items || []).map(([id, file, img, at]) => { const name = emoteName(file, cards); return { id, name, key: emoteKey(name + file), img: `https://media.ffycdn.net/eu/supercell/${img}?width=160`, at }; });
+  for (const [id, name, pic, after] of EMOTE_EXTRA) {
+    const i = list.findIndex(e => e.id === after);
+    list.splice(i < 0 ? list.length : i, 0, { id, name, key: emoteKey(name + pic), img: `emotes/${pic}.webp` });
+  }
   if (allCards.length) _emoteList = list;
   return list;
 }
@@ -7179,7 +7215,7 @@ LISTS.emote = {
     return `<div class="em-grid">${list.slice(0, st.shown).map(e => `<button class="em${got[e.id] ? ' on' : ''}" aria-pressed="${!!got[e.id]}" aria-label="${esc(e.name)}" title="${esc(e.name)}" onclick="tickEmote(${e.id},this)"><img src="${e.img}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>
       ${list.length > st.shown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" onclick="moreEmotes()">Show more (${fmtNum(list.length - st.shown)})</button>` : ''}`;
   },
-  all: list => `<b id="em-got" style="color:var(--text)">${Object.keys(emotesGot()).length}</b> ticked${_emoteOwn ? ` · you own ${_emoteOwn}` : ''} · ${list.length} in all${infoBtn("Tap an emote to tick it off when you have it. The game only shares how many you own, not which ones. Exclusive emotes from the past are in the list too. The pictures come from Supercell's Fan Kit.")}`,
+  all: list => `<b id="em-got" style="color:var(--text)">${Object.keys(emotesGot()).length}</b> ticked${_emoteOwn ? ` · you own ${_emoteOwn}` : ''} · ${list.length} in all${infoBtn(`Tap an emote to tick it off when you have it. The game only shares how many you own, not which ones. Exclusive emotes from the past are in the list too. The pictures come from Supercell's Fan Kit; ${EMOTE_EXTRA.length} that aren't in it were found with the Clash Royale Wiki (Fandom).`)}`,
 };
 window.moreEmotes = function() { listState('emote', 'p').shown += EM_PAGE; redrawList('emote', 'p'); };
 // Ticks in place: the list stays as it is, also under "Not yet", so a wrong tap is easily undone
