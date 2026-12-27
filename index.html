@@ -524,10 +524,21 @@
   .rk small { font: 500 15px/1 'MR Icons', var(--fd); color: var(--muted); }
   .rk b { font: 700 19px/1 var(--fd); text-align: right; font-variant-numeric: tabular-nums; }
   #guide-seg button { flex: 1 0 auto; padding: 5px 4px; }
-  #collect-seg button, #rank-seg button { flex: 1 0 auto; padding: 5px 4px; font-size: 16px; white-space: nowrap; }
+  #collect-seg button { flex: 1 0 auto; padding: 5px 4px; font-size: 16px; white-space: nowrap; }
+  #rank-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+  #rank-seg button { padding: 5px 2px; font-size: 16px; white-space: nowrap; }
+  /* On or off, beside the stat chosen */
+  #rank-per::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 6px; vertical-align: -2px; border: 2px solid currentColor; border-radius: 2px; }
+  #rank-per.on { color: var(--accent); font-weight: 700; }
+  #rank-per.on::before { background: currentColor; }
+  #rank-per:disabled { opacity: .4; }
   .cost-table { width: 100%; border-collapse: collapse; font: 500 16px/1 var(--fd); font-variant-numeric: tabular-nums; }
   .cost-table th, .cost-table td { padding: 7px 0 7px 4px; text-align: right; border-bottom: 1px solid var(--border); }
   .cost-table th { font-weight: 700; color: var(--muted); }
+  .cost-table.kt td:last-child { font-family: 'MR Icons', var(--fd); }
+  .cost-table .next td { color: var(--accent); font-weight: 700; }
+  .kt-now { margin: 0 0 6px; color: var(--muted); }
+  .kt-now b { color: var(--text); }
   .cost-table th:first-child, .cost-table td:first-child { text-align: left; padding-left: 0; font-weight: 700; }
   button.ks { padding: 0; background: none; border: none; cursor: pointer; }
   button.ks.no b { color: var(--text); }
@@ -880,7 +891,7 @@
 
     <!-- ═══════════════ GUIDE ═══════════════ -->
     <div id="screen-guide" class="screen">
-      <h2 style="margin-bottom:12px;min-height:36px">Guide</h2>
+      <h2 style="margin-bottom:12px;min-height:36px">Library</h2>
       <div class="seg" id="guide-seg">
         <button data-v="collect" onclick="setGuidePart('collect')">Collection</button>
         <button data-v="rank" onclick="setGuidePart('rank')">Rankings</button>
@@ -960,7 +971,7 @@
     </button>
     <button class="nav-btn" id="nav-guide" onclick="dropLinks();goTo('guide')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6.500C10 4.500 7 4 2.500 4v14.500c4.500 0 7.500.5 9.500 2.500 2-2 5-2.500 9.500-2.500V4C17 4 14 4.500 12 6.500z"/><line x1="12" y1="6.500" x2="12" y2="21"/></svg>
-      Guide
+      Library
     </button>
     <button class="nav-btn" id="nav-news" onclick="dropLinks();goTo('news')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 8h4v10a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18V4h14v14a2.5 2.5 0 0 0 1.5 2.3"/><rect x="6.5" y="7.5" width="7" height="4.5"/><line x1="6.5" y1="15.5" x2="13.5" y2="15.5"/></svg>
@@ -1483,7 +1494,7 @@ window.setSocialPart = function(v) {
   if (name === 'clan') setClanView(v);
   try { localStorage.setItem('cr_social_last', name); } catch(e) {}
 };
-// ── The Guide: checklists, cards ranked by a stat, the spell calculator, drop rates, upgrade costs ──
+// ── The Library (screen 'guide'): checklists, cards ranked by a stat, the spell calculator, drop rates, upgrade costs ──
 let _guideView = 'collect';
 window.setGuidePart = function(v) { _guideView = v; drawGuide(); document.getElementById('content').scrollTop = 0; };
 function drawGuide() {
@@ -3011,7 +3022,7 @@ function friendTab(name) {
   if (name === 'cards')     { pane.innerHTML = friendCardsShell(d); friendRenderCards(); }
   if (name === 'evolutions'){ pane.innerHTML = collectShell('evo', 'f', d); loadCollect('evo', 'f'); }
   if (name === 'heroes')    { pane.innerHTML = collectShell('hero', 'f', d); loadCollect('hero', 'f'); }
-  if (name === 'towerTroops') pane.innerHTML = friendTroopHTML(d);
+  if (name === 'towerTroops') pane.innerHTML = troopListHTML(d.supportCards || [], 'f');
   if (name === 'badges')    { pane.innerHTML = friendBadgesShell(d); friendRenderBadges(); }
   if (name === 'decks')       pane.innerHTML = renderDeckBuilder(_friendBattles, d, 'f');
   if (name === 'battles')     pane.innerHTML = renderBattles(_friendBattles, d, 'f');
@@ -3093,53 +3104,41 @@ function friendRenderCards() {
   }).join('');
 }
 
-// ── Friend Tower Troops (mirrors main tower layout) ──
-function friendTroopHTML(data) {
-  const troops = data.supportCards || [];
+// ── Tower troops, profile ('p') and modal ('f'): the Cards list's rows; a tap opens the stats,
+// tower troops have no card page. Not unlocked ones at the bottom ──
+function troopListHTML(troops, scope) {
   if (!troops.length) return '<div class="empty-msg">No tower troop data available.</div>';
-  const catalogById = {}; allCards.forEach(c => catalogById[c.id] = c);
-  const rows = troops.map(c => {
-    const r = (c.rarity || 'legendary').toLowerCase();
-    const disp = toDisplayLevel(r, c.level);
-    const steps = LEVEL_DATA[r] || [], minL = MIN_LEVEL[r] || 1, idx = disp - minL;
-    const isMaxed = disp >= MAX_LEVEL || idx >= steps.length;
-    const nextStep = (!isMaxed && idx >= 0 && idx < steps.length) ? steps[idx] : null;
-    const isUpgradable = !isMaxed && !!nextStep && (c.count||0) >= nextStep.cards;
-    const canMax = !isMaxed && cardsNeededToMax(r, disp, c.count||0) === 0;
-    const cat = catalogById[c.id] || {};
-    const img = cat.iconUrls?.towerProjectileMedium || c.iconUrls?.towerProjectileMedium || cat.iconUrls?.medium || c.iconUrls?.medium || '';
-    const owned = c.count || 0, needed = nextStep ? nextStep.cards : 0;
-    const pct = isMaxed ? 100 : needed ? Math.min(100, Math.round(owned / needed * 100)) : 0;
-    const statusLabel = isMaxed ? '<span class="badge badge-gold">MAX ★</span>' : isUpgradable ? '<span class="badge badge-green">Ready</span>' : canMax ? '<span class="badge badge-blue">Can Max</span>' : '';
-    const showMax = !isMaxed && disp <= 14;
-    const toMax = showMax ? computeUpgrade(r, disp, owned, MAX_LEVEL) : null;
-    const domId = `ftroop-${c.id}`;
-    return `<div style="background:var(--surface);padding:12px;margin-bottom:8px">
-      <div class="flex-between mb8">
+  const have = new Set(troops.map(c => c.id)), cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const top = (c, r, right) => `<div class="flex-between mb8" role="button" tabindex="0" style="cursor:pointer" onclick="openStats(${c.id},'${scope}','')" onkeydown="if(event.key==='Enter')this.click()" aria-label="Stats of ${esc(c.name)}">
         <div style="display:flex;align-items:center;gap:10px">
-          ${img ? `<img src="${img}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
-          <div><span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}</span><br><span style="font-size:11px;color:var(--muted)">${r.charAt(0).toUpperCase()+r.slice(1)}</span></div>
+          ${cardListArtHTML(c)}
+          <div><span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}<span class="cp-go">›</span></span><br><span style="font-size:11px;color:${RARITY_COLOR[r] || 'var(--muted)'}">${cap(r)}</span>${starsHTML(c)}</div>
         </div>
-        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${disp}</span>${statusLabel}<button class="btn btn-secondary btn-sm" onclick="openStats(${c.id},'f','')" aria-label="Stats of ${esc(c.name)}">Stats</button></div>
-      </div>
-      ${!isMaxed && nextStep ? `
-        <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards: ${fmtNum(owned)} / ${fmtNum(needed)}</span><span>${fmtNum(nextStep.gold)} \ue003 to Lv ${disp+1}</span></div>
-        <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${isUpgradable?'var(--green)':'var(--muted)'}"></div></div>
-      ` : ''}
-      ${!isMaxed && nextStep ? `
+        ${right}
+      </div>`;
+  const rows = troops.map(raw => {
+    const c = decorateCard({ ...raw, rarity: raw.rarity || 'legendary' }), owned = c.count || 0, needed = c.nextStep ? c.nextStep.cards : 0, short = Math.max(0, needed - owned);
+    const status = c.isMaxed ? '<span class="badge badge-gold">MAX ★</span>' : c.isUpgradable ? '<span class="badge badge-green">Ready</span>' : c.canMax ? '<span class="badge badge-blue">Can Max</span>' : '';
+    const toMax = !c.isMaxed && c.disp <= 14 ? computeUpgrade(c.r, c.disp, owned, MAX_LEVEL) : null, domId = `${scope}-troop-${c.id}`;
+    return `<div style="background:var(--surface);padding:12px;margin-bottom:8px">
+      ${top(c, c.r, `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${c.disp}</span>${status}</div>`)}
+      ${!c.isMaxed && c.nextStep ? `
+        <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards: ${fmtNum(owned)} / ${fmtNum(needed)}</span><span>${fmtNum(c.nextStep.gold)} \ue003 to Lv ${c.disp + 1}</span></div>
+        <div class="progress-wrap"><div class="progress-bar" style="width:${Math.min(100, Math.round(owned / needed * 100))}%;background:${c.isUpgradable ? 'var(--green)' : 'var(--muted)'}"></div></div>
         <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
-          <div class="flex-between" style="font-size:12px;color:var(--muted)"><span>Cards still needed to Lv ${disp+1}</span><span class="${needed > owned ? 'text-need' : 'text-green'}">${needed > owned ? '+'+fmtNum(needed - owned) : '✓ Enough cards'}</span></div>
+          <div class="flex-between" style="font-size:12px;color:var(--muted)"><span>Cards still needed to Lv ${c.disp + 1}</span><span class="${short ? 'text-need' : 'text-green'}">${short ? '+' + fmtNum(short) : '✓ Enough cards'}</span></div>
         </div>` : ''}
-      ${showMax ? `
-        <div onclick="toggleCardMax('${domId}')" style="cursor:pointer;margin-top:6px;font-size:11px;color:var(--muted);text-align:center;user-select:none"><span id="${domId}-toggle">▼ Total to Lv 16</span></div>
+      ${toMax ? `
+        <div onclick="toggleCardMax('${domId}')" style="cursor:pointer;margin-top:6px;font-size:11px;color:var(--muted);text-align:center;user-select:none"><span id="${domId}-toggle" data-closed="▼ Total to Lv 16">▼ Total to Lv 16</span></div>
         <div id="${domId}-max" style="display:none;margin-top:6px">
-          <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards still needed to Lv 16</span><span class="${toMax.totalCards > 0 ? 'text-need' : 'text-green'}">${toMax.totalCards > 0 ? '+'+fmtNum(toMax.totalCards) : '✓ Enough cards'}</span></div>
+          <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards still needed to Lv 16</span><span class="${toMax.totalCards > 0 ? 'text-need' : 'text-green'}">${toMax.totalCards > 0 ? '+' + fmtNum(toMax.totalCards) : '✓ Enough cards'}</span></div>
           <div class="flex-between" style="font-size:12px;color:var(--muted)"><span>Total gold to Lv 16</span><span style="color:var(--accent)">${fmtNum(toMax.totalGold)} \ue003</span></div>
-          <button class="btn btn-secondary btn-sm" style="margin-top:8px;width:100%" onclick="openInCalculator(${c.id}, 'f')">\ue00e Open in Calculator</button>
+          <button class="btn btn-secondary btn-sm" style="margin-top:8px;width:100%" onclick="openInCalculator(${c.id}${scope === 'f' ? ", 'f'" : ''})">\ue00e Open in Calculator</button>
         </div>` : ''}
     </div>`;
   }).join('');
-  return `<div style="font-size:13px;color:var(--muted);margin-bottom:12px">${troops.length} / ${Math.max(_towerTroopTotal, troops.length)} tower troops unlocked</div>${rows}`;
+  const missing = _towerTroops.filter(c => !have.has(c.id)).map(c => `<div style="background:var(--surface);padding:12px;margin-bottom:8px;opacity:0.35;filter:grayscale(1)">${top(c, (c.rarity || 'legendary').toLowerCase(), '<span class="badge" style="white-space:nowrap">Not unlocked</span>')}</div>`).join('');
+  return `<div style="font-size:13px;color:var(--muted);margin-bottom:12px">${troops.length} / ${Math.max(_towerTroopTotal, troops.length)} tower troops unlocked</div>${rows}${missing}`;
 }
 let _friendsEditMode = false;
 function toggleFriendsEdit() { _friendsEditMode = !_friendsEditMode; _renderFriendsList(); }
@@ -3769,8 +3768,8 @@ function renderProfile(data, battles) {
   `;
   updateTabFade(el.querySelector('.tab-bar'));
   pinUnder('p', el.querySelector('.ph-sticky'), el);
-  // The Guide's checklists are this account's (_currentProfile is set right around this)
-  if (currentScreen === 'guide' && _guideView === 'collect') setTimeout(() => { if (currentScreen === 'guide' && _guideView === 'collect' && document.getElementById('collect-pane').dataset.of !== collectOf()) renderCollect(); });
+  // The Library's checklists are this account's (_currentProfile is set right around this)
+  if (currentScreen === 'guide') setTimeout(() => { if (currentScreen === 'guide' && _guideView === 'costs') renderCosts(); else if (currentScreen === 'guide' && _guideView === 'collect' && document.getElementById('collect-pane').dataset.of !== collectOf()) renderCollect(); });
   updateProfileAge();
   warReminder(data);
   readyNote(data);
@@ -6857,119 +6856,10 @@ async function loadTowerTroopsGrid() {
   try {
     await maybeLoadCards();
 
-    // Build a quick lookup from the full /cards catalog
-    const catalogById = {};
-    allCards.forEach(c => { catalogById[c.id] = c; });
-
-    // Tower troops arrive in data.supportCards (separate from deck cards).
-    // Each entry: { id, name, level, rarity, iconUrls: { medium, … } }
-    // Fallback: if the API ever moves them into data.cards, filter by
-    // iconUrls.towerProjectileMedium from the catalog (same naming pattern
-    // as evolutionMedium / heroMedium).
-    let troops = _towerTroopSupportCards;
-    if (!troops.length) {
-      // Fallback: identify via catalog flag and match against player cards
-      const troopIds = new Set(allCards.filter(c => c.iconUrls?.towerProjectileMedium).map(c => c.id));
-      if (troopIds.size) {
-        troops = _towerTroopAllPlayerCards.filter(c => troopIds.has(c.id));
-      }
-    }
-
-    if (!troops.length) {
-      grid.innerHTML = '<div class="empty-msg">No tower troop data available from the API.</div>';
-      return;
-    }
-
-    // Build enriched troop data (mirrors renderCards logic)
-    const rarityColor = { common:'var(--text)', rare:'var(--blue)', epic:'var(--purple)', legendary:'var(--hero)', champion:'#e74c3c' };
-    const enriched = troops.map(c => {
-      const r       = (c.rarity || 'legendary').toLowerCase();
-      const disp    = toDisplayLevel(r, c.level);
-      const minL    = MIN_LEVEL[r] || 1;
-      const steps   = LEVEL_DATA[r] || [];
-      const idx     = disp - minL;
-      const isMaxed = disp >= MAX_LEVEL || idx >= steps.length;
-      const nextStep     = (!isMaxed && idx >= 0 && idx < steps.length) ? steps[idx] : null;
-      const isUpgradable = !isMaxed && !!nextStep && (c.count||0) >= nextStep.cards;
-      const canMax       = !isMaxed && cardsNeededToMax(r, disp, c.count||0) === 0;
-      // Image: prefer towerProjectileMedium, fall back to medium
-      const cat    = catalogById[c.id] || {};
-      const imgUrl = cat.iconUrls?.towerProjectileMedium || c.iconUrls?.towerProjectileMedium
-                  || cat.iconUrls?.medium               || c.iconUrls?.medium || '';
-      return { ...c, r, disp, isMaxed, nextStep, isUpgradable, canMax, imgUrl };
-    });
-
-    const totalCL = enriched.reduce((s, c) => s + c.disp, 0);
-
-    const troopRows = enriched.map(c => {
-      const owned  = c.count || 0;
-      const needed = c.nextStep ? c.nextStep.cards : 0;
-      const pct    = c.isMaxed ? 100 : needed ? Math.min(100, Math.round(owned / needed * 100)) : 0;
-      const statusLabel = c.isMaxed
-        ? '<span class="badge badge-gold">MAX ★</span>'
-        : c.isUpgradable ? '<span class="badge badge-green">Ready</span>'
-        : c.canMax       ? '<span class="badge badge-blue">Can Max</span>'
-        : '';
-      const stepDeficit = !c.isMaxed && c.nextStep ? Math.max(0, c.nextStep.cards - owned) : 0;
-      const showFullExpand = !c.isMaxed && c.disp <= 14;
-      const toMax = showFullExpand ? computeUpgrade(c.r, c.disp, owned, MAX_LEVEL) : null;
-      const closedLabel = showFullExpand ? '▼ Total to Lv 16' : '▼ Options';
-      const domId   = `troop-${c.id}`;
-      return `
-        <div style="background:var(--surface);padding:12px;margin-bottom:8px">
-          <div class="flex-between mb8">
-            <div style="display:flex;align-items:center;gap:10px">
-              ${c.imgUrl ? `<img src="${c.imgUrl}" alt="${esc(c.name)}" style="width:52px;height:64px;object-fit:contain;flex-shrink:0" loading="lazy" decoding="async">` : ''}
-              <div>
-                <span style="font-family:var(--fd);font-weight:700;font-size:19px;line-height:1.2">${esc(c.name)}</span><br>
-                <span style="font-size:11px;color:${rarityColor[c.r]||'var(--muted)'}">${c.r.charAt(0).toUpperCase()+c.r.slice(1)}</span>
-              </div>
-            </div>
-            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-              <span style="font-family:var(--fd);font-size:18px;font-weight:700;color:var(--accent)">Lv ${c.disp}</span>
-              ${statusLabel}
-              <button class="btn btn-secondary btn-sm" onclick="openStats(${c.id},'p','')" aria-label="Stats of ${esc(c.name)}">Stats</button>
-            </div>
-          </div>
-          ${!c.isMaxed && c.nextStep ? `
-            <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px">
-              <span>Cards: ${fmtNum(owned)} / ${fmtNum(needed)}</span>
-              <span>${fmtNum(c.nextStep.gold)} \ue003 to Lv ${c.disp+1}</span>
-            </div>
-            <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${c.isUpgradable?'var(--green)':'var(--muted)'}"></div></div>
-          ` : ''}
-          ${!c.isMaxed && c.nextStep ? `
-            <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border)">
-              <div class="flex-between" style="font-size:12px;color:var(--muted)">
-                <span>Cards still needed to Lv ${c.disp+1}</span>
-                <span class="${stepDeficit > 0 ? 'text-need' : 'text-green'}">${stepDeficit > 0 ? '+'+fmtNum(stepDeficit) : '✓ Enough cards'}</span>
-              </div>
-            </div>
-          ` : ''}
-          ${showFullExpand ? `
-            <div onclick="toggleCardMax('${domId}')" style="cursor:pointer;margin-top:6px;font-size:11px;color:var(--muted);text-align:center;user-select:none">
-              <span id="${domId}-toggle" data-closed="${closedLabel}">${closedLabel}</span>
-            </div>
-            <div id="${domId}-max" style="display:none;margin-top:6px">
-              <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px">
-                <span>Cards still needed to Lv 16</span>
-                <span class="${toMax.totalCards > 0 ? 'text-need' : 'text-green'}">${toMax.totalCards > 0 ? '+'+fmtNum(toMax.totalCards) : '✓ Enough cards'}</span>
-              </div>
-              <div class="flex-between" style="font-size:12px;color:var(--muted)">
-                <span>Total gold to Lv 16</span>
-                <span style="color:var(--accent)">${fmtNum(toMax.totalGold)} \ue003</span>
-              </div>
-              <button class="btn btn-secondary btn-sm" style="margin-top:8px;width:100%" onclick="openInCalculator(${c.id})">\ue00e Open in Calculator</button>
-            </div>
-          ` : ''}
-        </div>`;
-    }).join('');
-
-    grid.innerHTML = `
-      <div style="font-size:13px;color:var(--muted);margin-bottom:12px">
-        ${troops.length} / ${Math.max(_towerTroopTotal, troops.length)} tower troops unlocked
-      </div>
-      ${troopRows}`;
+    // In data.supportCards; should the API ever move them into data.cards: by the catalog's ids
+    const ids = new Set(_towerTroops.map(c => c.id));
+    const troops = _towerTroopSupportCards.length ? _towerTroopSupportCards : _towerTroopAllPlayerCards.filter(c => ids.has(c.id));
+    grid.innerHTML = troopListHTML(troops, 'p');
   } catch(e) {
     grid.innerHTML = `<div class="error-msg">${e.message}</div>`;
   }
@@ -7136,7 +7026,7 @@ LISTS.badge = {
   all: list => `${list.filter(b => b.earned).length} / ${list.length} unlocked · ${list.filter(b => b.atMax).length} maxed`,
 };
 
-// ── Guide → Collection: emotes and banner items (the API tells how many someone owns, not which),
+// ── Library → Collection: emotes and banner items (the API tells how many someone owns, not which),
 // for the loaded profile:
 // checklists to tick off by hand. The lists come from Supercell's Fan Kit (the collector's /emotes;
 // banners/list.json plus what's newer in /banners), the pictures from its image server.
@@ -9404,59 +9294,88 @@ function killsHTML(c, x, form, lv, all) {
     + (kills.length ? fold(kills, '', s => tile(s, `${s.cost} \ue00c`, `kills it, ${s.cost} elixir`)) : `<div class="cs-facts">No single spell kills it${pair ? '' : ', nor do two together'}.</div>`) + both
     + (not.length ? `<div class="ks-sub">Health left after</div>${fold(not, ' no', s => tile(s, fmtNum(s.left), `${s.left} health left`))}` : '');
 }
-// ── Guide → Rankings: cards and tower troops from high to low by a stat at level 11; a tap opens the card's stats ──
+// ── Library → Rankings: cards and tower troops from high to low by a stat at level 11; a tap opens the card's stats ──
 // Inferno: its last stage; Three Musketeers: from a distance; Void: on one target
 const STAT_ROW = { hp: /^Hitpoints$/, dmg: /^((Area d|D)amage( \((stage 3|1 target)\))?|Ranged damage)$/, dps: /^(Area d|D)amage per second$/ };
-function statOf(c, k) {
-  const rows = _cardStats?.data?.cards?.[c.id]?.s || [], i = rows.findIndex(r => r.length < 2), next = rows.findIndex((r, n) => n > i && r.length < 2);
-  // The card itself, not what it spawns; a group without own stats (Goblin Gang): its first unit
-  const main = i < 0 ? rows : i > 0 ? rows.slice(0, i) : rows.slice(1, next < 0 ? undefined : next);
-  const get = k => parseInt(main.find(r => STAT_ROW[k].test(r[0]))?.[1].split('-').pop(), 10) || 0, v = get(k);
-  if (v || k !== 'dps' || statKind(c) === 'spell') return v;
+// The rows of the card itself, not of what it spawns; a card of two kinds of units (Goblin Gang): of each
+function statParts(rows) {
+  const heads = rows.flatMap((r, i) => r.length < 2 ? [i] : []);
+  return !heads.length ? [rows] : heads[0] ? [rows.slice(0, heads[0])] : heads.map((h, i) => rows.slice(h + 1, heads[i + 1]));
+}
+function statIn(rows, k, spell) {
+  const find = re => rows.find(r => re.test(r[0]))?.[1], top = v => parseInt((v || '').split('-').pop(), 10) || 0;
+  if (k === 'range' || k === 'speed') return spell ? 0 : k === 'range' ? parseFloat((find(/^Range \(tiles\)$/) || '').split('-').pop()) || 0 : parseFloat(find(/^Hit speed$/)) || 0;
+  const last = find(/^Damage \(stage 4\)$/), dmg = top(last || find(STAT_ROW.dmg)), speed = parseFloat(find(/^Hit speed$/));
+  if (k !== 'dps') return k === 'dmg' ? dmg : top(find(STAT_ROW.hp));
   // Not listed for every card: damage / hit speed, the same as the listed ones (checked for all but the Hunter, 27 Dec 2026)
-  const speed = parseFloat(main.find(r => r[0] === 'Hit speed')?.[1]);
-  return speed ? Math.floor(get('dmg') / speed + 1e-6) : 0;
+  return (!last && top(find(STAT_ROW.dps))) || (speed && !spell ? Math.floor(dmg / speed + 1e-6) : 0);
+}
+// form 'e' / 'h': with its own numbers in place of the card's; an ability's don't count.
+// per: all its units together, per elixir
+function statOf(c, k, form = '', per = false) {
+  const x = _cardStats?.data?.cards?.[c.id], spell = statKind(c) === 'spell';
+  if (!x?.s || (form && !x[form])) return 0;
+  const parts = statParts(x.s), d = form ? x[form].d || [] : [], cut = d.findIndex(r => r.length < 2);
+  parts[0] = [...(cut < 0 ? d : d.slice(0, cut)), ...parts[0]];
+  if (!per) return statIn(parts[0], k, spell);
+  const units = rows => parseInt(rows.find(r => /^(Count|Waves)$/.test(r[0]))?.[1].replace('x', ''), 10) || (c.id === 28000023 ? 3 : 1);  // Void: three hits
+  return c.elixirCost ? Math.round(parts.reduce((n, rows) => n + statIn(rows, k, spell) * units(rows), 0) / c.elixirCost) : 0;
 }
 const statKind = c => String(c.id).startsWith('159') ? 'tower' : /^28/.test(c.id) && !/Spirit/.test(c.name) ? 'spell' : /^27/.test(c.id) ? 'building' : 'troop';
-const RANK_BY = { hp: 'Hitpoints', dmg: 'Damage', dps: 'Damage / sec' }, RK_PAGE = 40;
+const RANK_BY = { hp: 'Hitpoints', dmg: 'Damage', dps: 'Damage / sec', range: 'Range', speed: 'Hit speed' }, RK_PAGE = 40;
 const RANK_COST = { u2: ['Up to 2', c => c <= 2], u3: ['Up to 3', c => c <= 3], u4: ['Up to 4', c => c <= 4], o5: ['5 or more', c => c >= 5] };
-let _rankBy = 'hp';
+let _rankBy = 'hp', _rankPer = false;  // _rankPer: per elixir
+const rankPer = () => _rankPer && !['range', 'speed'].includes(_rankBy);
+window.toggleRankPer = function() { _rankPer = !_rankPer; renderRank(); document.getElementById('content').scrollTop = 0; };
 window.setRankBy = function(v) { _rankBy = v; renderRank(); document.getElementById('content').scrollTop = 0; };
 LISTS.rank = {
   word: 'card',
   none: () => ({ kind: '', rarity: '', cost: '', sort: 'high' }),
-  sorts: { high: 'Highest first', low: 'Lowest first' },
+  get sorts() { return _rankBy === 'speed' ? { high: 'Fastest first', low: 'Slowest first' } : { high: 'Highest first', low: 'Lowest first' }; },
   groups: () => [
     ['Kind', 'kind', { '': 'All', troop: 'Troops', building: 'Buildings', spell: 'Spells', tower: 'Tower troops' }],
     ['Elixir', 'cost', { '': 'All', ...Object.fromEntries(Object.entries(RANK_COST).map(([k, [l]]) => [k, l])) }],
     ['Rarity', 'rarity', { '': 'All', common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', champion: 'Champion' }],
   ],
-  // [{ c, v: the stat, n: its place }]: places go by the filters, a search only picks from them.
+  // [{ c, form, v: the stat, n: its place }]; an evolution or hero only where its number isn't the card's. Places go by the filters, a search only picks from them.
   // Cards without the stat (a spell's hitpoints) only turn up in a search
   filter(scope, f) {
     const q = f.q.toLowerCase().trim(), troops = _towerTroops.length ? _towerTroops : statPlayer('p').supportCards || [];
     const list = [...allCards, ...troops].filter(c => (!f.kind || statKind(c) === f.kind) && (!f.rarity || (c.rarity || '').toLowerCase() === f.rarity) && (!f.cost || (c.elixirCost && RANK_COST[f.cost][1](c.elixirCost))))
-      .map(c => ({ c, v: statOf(c, _rankBy) })).filter(x => x.v || q)
-      .sort((a, b) => !a.v - !b.v || (f.sort === 'low' ? a.v - b.v : b.v - a.v) || a.c.name.localeCompare(b.c.name));
+      .flatMap(c => {
+        const v = statOf(c, _rankBy, '', rankPer()), one = (form, name) => ({ c, form, name, v: statOf(c, _rankBy, form, rankPer()) });
+        return [{ c, form: '', name: c.name, v }, ...[one('e', `${c.name} Evolution`), one('h', `${c.name} Hero`)].filter(x => x.v && x.v !== v)];
+      }).filter(x => x.v || q)
+      .sort((a, b) => !a.v - !b.v || ((f.sort === 'low') === (_rankBy !== 'speed') ? a.v - b.v : b.v - a.v) || a.name.localeCompare(b.name));
     list.forEach((x, i) => { x.n = !x.v ? 0 : i && list[i - 1].v === x.v ? list[i - 1].n : i + 1; });
     return q ? list.filter(x => x.c.name.toLowerCase().includes(q)) : list;
   },
   draw(scope, list, st) {
     if (!_cardStats?.data) return `<div class="empty-msg">${esc(_cardStats?.error || 'Loading the stats…')}</div>`;
-    const now = [_rankBy, st.q, st.kind, st.cost, st.rarity, st.sort].join('|');
+    const now = [_rankBy, rankPer(), st.q, st.kind, st.cost, st.rarity, st.sort].join('|');
     if (st.at !== now || !st.shown) { st.at = now; st.shown = RK_PAGE; }
-    const max = Math.max(1, ...LISTS.rank.filter(scope, { ...st, q: '' }).map(x => x.v));
-    return `<div class="rk">${list.slice(0, st.shown).map(({ c, v, n }) => `<button onclick="openStats(${c.id},'p','')" aria-label="${n ? `Number ${n}: ` : ''}${esc(c.name)}, ${v ? fmtNum(v) : 'none'}. Open its stats"><i>${n || ''}</i><img src="${c.iconUrls?.medium || ''}" alt="" loading="lazy" decoding="async"><span class="rk-n">${esc(c.name)}<u style="width:${(v / max * 100).toFixed(1)}%"></u></span><small>${c.elixirCost ? `${c.elixirCost} \ue00c` : ''}</small><b>${v ? fmtNum(v) : '–'}</b></button>`).join('')}</div>
+    const vals = LISTS.rank.filter(scope, { ...st, q: '' }).map(x => x.v), fast = _rankBy === 'speed', end = fast ? Math.min(...vals) : Math.max(...vals);
+    const wide = v => v ? Math.min(100, (fast ? end / v : v / end) * 100).toFixed(1) : 0;
+    const melee = c => _rankBy === 'range' && statParts(_cardStats.data.cards[c.id]?.s || [])[0].some(r => r[0] === 'Range (melee)') ? 'Melee' : '–';
+    const text = (c, v) => v ? `${v.toLocaleString()}${fast ? 's' : ''}` : melee(c);
+    return `<div class="rk">${list.slice(0, st.shown).map(({ c, form, name, v, n }) => `<button onclick="openStats(${c.id},'p','${form}')" aria-label="${n ? `Number ${n}: ` : ''}${esc(name)}, ${text(c, v)}. Open its stats"><i>${n || ''}</i><img src="${form === 'e' ? evoImg(c) : form ? heroImg(c) : c.iconUrls?.medium || ''}" alt="" loading="lazy" decoding="async"><span class="rk-n">${esc(name)}<u style="width:${wide(v)}%"></u></span><small>${c.elixirCost ? `${c.elixirCost} \ue00c` : ''}</small><b>${text(c, v)}</b></button>`).join('')}</div>
       ${list.length > st.shown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" onclick="moreRank()">Show more (${list.length - st.shown})</button>` : ''}`;
   },
-  all: list => `<b style="color:var(--text)">${list.length}</b> cards at level 11${infoBtn('Every card at level 11, so they compare fairly. Counted for one unit and one hit or bullet, without a shield. Damage that builds up counts at its highest. These are the plain cards, without evolution or hero.<br><br>Tap a card for all its stats, at any level and for its evolution and hero.')}`,
+  all: list => `<b style="color:var(--text)">${list.filter(x => !x.form).length}</b> cards${['range', 'speed'].includes(_rankBy) ? '' : ' at level 11'}${infoBtn(`${
+    _rankBy === 'range' ? 'How far a card shoots, in tiles. Melee cards have no number, so they aren\'t in the list.'
+    : _rankBy === 'speed' ? 'Seconds between two hits, the fastest first. A card that speeds up counts at its fastest.'
+    : `Every card at level 11, so they compare fairly. ${rankPer() ? 'All units of a card together, divided by its elixir. One hit or bullet per unit (Arrows and Void: all three)' : 'Counted for one unit and one hit or bullet'}, without a shield or what the card spawns. Damage that builds up counts at its highest.`}<br><br>An evolution or hero is listed when its own number differs from the normal card's; what an ability adds isn't counted.<br><br>Tap a card for all its stats, at any level.`)}`,
 };
 window.moreRank = function() { listState('rank', 'p').shown += RK_PAGE; redrawList('rank', 'p'); };
 function renderRank() {
   const el = document.getElementById('rank-pane');
   if (!_cardStats) { try { _cardStats = JSON.parse(localStorage.getItem(CARDSTATS_KEY) || 'null'); } catch(e) {} }
-  if (!document.getElementById('p-rank-list')) el.innerHTML = `<div class="seg" id="rank-seg">${Object.entries(RANK_BY).map(([v, l]) => `<button data-v="${v}" onclick="setRankBy('${v}')">${l}</button>`).join('')}</div>${listToolsHTML('rank', 'p', 'Search a card')}<div id="p-rank-list"></div>`;
-  el.querySelectorAll('#rank-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === _rankBy));
+  if (!document.getElementById('p-rank-list')) el.innerHTML = `<div class="seg" id="rank-seg">${Object.entries(RANK_BY).map(([v, l]) => `<button data-v="${v}" onclick="setRankBy('${v}')">${l}</button>`).join('')}<button id="rank-per" onclick="toggleRankPer()">Per elixir</button></div>${listToolsHTML('rank', 'p', 'Search a card')}<div id="p-rank-list"></div>`;
+  el.querySelectorAll('#rank-seg [data-v]').forEach(b => b.classList.toggle('active', b.dataset.v === _rankBy));
+  const per = document.getElementById('rank-per');
+  per.disabled = ['range', 'speed'].includes(_rankBy);
+  per.classList.toggle('on', rankPer());
+  per.setAttribute('aria-pressed', rankPer());
   const say = html => { document.getElementById('p-rank-list').innerHTML = html; };
   const draw = () => {
     if (!allCards.length) say('<div class="empty-msg">The cards couldn\'t be loaded. Check your connection and try again.</div>');
@@ -9467,7 +9386,7 @@ function renderRank() {
   else { say('<div class="spinner"></div>'); maybeLoadCards().catch(() => {}).then(draw); }
   loadCardStats();
 }
-// ── Guide → Costs: cards and gold per level for every rarity (LEVEL_DATA) ──
+// ── Library → Costs: cards and gold per level for every rarity (LEVEL_DATA) ──
 function renderCosts() {
   const R = Object.keys(LEVEL_DATA), short = { common: 'Com.', rare: 'Rare', epic: 'Epic', legendary: 'Leg.', champion: 'Champ.' };
   const step = (r, lv) => LEVEL_DATA[r][lv - 1 - MIN_LEVEL[r]], usual = lv => step('common', lv).gold;
@@ -9479,9 +9398,18 @@ function renderCosts() {
       <div class="cs-facts">Cards per rarity, and the gold. ${odd.map(([r, lv, g]) => `${r[0].toUpperCase() + r.slice(1)} to ${lv}: ${fmtNum(g)} gold.`).join(' ')}</div></div>
     <div class="card"><h3>From start to level ${MAX_LEVEL}</h3>
       <table class="cost-table tot"><tr><th></th><th>Starts at</th><th>Cards</th><th>Gold</th></tr>${R.map(r => `<tr><td style="color:${r === 'common' ? 'var(--text)' : RARITY_COLOR[r]}">${r[0].toUpperCase() + r.slice(1)}</td><td>${MIN_LEVEL[r]}</td><td>${fmtNum(sum(r, 'cards'))}</td><td>${fmtNum(sum(r, 'gold'))}</td></tr>`).join('')}</table>
-      <div class="cs-facts">What your own cards still need is in Upgrade.</div></div>`;
+      <div class="cs-facts">What your own cards still need is in Upgrade.</div></div>
+    ${kingTowerHTML()}`;
 }
-// ── Guide → Spells: what's left of a card after one or more spells, each at its own level ──
+// What every King Tower level asks for (KTL_REQ), with the loaded profile's cards against it
+function kingTowerHTML() {
+  const data = window._currentProfile?.data, lv = (data?.cards || []).map(c => toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level)), king = data ? calcKingTowerLevel(lv) : 0;
+  const have = q => lv.filter(l => l >= q.min).length, next = KTL_REQ.find(q => q.lvl === king + 1), short = data && next ? next.need - have(next) : 0;
+  return `<div class="card"><h3>King Tower${infoBtn('Your King Tower goes up by itself once enough cards have reached the level it asks for. Tower troops don\'t count.')}</h3>
+      ${data ? `<p class="kt-now">${esc(data.name)}: level <b>${king}</b>${next ? `, <b>${short}</b> more card${short === 1 ? '' : 's'} at level ${next.min} for level ${next.lvl}` : ', the highest'}</p>` : ''}
+      <table class="cost-table kt"><tr><th>Level</th><th>Cards</th><th>At level</th>${data ? '<th>You have</th>' : ''}</tr>${KTL_REQ.map(q => `<tr${q === next ? ' class="next"' : ''}><td>${q.lvl}</td><td>${q.need}</td><td>${q.min}${q.min < MAX_LEVEL ? '+' : ''}</td>${data ? `<td>${have(q) >= q.need ? '\ue037' : `${have(q)} / ${q.need}`}</td>` : ''}</tr>`).join('')}</table></div>`;
+}
+// ── Library → Spells: what's left of a card after one or more spells, each at its own level ──
 // spells: the ids picked (one can be in it twice), slv: levels changed by hand per spell
 let _kc = { id: 0, form: '', lv: 0, spells: [], slv: {} };
 const KC_MAX = 4, spellLevel = sp => _kc.slv[sp.id] || statOwn(sp, 'p') || Math.max(11, MIN_LEVEL[(sp.rarity || 'common').toLowerCase()] || 1);
