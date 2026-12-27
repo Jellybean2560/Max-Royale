@@ -489,7 +489,7 @@
   .ph-head .ph-sub { font-family: var(--fd); font-size: 16px; font-weight: 500; line-height: 1.25; margin-top: 2px; overflow: hidden; }
   .sb-troph { font: italic 800 34px/.95 var(--fd); color: var(--accent); white-space: nowrap; }
   .sb-troph small { display: block; font: 500 13px/1 var(--fd); color: var(--muted); text-align: right; }
-  /* Card page: stats at the picked level beside level 11 */
+  /* Stats popup (openStats()): the picked level beside level 11 */
   .cs-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
   .cs-row > span { flex: 1; min-width: 0; color: var(--muted); }
   .cs-head h3 { flex: 1; margin: 0; white-space: nowrap; }
@@ -503,10 +503,15 @@
   .cs-pick .ph-icon:disabled { opacity: .3; }
   .cs-facts { overflow: hidden; padding: 8px 0 2px; font-size: 12px; line-height: 1.7; color: var(--muted); }
   .cs-facts b { color: var(--text); font-weight: 600; }
-  #cp-stats summary { padding: 7px 0 3px; cursor: pointer; color: var(--accent); font: 500 17px var(--fd); }
+  .cs-forms { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 12px; }
+  .cs-forms button { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 46px; padding: 2px; border: none; border-radius: 3px; background: var(--surface2); color: var(--text); font: 500 16px var(--fd); cursor: pointer; }
+  .cs-forms img { flex-shrink: 0; width: 26px; height: 38px; object-fit: contain; }
+  .cs-forms .active { background: var(--lime); color: var(--ink); font-weight: 700; }
+  #stat-box .cs-head { position: sticky; top: 54px; z-index: 1; padding: 6px 0; background: var(--surface); }
+  .cs-sec { padding-left: 8px; border-left: 3px solid var(--accent); margin-top: 14px; }
   /* Accounts and settings: a box in the middle over a dark page */
   .acc-back { background: rgba(0,0,0,0.82); }
-  #saved-accounts { position: absolute; inset: 0; margin: auto; width: min(420px, calc(100vw - 24px)); height: fit-content; max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 16px 16px; background: var(--surface); }
+  #saved-accounts, #stat-box { position: absolute; inset: 0; margin: auto; width: min(420px, calc(100vw - 24px)); height: fit-content; max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 16px 16px; background: var(--surface); }
   .acc-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 12px 0 8px; background: var(--surface); }
   #saved-accounts section + section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
   #saved-accounts h4 { margin-bottom: 8px; font: 700 19px/1.2 var(--fd); }
@@ -537,8 +542,9 @@
   .cp-lv { flex-shrink: 0; font-size: 17px; line-height: 1.15; font-weight: 500; align-self: stretch; display: flex; flex-direction: column; }
   .cp-lv b { margin-top: auto; font-size: 64px; line-height: .82; font-weight: 800; font-style: italic; }
   .cp-forms { display: flex; justify-content: flex-end; min-width: 0; }
-  .cp-forms > div { flex: 0 1 92px; min-width: 0; text-align: center; }
-  .cp-forms img { display: block; width: 100%; height: 112px; object-fit: contain; }
+  .cp-forms > button { flex: 0 1 92px; min-width: 0; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+  .cp-forms i { display: inline-block; margin-top: 3px; padding: 2px 9px; border-radius: 3px; background: var(--ink); color: #fff; font-style: normal; font-size: 14px; line-height: 1.25; white-space: nowrap; }
+  .cp-forms img { display: block; width: 100%; height: 100px; object-fit: contain; }
   .cp-forms .no img { filter: grayscale(1); opacity: .45; }
   .cp-forms span { display: block; font-size: 15px; line-height: 1.2; white-space: nowrap; }
   /* Overview */
@@ -8856,7 +8862,6 @@ window.openCardPage = async function(name, scope = 'p') {
   if (!c || top?.id === c.id) return;
   if (top) top.top = document.getElementById('card-page').scrollTop;
   _cardStack.push({ id: c.id, scope, top: 0 });
-  _statLv = {};
   pushNav({ cardPage: _cardStack.length, cardSession: _modalSession });
   loadMeta();
   drawCardPage(0);
@@ -8908,13 +8913,14 @@ function cardPageHTML(c, scope) {
   const pc = (data?.cards || []).find(x => x.id === c.id), rar = (c.rarity || 'common').toLowerCase();
   const small = t => `<div style="font-size:11px;color:var(--muted);margin-top:8px">${t}</div>`;
   // Art per form, with whether the player has it, and the level in big numbers
-  const form = (img, label, has) => `<div${data && !has ? ' class="no"' : ''}><img src="${img}" alt="" decoding="async"><span>${label}${data ? has ? ' ✓' : ' \ue038' : ''}</span></div>`;
+  // Each opens the stats of that form
+  const form = (img, label, has, key = '') => `<button${data && !has ? ' class="no"' : ''} onclick="openStats(${c.id},'${scope}','${key}')" aria-label="Stats: ${label}"><img src="${img}" alt="" decoding="async"><span>${label}${data ? has ? ' ✓' : ' \ue038' : ''}</span><i>\ue01e Stats</i></button>`;
   const lv = pc ? toDisplayLevel(rar, pc.level) : 0;
   const head = `<div class="cp-hero sb">
       <div class="cp-lv"><div>${rar.charAt(0).toUpperCase() + rar.slice(1)}${c.elixirCost != null ? `,<br>${c.elixirCost} elixir` : ''}</div>${data ? pc ? `<b>${lv}</b><div>${lv >= MAX_LEVEL ? 'max level' : 'level'}</div>` : '<div>Not unlocked</div>' : ''}</div>
-      <div class="cp-forms">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc)) : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc)) : ''}</div>
+      <div class="cp-forms">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc), 'e') : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc), 'h') : ''}</div>
     </div>`;
-  return head + `<div id="cp-stats">${cardStatsHTML(c, lv, scope)}</div>` + (data ? cardPageOwnHTML(c, pc, data, scope) + cardPageDecksHTML(c, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
+  return head + (data ? cardPageOwnHTML(c, pc, data, scope) + cardPageDecksHTML(c, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
 }
 // ── A card's stats per level. The API has none: the collector's /cardstats holds what
 // RoyaleTools lists at level 11, [label, value] rows, a part (Golemite, an ability) as
@@ -8923,7 +8929,7 @@ function cardPageHTML(c, scope) {
 // against the game itself (Knight Lv 16: 2822 and 323) ──
 const CARDSTATS_URL = META_URL.replace(/\/meta$/, '/cardstats'), CARDSTATS_KEY = 'cr_cardstats_cache', CARDSTATS_MAX_AGE = 6 * 36e5;
 const STAT_STEPS = [100, 110, 121, 133, 146, 160, 176, 193, 212, 233, 256, 281, 309, 339, 372, 409];
-let _cardStats = null, _cardStatsLoading = false, _statLv = {};  // _statLv: { id, scope, lv } picked on the card page
+let _cardStats = null, _cardStatsLoading = false, _statBox = null;  // _statBox: the open popup, { id, scope, form '' / 'e' / 'h', lv }
 async function loadCardStats() {
   // Cards the collector hasn't read yet (t: 0): ask again soon
   const age = Object.values(_cardStats?.data?.cards || {}).some(c => !c.t) ? 10 * 60e3 : CARDSTATS_MAX_AGE;
@@ -8932,9 +8938,9 @@ async function loadCardStats() {
   try { _cardStats = await fetchMetaJSON(CARDSTATS_URL, CARDSTATS_KEY); }
   catch(e) { if (!_cardStats?.data) _cardStats = { error: e.message }; }
   finally { _cardStatsLoading = false; }
-  refreshCardPage();
+  drawStats();
 }
-const statGrows = ([label, value]) => /^\d+(-\d+)?$/.test(value || '') && /hitpoints|damage|heal/i.test(label);
+const statGrows = ([label, value]) => /^\d+(-\d+)?$/.test(value || '') && /hitpoints|damage|heal/i.test(label) && parseInt(value, 10) > 9;
 // One value at a level, from the rows of its part. exact: false when the level-11
 // value isn't a rounded-down step itself, so another level can be 1 off
 function statAt(row, rows, lv) {
@@ -8955,42 +8961,64 @@ function statAt(row, rows, lv) {
   }
   return fits ? { v: Math.floor(base * step / 100), exact: true } : { v: Math.round(v * step / 256), exact: false };
 }
-function cardStatsHTML(c, own, scope) {
-  if (!_cardStats) { try { _cardStats = JSON.parse(localStorage.getItem(CARDSTATS_KEY) || 'null'); } catch(e) {} }
-  setTimeout(loadCardStats, 0);
-  const rows = _cardStats?.data?.cards?.[c.id]?.s;
-  if (!rows?.length) return '';
-  const min = MIN_LEVEL[(c.rarity || 'common').toLowerCase()] || 1;
-  const lv = _statLv.id === c.id && _statLv.scope === scope ? _statLv.lv : own || 11, two = lv !== 11;
+function statPartsHTML(rows, lv) {
+  const two = lv !== 11, parts = [];
   // The parts: the card itself first, then what it spawns, its ability, …
-  const parts = [];
   rows.forEach(x => { if (x.length < 2) parts.push({ name: x[0], rows: [] }); else { if (!parts.length) parts.push({ name: '', rows: [] }); parts[parts.length - 1].rows.push(x); } });
   const num = x => `${x.exact ? '' : '≈ '}${fmtNum(x.v)}`;
   // Damage that builds up (Mighty Miner's 43-409): both ends, each worked out from its own
-  const ends = (x, rs, l) => [0, 1].map(k => { const cut = y => [y[0], /^\d+-\d+$/.test(y[1]) ? y[1].split('-')[k] : y[1]]; return statAt(cut(x), rs.map(cut), l); });
-  const body = part => {
-    const grow = part.rows.filter(statGrows), rest = part.rows.filter(x => !statGrows(x));
-    return grow.map(x => {
-      if (x[1].includes('-')) return `<div class="cs-row"><span>${esc(x[0])}</span><b>${ends(x, part.rows, lv).map(num).join('–')}</b>${two ? `<b class="cs-11">${esc(x[1].replace('-', '–'))}</b>` : ''}</div>`;
-      const now = statAt(x, part.rows, lv), up = lv < MAX_LEVEL ? statAt(x, part.rows, lv + 1).v - now.v : 0;
-      return `<div class="cs-row"><span>${esc(x[0])}</span><b>${num(now)}${up ? `<small>+${fmtNum(up)}</small>` : ''}</b>${two ? `<b class="cs-11">${fmtNum(+x[1])}</b>` : ''}</div>`;
+  const ends = (x, rs) => [0, 1].map(k => { const cut = y => [y[0], /^\d+-\d+$/.test(y[1]) ? y[1].split('-')[k] : y[1]]; return statAt(cut(x), rs.map(cut), lv); });
+  return parts.map(p => {
+    const rest = p.rows.filter(x => !statGrows(x));
+    return (p.name ? `<div class="mu-sub">${esc(p.name)}</div>` : '') + p.rows.filter(statGrows).map(x => {
+      const range = x[1].includes('-'), now = range ? null : statAt(x, p.rows, lv), up = now && lv < MAX_LEVEL ? statAt(x, p.rows, lv + 1).v - now.v : 0;
+      return `<div class="cs-row"><span>${esc(x[0])}</span><b>${range ? ends(x, p.rows).map(num).join('–') : num(now)}${up ? `<small>+${fmtNum(up)}</small>` : ''}</b>${two ? `<b class="cs-11">${range ? esc(x[1].replace('-', '–')) : fmtNum(+x[1])}</b>` : ''}</div>`;
     }).join('') + (rest.length ? `<div class="cs-facts"><div class="facts">${rest.map(([l, v]) => `<span>${esc(l.replace(/ \((tiles|melee)\)/, ''))} <b>${/\(melee\)/.test(l) ? 'Melee: ' : ''}${esc(v)}</b></span>`).join('')}</div></div>` : '');
-  };
-  const btn = (d, label, off) => `<button class="ph-icon" onclick="setStatLevel(${c.id},'${scope}',${lv + d})" aria-label="${label}"${off ? ' disabled' : ''}>${d < 0 ? '‹' : '›'}</button>`;
-  const [first, ...more] = parts[0].name ? [{ name: '', rows: [] }, ...parts] : parts;
-  const info = infoBtn(`${two ? 'Left the level you pick, right level 11: what every card is played at in challenges and other modes with equal levels. ' : ''}The small number is what one level more adds.${own ? ` Tap the level itself to go back to ${scope === 'f' ? 'theirs' : 'yours'}.` : ''} The level 11 values come from RoyaleTools; the other levels are worked out from them the way the game does (≈: can be 1 off).`);
-  return `<div class="card">
-      <div class="cs-row cs-head"><h3>Stats${info}</h3><b class="cs-pick">${btn(-1, 'A level lower', lv <= min)}${own && lv !== own ? `<button class="cs-own" onclick="setStatLevel(${c.id},'${scope}',${own})" aria-label="Back to level ${own}">Lv ${lv}</button>` : `<span>Lv ${lv}</span>`}${btn(1, 'A level higher', lv >= MAX_LEVEL)}</b>${two ? '<b class="cs-11">Lv 11</b>' : ''}</div>
-      ${body(first)}
-      ${more.map((p, i) => !first.rows.length ? `<div class="mu-sub" style="margin-top:10px">${esc(p.name)}</div>${body(p)}` : `<details${_statOpen.has(`${c.id}:${i}`) ? ' open' : ''} ontoggle="statFold('${c.id}:${i}',this.open)"><summary>${esc(p.name)}</summary>${body(p)}</details>`).join('')}</div>`;
+  }).join('');
 }
-const _statOpen = new Set();
-window.statFold = (key, open) => { open ? _statOpen.add(key) : _statOpen.delete(key); };
-window.setStatLevel = function(id, scope, lv) {
-  _statLv = { id, scope, lv };
-  const c = allCards.find(x => x.id === id), data = scope === 'f' ? _friendData : window._currentProfile?.data, pc = (data?.cards || []).find(x => x.id === id), el = document.getElementById('cp-stats');
-  if (c && el) el.innerHTML = cardStatsHTML(c, pc ? toDisplayLevel((c.rarity || 'common').toLowerCase(), pc.level) : 0, scope);
+// The popup: a card's stats per form, opened from its pictures on the card page
+window.openStats = function(id, scope, form) {
+  const c = allCards.find(x => x.id === id), own = statOwn(c, scope);
+  if (!c) return;
+  if (!_cardStats) { try { _cardStats = JSON.parse(localStorage.getItem(CARDSTATS_KEY) || 'null'); } catch(e) {} }
+  removeTabMenu();
+  _statBox = { id, scope, form, lv: own || 11 };
+  const back = document.createElement('div');
+  back.className = 'tab-menu-back acc-back';
+  back.innerHTML = `<div id="stat-box" role="dialog" aria-modal="true" aria-label="Stats of ${esc(c.name)}"></div>`;
+  back.addEventListener('click', e => { if (e.target === back) closeTabMenu(); });
+  document.body.appendChild(back);
+  _tabMenu = back;
+  pushNav({ tabMenu: true });
+  drawStats();
+  loadCardStats();
 };
+// The level of the player whose card page it is (0: not unlocked, or no profile)
+function statOwn(c, scope) {
+  const pc = ((scope === 'f' ? _friendData : window._currentProfile?.data)?.cards || []).find(x => x.id === c?.id);
+  return pc ? toDisplayLevel((c.rarity || 'common').toLowerCase(), pc.level) : 0;
+}
+window.setStats = function(more) { Object.assign(_statBox, more); closeLinkMenu(); drawStats(); };
+function drawStats() {
+  const el = document.getElementById('stat-box'), c = _statBox && allCards.find(x => x.id === _statBox.id);
+  if (!el || !c) return;
+  const { scope, form, lv } = _statBox, own = statOwn(c, scope), all = _cardStats?.data?.cards, x = all?.[c.id];
+  const min = MIN_LEVEL[(c.rarity || 'common').toLowerCase()] || 1, two = lv !== 11;
+  const forms = [['', 'Card', c.iconUrls?.medium || ''], hasEvoForm(c) && ['e', 'Evolution', evoImg(c)], hasHeroForm(c) && ['h', 'Hero', heroImg(c)]].filter(Boolean);
+  const btn = (d, label, off) => `<button class="ph-icon" onclick="setStats({lv:${lv + d}})" aria-label="${label}"${off ? ' disabled' : ''}>${d < 0 ? '‹' : '›'}</button>`;
+  const info = infoBtn(`${two ? 'Left the level you pick, right level 11: what every card is played at in challenges and other modes with equal levels. ' : ''}The small number is what one level more adds.${own ? ` Tap the level itself to go back to ${scope === 'f' ? 'theirs' : 'yours'}.` : ''} The level 11 values come from RoyaleTools; the other levels are worked out from them the way the game does (≈: can be 1 off).`);
+  const waiting = all ? Object.values(all).filter(y => !y.t).length : 0;
+  // Read before evolutions and heroes were, or not at all yet
+  const none = `<div class="empty-msg">${_cardStatsLoading && !x?.s ? '<div class="spinner"></div>' : !all ? esc(_cardStats?.error || 'Loading…') : x && !x.t ? `Still being collected: ${Object.keys(all).length - waiting} of ${Object.keys(all).length} cards done. This one follows soon.` : `No stats known for ${form ? 'this form' : 'this card'}.`}</div>`;
+  const f = form && x?.[form];
+  const body = form ? f && `<div class="mu-sub cs-sec">${form === 'e' ? 'Different as an evolution' : 'Different as a hero'}</div>${statPartsHTML(f.d, lv)}<div class="mu-sub cs-sec">Same as the normal card</div>${statPartsHTML(f.s || x.s, lv)}` : x?.s && statPartsHTML(x.s, lv);
+  const top = el.scrollTop;
+  el.innerHTML = `
+    <div class="acc-top"><h2>${esc(c.name)}</h2><button class="ph-icon" onclick="closeTabMenu()" aria-label="Close">✕</button></div>
+    ${forms.length > 1 ? `<div class="cs-forms">${forms.map(([k, label, img]) => `<button class="${k === form ? 'active' : ''}" aria-pressed="${k === form}" onclick="setStats({form:'${k}'})"><img src="${img}" alt="">${label}</button>`).join('')}</div>` : ''}
+    ${body ? `<div class="cs-row cs-head"><h3>Stats${info}</h3><b class="cs-pick">${btn(-1, 'A level lower', lv <= min)}${own && lv !== own ? `<button class="cs-own" onclick="setStats({lv:${own}})" aria-label="Back to level ${own}">Lv ${lv}</button>` : `<span>Lv ${lv}</span>`}${btn(1, 'A level higher', lv >= MAX_LEVEL)}</b>${two ? '<b class="cs-11">Lv 11</b>' : ''}</div>${body}` : none}`;
+  el.scrollTop = top;
+}
 // The player's copy: level, next upgrade, the way to the top, and their battles with and against it
 function cardPageOwnHTML(c, pc, data, scope) {
   const rows = [], rec = ([w, l, d]) => `<span class="text-green">${w}W</span> <span class="text-red">${l}L</span>${d ? ` <span class="text-muted">${d}D</span>` : ''} · ${Math.round(w / Math.max(w + l + d, 1) * 100)}%`;
