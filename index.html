@@ -8948,7 +8948,6 @@ const statGrows = ([label, value]) => /^\d+(-\d+)?$/.test(value || '') && /hitpo
 // value isn't a rounded-down step itself, so another level can be 1 off
 function statAt(row, rows, lv) {
   const v = +row[1], step = STAT_STEPS[lv - 1];
-  const get = l => +rows.find(x => x[0] === l)?.[1] || 0;
   if (lv === 11) return { v, exact: true };
   const base = Math.ceil(v * 100 / 256), fits = Math.floor(base * 256 / 100) === v;
   if (row[0] === 'Damage per second') {
@@ -8957,10 +8956,12 @@ function statAt(row, rows, lv) {
     const n = dmg && hit ? Math.round(v * hit / +dmg[1]) : 0, per = d => Math.floor(d * n / hit + 1e-6);
     if (n && per(+dmg[1]) === v) return { v: per(statAt(dmg, rows, lv).v), exact: true };
   }
-  if (/crown tower/i.test(row[0])) {
-    // A share of the normal damage, rounded up
-    const full = get(row[0].replace(/crown tower d/i, 'd').replace(/^d/, 'D')) || get('Area damage');
-    if (full) return { v: Math.ceil(full * step / 256 * v / full), exact: false };
+  if (/crown tower/i.test(row[0]) && !/per second/i.test(row[0])) {
+    // A whole percentage of the damage at that level, rounded up (Fireball 23%), or a value
+    // that takes the steps itself (Freeze). When both give the level-11 value but differ here: ≈
+    const name = row[0].replace(/crown tower d/i, 'd').replace(/^d/, 'D'), dmg = rows.find(x => x[0] === name) || rows.find(x => x[0] === 'Area damage');
+    const pct = dmg ? Math.floor(v / +dmg[1] * 100 + 1e-9) : 0, share = d => Math.ceil(d * pct / 100 - 1e-9);
+    if (pct && share(+dmg[1]) === v) { const n = share(statAt(dmg, rows, lv).v); return { v: n, exact: !fits || n === Math.floor(base * step / 100) }; }
   }
   return fits ? { v: Math.floor(base * step / 100), exact: true } : { v: Math.round(v * step / 256), exact: false };
 }
