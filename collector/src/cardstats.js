@@ -40,15 +40,30 @@ export function parseCard(html) {
   return out;
 }
 
-// One run: the PER_RUN cards read longest ago. old: { cards: { id: { t: read at, v: CARDSTATS_V, …parseCard() } } }.
+// The catalog cards named in a balance update ("Hero Bowler", "Goblins & Hero Goblins"); the
+// longest names first, so "Goblin Giant" isn't the Giant too
+export function changedCards(catalog, names) {
+  const ids = new Set();
+  let left = String(names || '');
+  for (const c of [...catalog].sort((a, b) => b.name.length - a.name.length)) if (left.includes(c.name)) { ids.add(c.id); left = left.replaceAll(c.name, ' '); }
+  return ids;
+}
+
+// One run: the PER_RUN cards due longest. A card is due when it was never read (spells first),
+// daily while a recent balance update has changed it (changed: the names in it; the site can be
+// late), every 3 days while the site has no stats for it (a new card), else after CHECK as a safety net. old: { cards: { id: { t: read at, v: CARDSTATS_V, …parseCard() } } }.
 // A card the site doesn't have (yet) keeps what it had and waits its turn again
 export const CARDSTATS_V = 2;  // raise when the reader changes: every card is read again
 const PER_RUN = 2;
-export async function readCardStats(old, catalog, now) {
+const DAILY = 24 * 36e5, CHECK = 30 * DAILY;
+export async function readCardStats(old, catalog, now, changed = '') {
   const was = old?.cards || {}, cards = {};
   for (const c of catalog) cards[c.id] = !was[c.id] ? { t: 0 } : was[c.id].v === CARDSTATS_V ? was[c.id] : { ...was[c.id], t: 0 };
-  const next = [...catalog].sort((a, b) => cards[a.id].t - cards[b.id].t).slice(0, PER_RUN);
+  const hot = changedCards(catalog, changed), spell = c => String(c.id).startsWith('28');
+  const due = c => cards[c.id].t && cards[c.id].t + (hot.has(c.id) ? DAILY : cards[c.id].s ? CHECK : 3 * DAILY);
+  const next = catalog.filter(c => due(c) <= now).sort((a, b) => due(a) - due(b) || spell(b) - spell(a)).slice(0, PER_RUN);
   let miss = 0;
+  const had = next.some(c => cards[c.id].s);
   for (const c of next) {
     const res = await fetch(`https://www.royaletools.com/cards/${slug(c.name)}`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; card stats reader)' } });
     if (!res.ok && res.status !== 404) throw new Error(`card stats ${res.status}`);
@@ -56,6 +71,6 @@ export async function readCardStats(old, catalog, now) {
     if (!got) miss++;
     cards[c.id] = { ...(got || cards[c.id]), t: now, v: CARDSTATS_V };
   }
-  // Both unreadable: more likely a changed page than two missing cards
-  return { cards, oldest: Math.min(...Object.values(cards).map(c => c.t)), error: miss === next.length ? `no stats on ${next.map(c => c.name).join(', ')}` : '' };
+  // Nothing readable, though there were stats before: more likely a changed page than a missing card
+  return { cards, next: Math.min(...catalog.map(due)), error: had && miss === next.length ? `no stats on ${next.map(c => c.name).join(', ')}` : '' };
 }

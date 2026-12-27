@@ -312,8 +312,8 @@ async function doTick(env, now, st) {
   // A round of news takes a few runs (news_more), 2 min apart unless one failed
   if (!writesFull && (st.news_more === '1' && +st.news_at >= +st.news_try_at ? now - +st.news_at > 90e3 : due('news', NEWS_EVERY) || (st.news_v !== NEWS_V && now - (+st.news_try_at || 0) > 18e5))) return run('news', computeNews);
   if (!writesFull && (due('rewards', REWARDS_EVERY) || (st.rewards_v !== REWARDS_V && now - (+st.rewards_try_at || 0) > RETRY_AFTER / 3))) return run('rewards', computeRewards);
-  // Card stats: a couple of pages a run, 2 min apart until every card is fresh (cardstats_old: the oldest read)
-  if (!writesFull && (now - (+st.cardstats_old || 0) > cardStatsAge(st, now) || st.cardstats_v !== String(CARDSTATS_V)) && now - (+st.cardstats_try_at || 0) > (+st.cardstats_at >= +st.cardstats_try_at ? 90e3 : RETRY_AFTER)) return run('cardstats', computeCardStats);
+  // Card stats: a couple of pages a run, 2 min apart while any card is due (cardstats_next: when the next one is)
+  if (!writesFull && (now >= (+st.cardstats_next || 0) || st.cardstats_v !== String(CARDSTATS_V)) && now - (+st.cardstats_try_at || 0) > (+st.cardstats_at >= +st.cardstats_try_at ? 90e3 : RETRY_AFTER)) return run('cardstats', computeCardStats);
   if (due('scout', SCOUT_EVERY) && fits('scout') && fitsWrites('scout')) return run('scout', scout);
   // Near the day's write limit: wait for midnight UTC (a log polled late still has 30 battles)
   if (writesFull) return 'held';
@@ -572,12 +572,15 @@ const WAR_MIN = 5, BOAT_MIN = 3;
 // News and balance changes from Supercell's site (news.js), served at /news; the
 // stored row and its backup are only written when something changed
 const NEWS_EVERY = 24 * HOUR;
-async function computeNews(env, now) {
+async function computeNews(env, now, st) {
   const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'news'`).first();
   const { news, more } = await readNews(JSON.parse(old?.v || 'null'), async () =>
     (await api(env, '/cards')).items.map(c => c.name).sort((a, b) => b.length - a.length));
   const v = JSON.stringify(news), changed = v !== old?.v;
-  await countReads(env, 'news', now, 1, { news_at: now, news_v: NEWS_V, news_more: more ? 1 : 0, balance_at: Math.max(0, ...(news.balance || []).map(b => +new Date(b.at) || 0)), ...(changed ? { news: v } : {}) }, changed ? 3 : 2);
+  // The cards changed in the last 10 days, for the card stats: other cards than before are due at once
+  const cards = (news.balance || []).filter(b => now - new Date(b.at) < BALANCE_FRESH).flatMap(b => (b.cards || []).map(c => c[0])).join('|');
+  await countReads(env, 'news', now, 1, { news_at: now, news_v: NEWS_V, news_more: more ? 1 : 0, balance_at: null,
+    balance_cards: cards || null, ...(cards && cards !== st.balance_cards ? { cardstats_next: 0 } : {}), ...(changed ? { news: v } : {}) }, changed ? 3 : 2);
 }
 // Free rewards from two sites that keep a list (rewards.js), served at /rewards
 const REWARDS_EVERY = 6 * HOUR;
@@ -590,13 +593,13 @@ async function computeRewards(env, now) {
   const v = JSON.stringify({ items, img }), changed = v !== old?.v;
   await countReads(env, 'rewards', now, 1, { rewards_at: now, rewards_v: REWARDS_V, rewards_error: error || null, ...(changed ? { rewards: v } : {}) }, changed ? 3 : 2);
 }
-// Every card's stats at level 11 (cardstats.js), served at /cardstats: read again after
-// 4 days, or daily in the 10 days after a balance update
-const cardStatsAge = (st, now) => now - (+st.balance_at || 0) < 10 * DAY ? DAY : 4 * DAY;
-async function computeCardStats(env, now) {
+// Every card's stats at level 11 (cardstats.js), served at /cardstats: a changed
+// card again daily in the 10 days after its balance update, the others once a month
+const BALANCE_FRESH = 10 * DAY;
+async function computeCardStats(env, now, st) {
   const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'cardstats'`).first();
-  const { cards, oldest, error } = await readCardStats(JSON.parse(old?.v || 'null'), (await api(env, '/cards')).items, now);
-  await countReads(env, 'cardstats', now, 1, { cardstats_at: now, cardstats_old: oldest, cardstats_v: CARDSTATS_V, cardstats_error: error || null, cardstats: JSON.stringify({ cards }) }, 3);
+  const { cards, next, error } = await readCardStats(JSON.parse(old?.v || 'null'), (await api(env, '/cards')).items, now, st.balance_cards || '');
+  await countReads(env, 'cardstats', now, 1, { cardstats_at: now, cardstats_next: next, cardstats_old: null, cardstats_v: CARDSTATS_V, cardstats_error: error || null, cardstats: JSON.stringify({ cards }) }, 3);
 }
 async function computeWar(env, now) {
   const since = Math.floor((now - WAR_DAYS * DAY) / 1000);
