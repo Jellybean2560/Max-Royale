@@ -489,6 +489,21 @@
   .ph-head .ph-sub { font-family: var(--fd); font-size: 16px; font-weight: 500; line-height: 1.25; margin-top: 2px; overflow: hidden; }
   .sb-troph { font: italic 800 34px/.95 var(--fd); color: var(--accent); white-space: nowrap; }
   .sb-troph small { display: block; font: 500 13px/1 var(--fd); color: var(--muted); text-align: right; }
+  /* Card page: stats at the picked level beside level 11 */
+  .cs-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .cs-row > span { flex: 1; min-width: 0; color: var(--muted); }
+  .cs-head h3 { flex: 1; margin: 0; white-space: nowrap; }
+  .cs-head { padding-top: 0; }
+  .cs-row > b { flex: 0 0 116px; font: 700 19px/1.2 var(--fd); text-align: right; white-space: nowrap; }
+  .cs-row > b small { margin-left: 5px; font-size: 14px; font-weight: 500; color: var(--accent); }
+  .cs-row > b.cs-11 { flex: 0 0 auto; min-width: 52px; color: var(--muted); }
+  .cs-own { padding: 6px 0; border: none; border-bottom: 1px dashed var(--accent); background: none; color: var(--accent); font: inherit; cursor: pointer; }
+  .cs-pick { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .cs-pick .ph-icon { width: 32px; height: 32px; font-size: 20px; }
+  .cs-pick .ph-icon:disabled { opacity: .3; }
+  .cs-facts { overflow: hidden; padding: 8px 0 2px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+  .cs-facts b { color: var(--text); font-weight: 600; }
+  #cp-stats summary { padding: 7px 0 3px; cursor: pointer; color: var(--accent); font: 500 17px var(--fd); }
   /* Accounts and settings: a box in the middle over a dark page */
   .acc-back { background: rgba(0,0,0,0.82); }
   #saved-accounts { position: absolute; inset: 0; margin: auto; width: min(420px, calc(100vw - 24px)); height: fit-content; max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 16px 16px; background: var(--surface); }
@@ -8841,6 +8856,7 @@ window.openCardPage = async function(name, scope = 'p') {
   if (!c || top?.id === c.id) return;
   if (top) top.top = document.getElementById('card-page').scrollTop;
   _cardStack.push({ id: c.id, scope, top: 0 });
+  _statLv = {};
   pushNav({ cardPage: _cardStack.length, cardSession: _modalSession });
   loadMeta();
   drawCardPage(0);
@@ -8898,8 +8914,83 @@ function cardPageHTML(c, scope) {
       <div class="cp-lv"><div>${rar.charAt(0).toUpperCase() + rar.slice(1)}${c.elixirCost != null ? `,<br>${c.elixirCost} elixir` : ''}</div>${data ? pc ? `<b>${lv}</b><div>${lv >= MAX_LEVEL ? 'max level' : 'level'}</div>` : '<div>Not unlocked</div>' : ''}</div>
       <div class="cp-forms">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc)) : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc)) : ''}</div>
     </div>`;
-  return head + (data ? cardPageOwnHTML(c, pc, data, scope) + cardPageDecksHTML(c, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
+  return head + `<div id="cp-stats">${cardStatsHTML(c, lv, scope)}</div>` + (data ? cardPageOwnHTML(c, pc, data, scope) + cardPageDecksHTML(c, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
 }
+// ── A card's stats per level. The API has none: the collector's /cardstats holds what
+// RoyaleTools lists at level 11, [label, value] rows, a part (Golemite, an ability) as
+// [name]. The game multiplies a level-1 value by a fixed step per level and rounds down,
+// for every rarity: checked 27 Dec 2026 on 184 of 184 hitpoints and damage values and
+// against the game itself (Knight Lv 16: 2822 and 323) ──
+const CARDSTATS_URL = META_URL.replace(/\/meta$/, '/cardstats'), CARDSTATS_KEY = 'cr_cardstats_cache', CARDSTATS_MAX_AGE = 6 * 36e5;
+const STAT_STEPS = [100, 110, 121, 133, 146, 160, 176, 193, 212, 233, 256, 281, 309, 339, 372, 409];
+let _cardStats = null, _cardStatsLoading = false, _statLv = {};  // _statLv: { id, scope, lv } picked on the card page
+async function loadCardStats() {
+  // Cards the collector hasn't read yet (t: 0): ask again soon
+  const age = Object.values(_cardStats?.data?.cards || {}).some(c => !c.t) ? 10 * 60e3 : CARDSTATS_MAX_AGE;
+  if (_cardStatsLoading || (_cardStats?.data && Date.now() - _cardStats.savedAt < age) || metaWaitRetry(CARDSTATS_URL)) return;
+  _cardStatsLoading = true;
+  try { _cardStats = await fetchMetaJSON(CARDSTATS_URL, CARDSTATS_KEY); }
+  catch(e) { if (!_cardStats?.data) _cardStats = { error: e.message }; }
+  finally { _cardStatsLoading = false; }
+  refreshCardPage();
+}
+const statGrows = ([label, value]) => /^\d+(-\d+)?$/.test(value || '') && /hitpoints|damage|heal/i.test(label);
+// One value at a level, from the rows of its part. exact: false when the level-11
+// value isn't a rounded-down step itself, so another level can be 1 off
+function statAt(row, rows, lv) {
+  const v = +row[1], step = STAT_STEPS[lv - 1];
+  const get = l => +rows.find(x => x[0] === l)?.[1] || 0;
+  if (lv === 11) return { v, exact: true };
+  const base = Math.ceil(v * 100 / 256), fits = Math.floor(base * 256 / 100) === v;
+  if (row[0] === 'Damage per second') {
+    // The game divides the damage by the hit speed (times the hits: Hunter's ten bullets)
+    const dmg = rows.find(x => /^(Area d|D)amage$/.test(x[0])), hit = parseFloat(rows.find(x => x[0] === 'Hit speed')?.[1]);
+    const n = dmg && hit ? Math.round(v * hit / +dmg[1]) : 0, per = d => Math.floor(d * n / hit + 1e-6);
+    if (n && per(+dmg[1]) === v) return { v: per(statAt(dmg, rows, lv).v), exact: true };
+  }
+  if (/crown tower/i.test(row[0])) {
+    // A share of the normal damage, rounded up
+    const full = get(row[0].replace(/crown tower d/i, 'd').replace(/^d/, 'D')) || get('Area damage');
+    if (full) return { v: Math.ceil(full * step / 256 * v / full), exact: false };
+  }
+  return fits ? { v: Math.floor(base * step / 100), exact: true } : { v: Math.round(v * step / 256), exact: false };
+}
+function cardStatsHTML(c, own, scope) {
+  if (!_cardStats) { try { _cardStats = JSON.parse(localStorage.getItem(CARDSTATS_KEY) || 'null'); } catch(e) {} }
+  setTimeout(loadCardStats, 0);
+  const rows = _cardStats?.data?.cards?.[c.id]?.s;
+  if (!rows?.length) return '';
+  const min = MIN_LEVEL[(c.rarity || 'common').toLowerCase()] || 1;
+  const lv = _statLv.id === c.id && _statLv.scope === scope ? _statLv.lv : own || 11, two = lv !== 11;
+  // The parts: the card itself first, then what it spawns, its ability, …
+  const parts = [];
+  rows.forEach(x => { if (x.length < 2) parts.push({ name: x[0], rows: [] }); else { if (!parts.length) parts.push({ name: '', rows: [] }); parts[parts.length - 1].rows.push(x); } });
+  const num = x => `${x.exact ? '' : '≈ '}${fmtNum(x.v)}`;
+  // Damage that builds up (Mighty Miner's 43-409): both ends, each worked out from its own
+  const ends = (x, rs, l) => [0, 1].map(k => { const cut = y => [y[0], /^\d+-\d+$/.test(y[1]) ? y[1].split('-')[k] : y[1]]; return statAt(cut(x), rs.map(cut), l); });
+  const body = part => {
+    const grow = part.rows.filter(statGrows), rest = part.rows.filter(x => !statGrows(x));
+    return grow.map(x => {
+      if (x[1].includes('-')) return `<div class="cs-row"><span>${esc(x[0])}</span><b>${ends(x, part.rows, lv).map(num).join('–')}</b>${two ? `<b class="cs-11">${esc(x[1].replace('-', '–'))}</b>` : ''}</div>`;
+      const now = statAt(x, part.rows, lv), up = lv < MAX_LEVEL ? statAt(x, part.rows, lv + 1).v - now.v : 0;
+      return `<div class="cs-row"><span>${esc(x[0])}</span><b>${num(now)}${up ? `<small>+${fmtNum(up)}</small>` : ''}</b>${two ? `<b class="cs-11">${fmtNum(+x[1])}</b>` : ''}</div>`;
+    }).join('') + (rest.length ? `<div class="cs-facts"><div class="facts">${rest.map(([l, v]) => `<span>${esc(l.replace(/ \((tiles|melee)\)/, ''))} <b>${/\(melee\)/.test(l) ? 'Melee: ' : ''}${esc(v)}</b></span>`).join('')}</div></div>` : '');
+  };
+  const btn = (d, label, off) => `<button class="ph-icon" onclick="setStatLevel(${c.id},'${scope}',${lv + d})" aria-label="${label}"${off ? ' disabled' : ''}>${d < 0 ? '‹' : '›'}</button>`;
+  const [first, ...more] = parts[0].name ? [{ name: '', rows: [] }, ...parts] : parts;
+  const info = infoBtn(`${two ? 'Left the level you pick, right level 11: what every card is played at in challenges and other modes with equal levels. ' : ''}The small number is what one level more adds.${own ? ` Tap the level itself to go back to ${scope === 'f' ? 'theirs' : 'yours'}.` : ''} The level 11 values come from RoyaleTools; the other levels are worked out from them the way the game does (≈: can be 1 off).`);
+  return `<div class="card">
+      <div class="cs-row cs-head"><h3>Stats${info}</h3><b class="cs-pick">${btn(-1, 'A level lower', lv <= min)}${own && lv !== own ? `<button class="cs-own" onclick="setStatLevel(${c.id},'${scope}',${own})" aria-label="Back to level ${own}">Lv ${lv}</button>` : `<span>Lv ${lv}</span>`}${btn(1, 'A level higher', lv >= MAX_LEVEL)}</b>${two ? '<b class="cs-11">Lv 11</b>' : ''}</div>
+      ${body(first)}
+      ${more.map((p, i) => !first.rows.length ? `<div class="mu-sub" style="margin-top:10px">${esc(p.name)}</div>${body(p)}` : `<details${_statOpen.has(`${c.id}:${i}`) ? ' open' : ''} ontoggle="statFold('${c.id}:${i}',this.open)"><summary>${esc(p.name)}</summary>${body(p)}</details>`).join('')}</div>`;
+}
+const _statOpen = new Set();
+window.statFold = (key, open) => { open ? _statOpen.add(key) : _statOpen.delete(key); };
+window.setStatLevel = function(id, scope, lv) {
+  _statLv = { id, scope, lv };
+  const c = allCards.find(x => x.id === id), data = scope === 'f' ? _friendData : window._currentProfile?.data, pc = (data?.cards || []).find(x => x.id === id), el = document.getElementById('cp-stats');
+  if (c && el) el.innerHTML = cardStatsHTML(c, pc ? toDisplayLevel((c.rarity || 'common').toLowerCase(), pc.level) : 0, scope);
+};
 // The player's copy: level, next upgrade, the way to the top, and their battles with and against it
 function cardPageOwnHTML(c, pc, data, scope) {
   const rows = [], rec = ([w, l, d]) => `<span class="text-green">${w}W</span> <span class="text-red">${l}L</span>${d ? ` <span class="text-muted">${d}D</span>` : ''} · ${Math.round(w / Math.max(w + l + d, 1) * 100)}%`;
