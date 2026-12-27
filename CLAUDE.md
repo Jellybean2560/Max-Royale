@@ -153,6 +153,10 @@ The friend/clan-member modal has the same tab set (`data-ftab`): Overview, Compa
 
 **Upgrade Planner:** the whole account includes tower troops as a row of their own (`planTroops()`, user's wish), which folds out to each troop with its level, here and in Compare's Road to Level (`toggleTroops()`, `_troopsOpen`), and everything not unlocked yet from its starting level, with a line under the total saying how many and how much gold (the same `compareRoadCards()` as Road to Level, so the totals agree); a deck is its eight cards. Road to Level 16, Compare's Road to Level and the gap in Who's Catching Up count them too (`compareRoadCards()`, `troop: true`), also the ones not unlocked. With every card maxed the planner still shows while tower troops aren't.
 
+**Tower troops** also count in Budget's Most collection levels, the Overview's Cheapest upgrades and the upgrade-ready note; a tap on one opens its stats (`openAttr()`), it has no card page.
+
+**Next King Tower level** (`kingPlan()`): the cheapest cards to reach the level it asks for (enough copies first, by gold; then closest to enough), as pictures under Library → Upgrade Costs (`kingPicksHTML()`, 5 with Show all) and as a choice in Upgrade → Budget (`kingBudgetOutput()`: one card after the other, how far the gold goes). Tower troops don't count for the King Tower.
+
 **Clan member rows** (`memberRowsHTML()`, `.mb`): two lines, name › and trophies, then role · last seen · tag and donations.
 
 **Profile/modal parity (user rule):** every change to a profile tab goes into the modal's copy of that tab too — friends, clan members and anyone else opened there — unless it truly can't apply (e.g. deleting from your own deck history). That includes on-device history: `recordHistory(data, battles, at)` records Progress, Trophy History, Opponent Cards and deck history for the loaded profile (`loadPlayer`, cached render), every profile opened in the modal (`viewFriend`) and every friend the Friends list refreshes (`refreshFriendStats`). `pruneHistoryTags()` keeps those four stores to your accounts, saved friends, the loaded profile and the 10 (`HISTORY_OTHERS`) most recently seen others.
@@ -615,3 +619,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 145. Tower troops in Road to Level 16 (Account) and Road to Level (Compare)
 146. Upgrade Planner: the whole account counts cards and tower troops not unlocked yet too
 147. The Tower Troops row in the Upgrade Planner and in Compare's Road to Level folds out to each troop
+148. Tower troops in Budget, Cheapest upgrades and the upgrade-ready note; the cheapest way to the next King Tower level in the Library and in Budget

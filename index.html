@@ -3805,13 +3805,13 @@ function renderProfile(data, battles) {
   refreshBudget(data);
 }
 
-// ── Upgrade-ready note: cards that became ready to upgrade (enough copies for
+// ── Upgrade-ready note: cards and tower troops that became ready to upgrade (enough copies for
 // the next level) since the profile was last seen on this device. cr_ready_v1
 // keeps per tag the ready set now (ids) and the one before it changed (prev);
 // the note lists ids − prev until it's dismissed or the set changes again ──
 const READY_KEY = 'cr_ready_v1';
 function readyCardIds(data) {
-  return (data.cards || []).filter(c => {
+  return [...(data.cards || []), ...planTroops(data)].filter(c => {
     const r = (c.rarity || 'common').toLowerCase(), l = toDisplayLevel(r, c.level);
     const step = (LEVEL_DATA[r] || [])[l - (MIN_LEVEL[r] || 1)];
     return l < MAX_LEVEL && step && (c.count || 0) >= step.cards;
@@ -3822,19 +3822,23 @@ function readyNote(data) {
   if (!el || !data?.tag) return;
   let all = {};
   try { all = JSON.parse(localStorage.getItem(READY_KEY) || '{}') || {}; } catch(e) {}
-  const now = readyCardIds(data), saved = all[data.tag];
-  if (!saved) all[data.tag] = { ids: now, prev: now };
-  else if (saved.ids.join() !== now.join()) all[data.tag] = { ids: now, prev: saved.ids, at: Date.now() };
+  const now = readyCardIds(data), saved = all[data.tag], isTroop = new Set((data.supportCards || []).map(c => c.id));
+  // Saved before tower troops counted (no t): those ready today aren't news
+  if (saved && !saved.t) for (const k of ['ids', 'prev']) saved[k] = [...new Set([...saved[k], ...now.filter(id => isTroop.has(id))])].sort((a, b) => a - b);
+  if (saved) saved.t = 1;
+  if (!saved) all[data.tag] = { ids: now, prev: now, t: 1 };
+  else if (saved.ids.join() !== now.join()) all[data.tag] = { ids: now, prev: saved.ids, at: Date.now(), t: 1 };
   // Only the tags still kept elsewhere
   pruneHistoryTags(all, e => e.at || 0);
   try { localStorage.setItem(READY_KEY, JSON.stringify(all)); } catch(e) {}
   const prev = new Set(all[data.tag].prev);
   const fresh = now.filter(id => !prev.has(id));
   if (!fresh.length) { el.innerHTML = ''; return; }
-  const byId = Object.fromEntries((data.cards || []).map(c => [c.id, c]));
-  const names = fresh.map(id => byId[id]?.name).filter(Boolean);
+  const byId = Object.fromEntries([...(data.cards || []), ...(data.supportCards || [])].map(c => [c.id, c]));
+  const names = fresh.map(id => byId[id]?.name).filter(Boolean), nT = fresh.filter(id => isTroop.has(id)).length;
+  const what = !nT ? 'card' : nT === fresh.length ? 'tower troop' : 'upgrade';
   el.innerHTML = `<div class="card" style="padding:10px 12px;font-size:13px;border-color:var(--green);display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span onclick="ovGo('p','cards','upgradable')" style="cursor:pointer;min-width:0">\ue00f <b>${names.length} card${names.length === 1 ? '' : 's'} ready to upgrade</b> since last time <span class="text-muted">· ${names.slice(0, 3).map(esc).join(', ')}${names.length > 3 ? ', …' : ''}</span> ›</span>
+      <span onclick="${nT === fresh.length ? "ovGo('p','towerTroops')" : "ovGo('p','cards','upgradable')"}" style="cursor:pointer;min-width:0">\ue00f <b>${names.length} ${what}${names.length === 1 ? '' : 's'} ready${what === 'upgrade' ? '' : ' to upgrade'}</b> since last time <span class="text-muted">· ${names.slice(0, 3).map(esc).join(', ')}${names.length > 3 ? ', …' : ''}</span> ›</span>
       <button class="btn btn-secondary btn-sm" title="Dismiss" style="font-size:15px;padding:2px 7px;flex-shrink:0" onclick="dismissReadyNote('${esc(data.tag)}')">✕</button>
     </div>`;
 }
@@ -4162,7 +4166,7 @@ window.setSuggestMode = (scope, v) => _redrawPlan(scope, 'suggestMode', v);
 function buildSuggestedOutput(ctx) {
   const data = ctx.data;
   if (!data) return '';
-  const enriched = (data.cards||[]).map(c => {
+  const enriched = [...(data.cards || []), ...planTroops(data)].map(c => {
     const r = (c.rarity||'common').toLowerCase();
     const disp = toDisplayLevel(r, c.level);
     const steps = LEVEL_DATA[r] || [];
@@ -4197,7 +4201,7 @@ function buildSuggestedOutput(ctx) {
   sorted = sorted.slice(0, 5);
   return `<div class="sb sb-next">${sorted.map(c => {
     const deficit = Math.max(0, (c.nextStep?.cards||0) - (c.count||0));
-    return `<div data-card="${esc(c.name)}" title="${esc(c.name)}">
+    return `<div ${openAttr(c, ctx.scope)} title="${esc(c.name)}">
       <div class="pic">${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="${esc(c.name)}">` : ''}</div>
       <b>${c.disp} › ${c.disp + 1}</b>${win ? `<span class="ups-win">${(win[c.id].rate * 100).toFixed(1)}%</span>` : ''}<span>${fmtNum(c.nextStep?.gold)}</span>
       <span class="${deficit ? 'text-need' : 'sb-win'}">${deficit ? `${fmtNum(deficit)} short` : 'ready'}</span></div>`;
@@ -4212,7 +4216,9 @@ window.toggleTroops = function(k) {
   _troopsOpen[k] = !_troopsOpen[k];
   if (k === 'cmp') setCompareTarget(_cmpTarget); else _redrawPlan(k, 'planTarget', _planCtx[k]?.planTarget);
 };
-const planTroops = data => (data.supportCards || []).map(c => ({ ...c, rarity: c.rarity || 'legendary' }));
+const planTroops = data => (data.supportCards || []).map(c => ({ ...c, rarity: c.rarity || 'legendary', troop: true }));
+// A tap: a card's page, a tower troop's stats (it has no page)
+const openAttr = (c, scope) => c.troop ? `role="button" onclick="openStats(${c.id},'${scope}','')"` : `data-card="${esc(c.name)}"`;
 function buildPlanOutput(ctx) {
   const data = ctx.data;
   if (!data) return '';
@@ -6532,13 +6538,14 @@ function renderBudget() {
   const forms = deck.length ? currentDeckVariants(deck, battles, data.tag) : [];
   const items = [deck.length && { v: 'current', label: 'Current deck', cards: deck.map((c, i) => ({ name: c.name, form: forms[i] || '' })) },
     { v: 'cl', label: 'Most collection levels' },
+    kingPlan(data).next && { v: 'king', label: 'Next King Tower level' },
     ...planDeckItems(planDeckOptions(data, battles, 'p')).map(d => ({ ...d, v: key(d.names) })),
     ...loadSavedDecks().map(d => ({ v: key(d.cards.map(c => c.name)), label: `\ue006 ${savedDeckTitle(d)}`, cards: d.cards }))].filter(Boolean);
   const before = _budget?.tag === data.tag ? _budget.focus : '';
   _budget = { tag: data.tag, data, focus: items.some(o => o.v === before) ? before : items[0].v, gold };
   el.innerHTML = `
     <div class="card">
-      <h3 style="margin-bottom:8px">Gold Budget${infoBtn('What to upgrade with the gold you have, only with cards you already collected. A deck gets its lowest card first, so it levels up evenly. For collection levels the cheapest upgrades come first: each one is +1. From the upgrade table, so approximate.')}</h3>
+      <h3 style="margin-bottom:8px">Gold Budget${infoBtn('What to upgrade with the gold you have, only with cards you already collected. A deck gets its lowest card first, so it levels up evenly. For collection levels the cheapest upgrades come first: each one is +1, tower troops too. For the next King Tower level it picks the cards that get there for the least gold, those with enough copies first. From the upgrade table, so approximate.')}</h3>
       <div class="field"><label for="budget-gold">Your gold</label>
         <input type="number" id="budget-gold" inputmode="numeric" min="0" step="1000" placeholder="e.g. 50000" value="${esc(gold)}" oninput="setBudgetGold(this.value)"></div>
       <div class="field"><label for="budget-pick">Spend it on</label>
@@ -6554,7 +6561,7 @@ function refreshBudget(data) {
   drawBudget();
 }
 function drawBudget() { const el = document.getElementById('budget-output'); if (el) el.innerHTML = goldBudgetOutput(); }
-function goldBudgetPlan(cards, gold, byLowest) {
+function goldBudgetPlan(cards, gold, byLowest, max = MAX_LEVEL) {
   // Per card: its level, cards left over and the next step
   const st = cards.map(c => {
     const r = (c.rarity || 'common').toLowerCase();
@@ -6562,7 +6569,7 @@ function goldBudgetPlan(cards, gold, byLowest) {
   });
   const next = x => {
     const step = (LEVEL_DATA[x.r] || [])[x.lv - (MIN_LEVEL[x.r] || 1)];
-    return x.lv < MAX_LEVEL && step && x.count >= step.cards ? step : null;
+    return x.lv < max && step && x.count >= step.cards ? step : null;
   };
   let left = gold, spent = 0, steps = 0;
   for (;;) {
@@ -6574,30 +6581,67 @@ function goldBudgetPlan(cards, gold, byLowest) {
     left -= step.gold; spent += step.gold; steps++;
   }
   const blocked = st.map(x => ({ x, step: (LEVEL_DATA[x.r] || [])[x.lv - (MIN_LEVEL[x.r] || 1)] }))
-    .filter(o => o.x.lv < MAX_LEVEL && o.step && o.x.count >= o.step.cards).sort((a, b) => a.step.gold - b.step.gold)[0];
+    .filter(o => o.x.lv < max && o.step && o.x.count >= o.step.cards).sort((a, b) => a.step.gold - b.step.gold)[0];
   return { ups: st.filter(x => x.lv > x.from), spent, left, steps, nextGold: blocked?.step.gold || 0 };
 }
 function goldBudgetOutput() {
   const st = _budget;
   if (!st) return '';
   const gold = parseInt(st.gold, 10) || 0;
+  if (st.focus === 'king') return kingBudgetOutput(st.data, gold);
   const names = st.focus === 'cl' ? null : st.focus === 'current' ? (st.data.currentDeck || []).map(c => c.name) : st.focus.split('|');
   const set = names ? new Set(names) : null;
-  const cards = (st.data.cards || []).filter(c => !set || set.has(c.name));
-  if (cards.length && cards.every(c => toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level) >= MAX_LEVEL)) return `<div class="empty-msg" style="padding:8px 0">${set ? 'This deck is' : 'All your cards are'} level ${MAX_LEVEL} already.</div>`;
+  const cards = set ? (st.data.cards || []).filter(c => set.has(c.name)) : [...(st.data.cards || []), ...planTroops(st.data)];
+  if (cards.length && cards.every(c => toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level) >= MAX_LEVEL)) return `<div class="empty-msg" style="padding:8px 0">${set ? 'This deck is' : 'All your cards and tower troops are'} level ${MAX_LEVEL} already.</div>`;
   if (!gold) return '<div class="empty-msg" style="padding:8px 0;font-size:12px">Enter how much gold you have.</div>';
   const plan = goldBudgetPlan(cards, gold, !!set);
   if (!plan.ups.length) return `<div class="empty-msg" style="padding:8px 0;font-size:12px">${plan.nextGold ? `Not enough for any upgrade here — the cheapest ready one costs ${fmtNum(plan.nextGold)} \ue003.` : 'No card here has enough cards for its next level yet.'}</div>`;
   plan.ups.sort((a, b) => b.gold - a.gold);
-  return plan.ups.map(x => `<div class="stat-row" data-card="${esc(x.c.name)}" style="cursor:pointer">
+  return budgetRowsHTML(plan)
+    + (plan.nextGold ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">The next ready upgrade would cost ${fmtNum(plan.nextGold)} \ue003.</div>` : '');
+}
+function budgetRowsHTML(plan) {
+  return plan.ups.map(x => `<div class="stat-row" ${openAttr(x.c, 'p')} style="cursor:pointer">
       <span class="stat-label" style="display:flex;align-items:center;gap:6px;min-width:0">
         ${x.c.iconUrls?.medium ? `<img src="${x.c.iconUrls.medium}" alt="" style="width:22px;height:28px;object-fit:contain;flex-shrink:0">` : ''}
         <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.c.name)} <span style="color:var(--muted);font-size:11px">(Lv ${x.from}→${x.lv})</span></span>
       </span>
       <span class="stat-value text-accent" style="flex-shrink:0">${fmtNum(x.gold)} \ue003</span>
     </div>`).join('')
-    + `<div class="stat-row"><span class="stat-label">Spent</span><strong>${fmtNum(plan.spent)} \ue003 <span class="text-muted" style="font-weight:400">· ${fmtNum(plan.left)} left · +${plan.steps} level${plan.steps === 1 ? '' : 's'}</span></strong></div>`
-    + (plan.nextGold ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">The next ready upgrade would cost ${fmtNum(plan.nextGold)} \ue003.</div>` : '');
+    + `<div class="stat-row"><span class="stat-label">Spent</span><strong>${fmtNum(plan.spent)} \ue003 <span class="text-muted" style="font-weight:400">· ${fmtNum(plan.left)} left · +${plan.steps} level${plan.steps === 1 ? '' : 's'}</span></strong></div>`;
+}
+// The cheapest way to the next King Tower level: of the cards below the level it asks for, as many
+// as are missing, those with enough copies first (least gold), then those closest to enough (the
+// copies short as a share of what the rarity takes in all: 100 commons are less than 10 legendaries)
+function kingPlan(data) {
+  const cards = (data?.cards || []).map(c => { const r = (c.rarity || 'common').toLowerCase(); return { c, r, lv: toDisplayLevel(r, c.level) }; });
+  const king = calcKingTowerLevel(cards.map(x => x.lv)), next = data ? KTL_REQ.find(q => q.lvl === king + 1) : null;
+  if (!next) return { king, next: null, short: 0, picks: [], locked: 0, gold: 0 };
+  const short = Math.max(0, next.need - cards.filter(x => x.lv >= next.min).length);
+  const picks = cards.filter(x => x.lv < next.min).map(x => {
+    const u = computeUpgrade(x.r, x.lv, x.c.count || 0, next.min), all = (LEVEL_DATA[x.r] || []).reduce((n, s) => n + s.cards, 0);
+    return { ...x, gold: u.totalGold, need: u.totalCards, far: u.totalCards / (all || 1) };
+  }).sort((a, b) => a.far - b.far || a.gold - b.gold).slice(0, short);
+  return { king, next, short, picks, locked: short - picks.length, gold: picks.reduce((n, x) => n + x.gold, 0) };
+}
+const kingLockedText = p => p.locked ? ` ${p.locked} more card${p.locked === 1 ? ' has' : 's have'} to be unlocked first.` : '';
+function kingBudgetOutput(data, gold) {
+  const p = kingPlan(data), note = t => `<div style="font-size:12px;color:var(--muted);margin-top:6px">${t}</div>`;
+  if (!p.next) return '<div class="empty-msg" style="padding:8px 0">Your King Tower is at the highest level.</div>';
+  const goal = `King Tower ${p.next.lvl} asks for ${p.short} more card${p.short === 1 ? '' : 's'} at level ${p.next.min}. The cheapest way costs <b>${fmtNum(p.gold)}</b> \ue003.${kingLockedText(p)}`;
+  if (!gold) return note(`${goal} Enter how much gold you have.`);
+  // One card after the other, as far as its copies and the gold go
+  const sum = { ups: [], spent: 0, left: gold, steps: 0 };
+  let done = 0, cheapest = Infinity;
+  for (const x of p.picks) {
+    const r = goldBudgetPlan([x.c], sum.left, false, p.next.min);
+    sum.ups.push(...r.ups); sum.spent += r.spent; sum.left = r.left; sum.steps += r.steps; if (r.nextGold) cheapest = Math.min(cheapest, r.nextGold);
+    if (r.ups[0]?.lv >= p.next.min) done++;
+  }
+  const wait = p.picks.filter(x => x.need), more = p.gold - sum.spent;
+  const after = done >= p.short ? `That's all it takes for <b>King Tower ${p.next.lvl}</b>.`
+    : `That brings <b>${done}</b> of the ${p.short} to level ${p.next.min}. Still to go: ${fmtNum(more)} \ue003${wait.length ? ` and more copies of ${wait.slice(0, 4).map(x => `${esc(x.c.name)} (${fmtNum(x.need)})`).join(', ')}${wait.length > 4 ? ` and ${wait.length - 4} other${wait.length === 5 ? '' : 's'}` : ''}` : ''}.`;
+  return note(goal) + (sum.ups.length ? `<div style="margin-top:6px">${budgetRowsHTML(sum)}</div>` + note(after) : note(cheapest < Infinity ? `Not enough gold for a next level yet: the cheapest ready one costs ${fmtNum(cheapest)} \ue003.` : 'None of these cards has enough copies for its next level yet.'));
 }
 window.setBudgetGold = function(v) {
   if (!_budget) return;
@@ -9495,12 +9539,24 @@ function renderCosts() {
       <div class="cs-facts">What your own cards still need is in Upgrade.</div></div>
     ${kingTowerHTML()}`;
 }
+// The cheapest cards to get there, five at first
+let _kingAll = false;
+window.toggleKingPicks = function() { _kingAll = !_kingAll; renderCosts(); };
+function kingPicksHTML(p) {
+  if (!p.picks.length) return '';
+  const wait = p.picks.filter(x => x.need).length;
+  return `<div style="margin-bottom:12px"><div class="sb sb-next">${p.picks.slice(0, _kingAll ? 99 : 5).map(x => `<div data-card="${esc(x.c.name)}" title="${esc(x.c.name)}">
+      <div class="pic">${x.c.iconUrls?.medium ? `<img src="${x.c.iconUrls.medium}" alt="${esc(x.c.name)}" loading="lazy">` : ''}</div>
+      <b>${x.lv} › ${p.next.min}</b><span>${fmtNum(x.gold)}</span><span class="${x.need ? 'text-need' : 'sb-win'}">${x.need ? `${fmtNum(x.need)} short` : 'ready'}</span></div>`).join('')}</div>
+    <p class="kt-now" style="margin:8px 0 0">The cheapest way: <b>${fmtNum(p.gold)}</b> \ue003${wait ? `, with ${wait} card${wait === 1 ? '' : 's'} still short of copies` : ''}.${kingLockedText(p)}</p>
+    ${p.picks.length > 5 ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px;justify-content:center" onclick="toggleKingPicks()">${_kingAll ? 'Show 5' : `Show all ${p.picks.length} cards`}</button>` : ''}</div>`;
+}
 // What every King Tower level asks for (KTL_REQ), with the loaded profile's cards against it
 function kingTowerHTML() {
   const data = window._currentProfile?.data, lv = (data?.cards || []).map(c => toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level)), king = data ? calcKingTowerLevel(lv) : 0;
-  const have = q => lv.filter(l => l >= q.min).length, next = KTL_REQ.find(q => q.lvl === king + 1), short = data && next ? next.need - have(next) : 0;
+  const plan = kingPlan(data), { next, short } = plan, have = q => lv.filter(l => l >= q.min).length;
   return `<div class="card"><h3>King Tower${infoBtn('Your King Tower goes up by itself once enough cards have reached the level it asks for. Tower troops don\'t count.')}</h3>
-      ${data ? `<p class="kt-now">${esc(data.name)}: level <b>${king}</b>${next ? `, <b>${short}</b> more card${short === 1 ? '' : 's'} at level ${next.min} for level ${next.lvl}` : ', the highest'}</p>` : ''}
+      ${data ? `<p class="kt-now">${esc(data.name)}: level <b>${king}</b>${next ? `, <b>${short}</b> more card${short === 1 ? '' : 's'} at level ${next.min} for level ${next.lvl}` : ', the highest'}</p>${kingPicksHTML(plan)}` : ''}
       <table class="cost-table kt"><tr><th>Level</th><th>Cards</th><th>At level</th>${data ? '<th>You have</th>' : ''}</tr>${KTL_REQ.map(q => `<tr${q === next ? ' class="next"' : ''}><td>${q.lvl}</td><td>${q.need}</td><td>${q.min}${q.min < MAX_LEVEL ? '+' : ''}</td>${data ? `<td>${have(q) >= q.need ? '\ue037' : `${have(q)} / ${q.need}`}</td>` : ''}</tr>`).join('')}</table></div>`;
 }
 // ── Library → Spells: what's left of a card after one or more spells, each at its own level ──
