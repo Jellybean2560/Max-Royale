@@ -2870,8 +2870,8 @@ function compareHTML(me, them) {
       <div id="f-cmp-list">${compareCardListHTML(me, them)}</div>
     </div>`;
 }
-// What each still needs to bring every card and tower troop (troop: true) to a level. Unlike the Upgrade Planner,
-// cards not unlocked yet count too (from their starting level, no copies) — left
+// What each still needs to bring every card and tower troop (troop: true) to a level, also the whole account in the Upgrade
+// Planner. Cards not unlocked yet count too (from their starting level, no copies) — left
 // out, the player missing cards would look closer to done than they are.
 function compareRoadCards(me, them) {
   // kind of card: all there are of it, and a player's own
@@ -4092,14 +4092,14 @@ function renderUpgradePlanner(ctx) {
   const { data, scope } = ctx;
 
   // Detect the lowest display level so the dropdown only shows meaningful targets
-  const allDisp = [...(data.cards || []), ...planTroops(data)].map(c => toDisplayLevel((c.rarity||'common').toLowerCase(), c.level));
+  const allDisp = compareRoadCards(data, data)[0].map(c => toDisplayLevel((c.rarity||'common').toLowerCase(), c.level));
   const minDisp = allDisp.length ? Math.min(...allDisp) : 1;
   const lowestTarget = Math.min(minDisp + 1, MAX_LEVEL);
 
   const selStyle = "flex:1;min-width:0;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:6px 12px;font-size:17px;line-height:1.2;font-family:var(--fd);cursor:pointer;appearance:none;-webkit-appearance:none;text-align:center";
   return `
     <div class="card">
-      <h3 style="margin-bottom:6px">Upgrade Planner${infoBtn(`Cards &amp; gold needed by rarity to reach your target level. The whole account includes tower troops; a deck is its eight cards.`)}</h3>
+      <h3 style="margin-bottom:6px">Upgrade Planner${infoBtn(`Cards &amp; gold needed by rarity to reach your target level. The whole account includes tower troops, and cards not unlocked yet from their starting level. A deck is its eight cards.`)}</h3>
       <div class="plan-row">
         ${planPickHTML(ctx, 'plan', ctx.planMode, v => setPlanMode(scope, v))}
         <select onchange="setPlanTarget('${scope}', this.value)" style="${selStyle}">
@@ -4196,19 +4196,22 @@ const planTroops = data => (data.supportCards || []).map(c => ({ ...c, rarity: c
 function buildPlanOutput(ctx) {
   const data = ctx.data;
   if (!data) return '';
-  let cards = data.cards || [];
+  // The whole account: also what isn't unlocked yet, as in Road to Level
+  const all = compareRoadCards(data, data)[0];
+  let cards = all.filter(c => !c.troop), troopCards = all.filter(c => c.troop);
   let titleSuffix = '';
   if (ctx.planMode.startsWith('deck-')) {
     const deck = ctx.decks[parseInt(ctx.planMode.slice(5),10)];
     if (!deck) return '<div class="empty-msg">Deck not found.</div>';
     const deckNames = new Set(deck.cards);
-    cards = cards.filter(c => deckNames.has(c.name));
+    cards = (data.cards || []).filter(c => deckNames.has(c.name));
+    troopCards = [];
     titleSuffix = ` (deck)`;
   }
   const target = ctx.planTarget;
   const sum = buildPlanSummary(cards, target);
   // Tower troops cost the same per level as a card of their rarity; a row of their own, not in a deck's plan
-  const troops = buildPlanSummary(titleSuffix ? [] : planTroops(data), target);
+  const troops = buildPlanSummary(troopCards, target);
   sum.totalNeeded += troops.totalNeeded; sum.totalGold += troops.totalGold;
   const rows = [...RARITY_ORDER_KEYS.map(r => [sum.byR[r], RARITY_DISPLAY_NAME[r], RARITY_COLOR_MAP[r]]),
     [{ needed: troops.totalNeeded, gold: troops.totalGold }, 'Tower Troops', 'var(--text)']].map(([v, name, color]) => {
@@ -4218,6 +4221,9 @@ function buildPlanOutput(ctx) {
       <span style="display:flex;gap:12px;align-items:center;font-size:13px"><span class="text-need">+${fmtNum(v.needed)}</span><span class="text-accent">${fmtNum(v.gold)} \ue003</span></span>
     </div>`;
   }).filter(Boolean).join('');
+  // Only those that start below the target cost something
+  const locked = [...cards, ...troopCards].filter(c => c.locked && cardsToMaxStats(c, target).gold), nTroops = locked.filter(c => c.troop).length, nCards = locked.length - nTroops;
+  const lockedNote = locked.length ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">Includes ${[nCards && `${nCards} card${nCards > 1 ? 's' : ''}`, nTroops && `${nTroops} tower troop${nTroops > 1 ? 's' : ''}`].filter(Boolean).join(' and ')} not unlocked yet: ${fmtNum(buildPlanSummary(locked, target).totalGold)} gold</div>` : '';
   if (sum.totalNeeded === 0 && sum.totalGold === 0) {
     return `<div class="empty-msg">All cards already at Lv ${target}!</div>`;
   }
@@ -4225,7 +4231,7 @@ function buildPlanOutput(ctx) {
     <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-weight:700;font-size:14px">
       <span>Total${titleSuffix}</span>
       <span style="display:flex;gap:12px"><span class="text-need">+${fmtNum(sum.totalNeeded)}</span><span class="text-accent">${fmtNum(sum.totalGold)} \ue003</span></span>
-    </div>`;
+    </div>${lockedNote}`;
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -6404,6 +6410,7 @@ function renderOverview(data, battles, scope = 'p') {
     return { ...c, r, disp, isMaxed, nextStep, isUpgradable };
   });
   const troopMaxed      = troopEnriched.filter(c => c.isMaxed).length;
+  const troopsLeft      = compareRoadCards(data, data)[0].some(c => c.troop && cardsToMaxStats(c, MAX_LEVEL).gold);  // also one not unlocked
   const troopUpgradable = troopEnriched.filter(c => c.isUpgradable);
   const troopCanMax     = troopEnriched.filter(c => !c.isMaxed && cardsNeededToMax(c.r, c.disp, c.count||0) === 0).length;
   const troopGoldReady  = troopUpgradable.reduce((s, c) => s + (c.nextStep?.gold || 0), 0);
@@ -6466,7 +6473,7 @@ function renderOverview(data, battles, scope = 'p') {
       </div>
     </div>
 
-    ${!missing && maxedCount === totalInGame ? `<div class="sbx sb"><b>Every card is level ${MAX_LEVEL}.</b> <small>${troopMaxed < troopEnriched.length ? 'Only tower troops are left to upgrade.' : 'Nothing left to upgrade.'}</small></div>${troopMaxed < troopEnriched.length ? renderUpgradePlanner(makePlanCtx(scope, data, planDeckOptions(data, battles, scope), battles)) : ''}` : (() => {
+    ${!missing && maxedCount === totalInGame ? `<div class="sbx sb"><b>Every card is level ${MAX_LEVEL}.</b> <small>${troopsLeft ? 'Only tower troops are left to upgrade.' : 'Nothing left to upgrade.'}</small></div>${troopsLeft ? renderUpgradePlanner(makePlanCtx(scope, data, planDeckOptions(data, battles, scope), battles)) : ''}` : (() => {
       // Suggested Upgrades — scoped to whole account or a specific recent deck.
       const ctx = makePlanCtx(scope, data, planDeckOptions(data, battles, scope), battles);
       if (_upsView[scope] === 'win') loadMeta();
