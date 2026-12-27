@@ -543,8 +543,9 @@
   .cp-lv b { margin-top: auto; font-size: 64px; line-height: .82; font-weight: 800; font-style: italic; }
   .cp-forms { display: flex; justify-content: flex-end; min-width: 0; }
   .cp-forms > button { flex: 0 1 92px; min-width: 0; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
-  .cp-forms i { display: inline-block; margin-top: 3px; padding: 2px 9px; border-radius: 3px; background: var(--ink); color: #fff; font-style: normal; font-size: 14px; line-height: 1.25; white-space: nowrap; }
-  .cp-forms img { display: block; width: 100%; height: 100px; object-fit: contain; }
+  .cp-side { min-width: 0; }
+  .cp-stats { display: block; width: 100%; min-width: 92px; margin-top: 5px; padding: 5px; border: none; border-radius: 3px; background: var(--ink); color: #fff; font: 700 17px/1.2 'MR Icons', var(--fd); cursor: pointer; }
+  .cp-forms img { display: block; width: 100%; height: 81px; object-fit: contain; }
   .cp-forms .no img { filter: grayscale(1); opacity: .45; }
   .cp-forms span { display: block; font-size: 15px; line-height: 1.2; white-space: nowrap; }
   /* Overview */
@@ -8913,12 +8914,12 @@ function cardPageHTML(c, scope) {
   const pc = (data?.cards || []).find(x => x.id === c.id), rar = (c.rarity || 'common').toLowerCase();
   const small = t => `<div style="font-size:11px;color:var(--muted);margin-top:8px">${t}</div>`;
   // Art per form, with whether the player has it, and the level in big numbers
-  // Each opens the stats of that form
-  const form = (img, label, has, key = '') => `<button${data && !has ? ' class="no"' : ''} onclick="openStats(${c.id},'${scope}','${key}')" aria-label="Stats: ${label}"><img src="${img}" alt="" decoding="async"><span>${label}${data ? has ? ' ✓' : ' \ue038' : ''}</span><i>\ue01e Stats</i></button>`;
+  // A picture opens the stats of that form, the button under them the card's
+  const form = (img, label, has, key = '') => `<button${data && !has ? ' class="no"' : ''} onclick="openStats(${c.id},'${scope}','${key}')" aria-label="Stats: ${label}"><img src="${img}" alt="" decoding="async"><span>${label}${data ? has ? ' ✓' : ' \ue038' : ''}</span></button>`;
   const lv = pc ? toDisplayLevel(rar, pc.level) : 0;
   const head = `<div class="cp-hero sb">
       <div class="cp-lv"><div>${rar.charAt(0).toUpperCase() + rar.slice(1)}${c.elixirCost != null ? `,<br>${c.elixirCost} elixir` : ''}</div>${data ? pc ? `<b>${lv}</b><div>${lv >= MAX_LEVEL ? 'max level' : 'level'}</div>` : '<div>Not unlocked</div>' : ''}</div>
-      <div class="cp-forms">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc), 'e') : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc), 'h') : ''}</div>
+      <div class="cp-side"><div class="cp-forms">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc), 'e') : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc), 'h') : ''}</div><button class="cp-stats" onclick="openStats(${c.id},'${scope}','')">\ue01e Stats</button></div>
     </div>`;
   return head + (data ? cardPageOwnHTML(c, pc, data, scope) + cardPageDecksHTML(c, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
 }
