@@ -9112,7 +9112,7 @@ function drawStats() {
   const info = infoBtn(`Level 11 is what every card is played at in challenges and other modes with equal levels; tap it again to go back. The small number is what one level more adds.${own ? ` Tap the level itself to go back to ${scope === 'f' ? 'theirs' : 'yours'}.` : ''} The level 11 values come from RoyaleTools; the other levels are worked out from them the way the game does (≈: can be 1 off).`);
   const waiting = all ? Object.values(all).filter(y => !y.t).length : 0;
   // Read before evolutions and heroes were, or not at all yet
-  const none = `<div class="empty-msg">${_cardStatsLoading && !x?.s ? '<div class="spinner"></div>' : !all ? esc(_cardStats?.error || 'Loading…') : x && !x.t ? `Still being collected: ${Object.keys(all).length - waiting} of ${Object.keys(all).length} cards done. This one follows soon.` : `No stats known for ${form ? 'this form' : 'this card'}.`}</div>`;
+  const none = `<div class="empty-msg">${c.id === 28000006 && !form ? 'Mirror copies your last card, so it has no stats of its own.' : _cardStatsLoading && !x?.s ? '<div class="spinner"></div>' : !all ? esc(_cardStats?.error || 'Loading…') : x && !x.t ? `Still being collected: ${Object.keys(all).length - waiting} of ${Object.keys(all).length} cards done. This one follows soon.` : `No stats known for ${form ? 'this form' : 'this card'}.`}</div>`;
   const f = form && x?.[form];
   const body = form ? f && `<div class="mu-sub cs-sec">${form === 'e' ? 'Different as an evolution' : 'Different as a hero'}</div>${statPartsHTML(f.d, lv)}<div class="mu-sub cs-sec">Same as the normal card</div>${statPartsHTML(f.s || x.s, lv)}` : x?.s && statPartsHTML(x.s, lv);
   const top = el.scrollTop;

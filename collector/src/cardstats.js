@@ -55,8 +55,10 @@ export function changedCards(catalog, names) {
 // A card the site doesn't have (yet) keeps what it had and waits its turn again
 export const CARDSTATS_V = 2;  // raise when the reader changes: every card is read again
 const PER_RUN = 2;
+const NO_STATS = [28000006];  // the Mirror copies the last card: never read, not in cards
 const DAILY = 24 * 36e5, CHECK = 30 * DAILY;
 export async function readCardStats(old, catalog, now, changed = '') {
+  catalog = catalog.filter(c => !NO_STATS.includes(c.id));
   const was = old?.cards || {}, cards = {};
   for (const c of catalog) cards[c.id] = !was[c.id] ? { t: 0 } : was[c.id].v === CARDSTATS_V ? was[c.id] : { ...was[c.id], t: 0 };
   const hot = changedCards(catalog, changed), spell = c => String(c.id).startsWith('28');
