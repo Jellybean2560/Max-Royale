@@ -24,7 +24,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <title>Max Royale</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link crossorigin href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   /* The app's own icons, drawn in icons/build.py (never edit the font here), written as \uE0xx in
      scripts and &#xE0xx; in the page: e001 swords, e002 trophy, e003 coin, e004 search, e005 medal, e006 starI, e007 cards, e008 shield, e009 copy, e00a crown, e00b globe, e00c drop, e00d target, e00e calc, e00f up, e010 down, e011 refresh, e012 trend, e013 fall, e014 flag, e015 scales, e016 bolt, e017 person, e018 helmet, e019 calendar, e01a boat, e01b burst, e01c pause, e01d warn, e01e bars, e01f link, e020 key, e021 pair, e022 plus, e023 puzzle, e024 gem, e025 flame, e026 castle, e027 clock, e028 hourglass, e029 pad, e02a people, e02b reset, e02c cloud, e02d folder, e02e share, e02f gear, e030 trash, e031 moon, e032 sun, e033 arrow, e034 save, e035 road, e036 layers, e037 check, e038 lock, e039 unlock, e03a pencil, e03b ticket, e03c bug, e03d swap, e03e box, e03f wrench, e040 zz, e041 compass, e042 rocket, e043 versus, e044 skull, e045 signal, e046 dot, e047 tower, e048 image, e049 chest, e04a card. Not in <option>, alert() or title texts: those use the phone's font */
@@ -417,9 +417,10 @@
      when it's really slow — an image still loading after 150 ms gets the tile, and
      only those fade (.ld-fade) — so art stored on the device appears instantly,
      without a flash, when flicking through tabs. .ld / .ld-fade are set by the
-     image load listener in the script. */
-  img[loading="lazy"]:not(.ld) { color: transparent; animation: img-wait 1ms .15s forwards; }
-  @keyframes img-wait { to { background-color: var(--surface2); border-radius: 6px; } }
+     image load listener in the script, .img-wait by one timer for all of them: an
+     animation per image took half the time of opening a long list. */
+  img[loading="lazy"]:not(.ld) { color: transparent; }
+  img.img-wait:not(.ld) { background-color: var(--surface2); border-radius: 6px; }
   img.ld-fade { animation: img-in .18s ease-out; }
   @keyframes img-in { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { img.ld-fade { animation: none; } }
@@ -1683,6 +1684,7 @@ function linkView() {
 }
 // inModal: the link stays in the open profile (another tab of it)
 function goLink(inModal = false) {
+  fillTabs();
   if (_linking) return;  // one link calling another is one step
   _linking = true;
   setTimeout(() => { _linking = false; });
@@ -1844,6 +1846,7 @@ function swipeBlocked(el, root) {
 }
 
 function switchTab(name) {
+  fillTabs();
   // Panes are shown with inline display, not the `active` class. Scoped to
   // [data-tab] — the friend modal's buttons are .tab-btn too (with data-ftab).
   document.querySelectorAll('#player-result .tab-pane').forEach(p => {
@@ -3678,10 +3681,10 @@ async function autoRefreshProfile() {
   try { await loadPlayer(tag, { quiet: true }); } finally { _autoRefreshing = false; }
 }
 
-function renderProfileFromCache(cached) {
+function renderProfileFromCache(cached, late = false) {
   recordHistory(cached.data, cached.battles, cached.savedAt);
   window._currentProfile = { data: cached.data, battles: cached.battles, savedAt: cached.savedAt };
-  renderProfile(cached.data, cached.battles);
+  renderProfile(cached.data, cached.battles, late);
   recordCoPlayers(cached.data.tag, cached.battles);
   _playerCardsById = {};
   [...(cached.data.cards || []), ...(cached.data.supportCards || [])].forEach(c => { _playerCardsById[c.id] = c; });
@@ -3740,8 +3743,21 @@ function profileFactsHTML(data, extra = '') {
   ].filter(Boolean).map(t => `<span>${t}</span>`).join('');
 }
 
-function renderProfile(data, battles) {
+// At startup the three heaviest tabs are built right after the first paint (or as soon
+// as one is needed), so the profile shows sooner
+let _lateTabs = null;
+function fillTabs() {
+  if (!_lateTabs) return;
+  const { data, battles } = _lateTabs;
+  _lateTabs = null;
+  document.getElementById('tab-battles').innerHTML = renderBattles(battles, data);
+  document.getElementById('tab-decks').innerHTML = renderDeckBuilder(battles, data);
+  document.getElementById('tab-account').innerHTML = accountStatsHTML(data, battles, 'p');
+}
+const afterPaint = () => new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 300); });
+function renderProfile(data, battles, late = false) {
   const el = document.getElementById('player-result');
+  _lateTabs = late ? { data, battles } : null;
 
 
   const leagueEmoji = [...Array(9).fill('\ue005'), '\ue024', '\ue024', '\ue024', '\ue00a'];
@@ -3786,10 +3802,10 @@ function renderProfile(data, battles) {
     <div id="tab-evolutions" class="tab-pane" style="display:none">${renderCollectPane('evo', data)}</div>
     <div id="tab-heroes" class="tab-pane" style="display:none">${renderCollectPane('hero', data)}</div>
     <div id="tab-towerTroops" class="tab-pane" style="display:none">${renderTowerTroopsPane(data)}</div>
-    <div id="tab-battles" class="tab-pane" style="display:none">${renderBattles(battles, data)}</div>
+    <div id="tab-battles" class="tab-pane" style="display:none">${late ? '' : renderBattles(battles, data)}</div>
     <div id="tab-badges" class="tab-pane" style="display:none">${renderBadgesPane(data)}</div>
-    <div id="tab-decks" class="tab-pane" style="display:none">${renderDeckBuilder(battles, data)}</div>
-    <div id="tab-account" class="tab-pane" style="display:none">${accountStatsHTML(data, battles, 'p')}</div>
+    <div id="tab-decks" class="tab-pane" style="display:none">${late ? '' : renderDeckBuilder(battles, data)}</div>
+    <div id="tab-account" class="tab-pane" style="display:none">${late ? '' : accountStatsHTML(data, battles, 'p')}</div>
   `;
   updateTabFade(el.querySelector('.tab-bar'));
   pinUnder('p', el.querySelector('.ph-sticky'), el);
@@ -11231,6 +11247,17 @@ async function loadMetaHistory() {
   redrawNewsBalance();
   refreshCardPage();
 }
+// A history day's decks and wins per card, its forms added up; kept, because every
+// card is looked up on every day
+const _trendDays = new WeakMap();
+function trendDay(d) {
+  let m = _trendDays.get(d);
+  if (!m) {
+    _trendDays.set(d, m = new Map());
+    for (const k in d[2]) { const id = parseInt(k, 10), x = m.get(id) || [0, 0]; x[0] += d[2][k]; x[1] += d[3]?.[k] || 0; m.set(id, x); }
+  }
+  return m;
+}
 function metaTrendsHTML(P, totals) {
   if (!_metaHist) { try { _metaHist = JSON.parse(localStorage.getItem(META_HISTORY_CACHE_KEY) || 'null'); } catch(e) {} }
   if (!_metaHist?.data || Date.now() - (_metaHist.savedAt || 0) > META_MAX_AGE_MS) setTimeout(loadMetaHistory, 0);
@@ -11240,9 +11267,8 @@ function metaTrendsHTML(P, totals) {
   if (days.length < 2) return `<div class="card">${head}<div style="font-size:12px;color:var(--muted)">Trend lines fill in one point a day${days.length ? ` — the first is from ${new Date(days[0][0]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}. Check back tomorrow.</div></div>`;
   // Share of decks per card id per day, forms added up — or its win rate, on the
   // days that have wins (saved from 28 Oct 2026)
-  const series = (id, mode = 'share') => days.filter(d => mode === 'share' || d[3]).map(([t, matches, cards, wins]) => {
-    let n = 0, w = 0;
-    for (const k in cards) if (parseInt(k, 10) === id) { n += cards[k]; w += wins?.[k] || 0; }
+  const series = (id, mode = 'share') => days.filter(d => mode === 'share' || d[3]).map(d => {
+    const [t, matches] = d, [n, w] = trendDay(d).get(id) || [0, 0];
     return [t, mode === 'share' ? n / (matches * 2) : w / Math.max(n, 1)];
   });
   const winDays = days.filter(d => d[3]).length;
@@ -11402,7 +11428,7 @@ function metaYouHTML(P) {
       .sort((a, b) => b.shared - a.shared || b.d.n - a.d.n)
       // the same eight cards with other evo/hero picks would repeat the same swap:
       // keep the most played version
-      .filter((x, i, all) => all.findIndex(y => y.d.names.slice().sort().join() === x.d.names.slice().sort().join()) === i)
+      .filter(oneEachDeck())
       .slice(0, 3);
     if (close.length) {
       const nameOf = id => metaCardOf(String(id)).name;
@@ -11588,6 +11614,8 @@ const META_FIT_MIN_GAMES = 20, META_FIT_SHOWN = 5;
 // summed over those cards' games in /counters. Decks need COUNTER_MIN_GAMES
 // against them; one per card set ──
 const COUNTER_PICK_CARDS = 5, COUNTER_MIN_GAMES = 30;
+// For a filter: only the first of the decks with the same eight cards
+const oneEachDeck = () => { const seen = new Set(); return x => { const k = x.d.names.slice().sort().join(); return !seen.has(k) && !!seen.add(k); }; };
 function counterPickHTML(P, data) {
   const head = `<div class="news-head over text-accent" role="heading" aria-level="3">Decks against your toughest cards</div>`;
   const mu = loadMatchups(data.tag)?.cards || {};
@@ -11607,7 +11635,7 @@ function counterPickHTML(P, data) {
     return { d: byKey[key], n, rate: n ? w / n : 0 };
   }).filter(x => x.d && x.n >= COUNTER_MIN_GAMES)
     .sort((a, b) => b.rate - a.rate || b.n - a.n)
-    .filter((x, i, all) => all.findIndex(y => y.d.names.slice().sort().join() === x.d.names.slice().sort().join()) === i)
+    .filter(oneEachDeck())
     .slice(0, META_FIT_SHOWN);
   const art = buildCardArtMap([]);
   const intro = `<div class="card" style="padding:10px 12px">
@@ -11688,7 +11716,7 @@ function deckFinisherBox(P) {
       return { d, gold, locked, missing };
     })
     .sort((a, b) => data ? a.locked - b.locked || a.missing.length - b.missing.length || a.gold - b.gold || b.d.rate - a.d.rate : b.d.rate - a.d.rate)
-    .filter((x, i, all) => all.findIndex(y => y.d.names.slice().sort().join() === x.d.names.slice().sort().join()) === i)
+    .filter(oneEachDeck())
     .slice(0, META_FIT_SHOWN);
   if (!fits.length) return chips + `<div class="empty-msg" style="margin-bottom:12px">No top deck with ${META_MIN_DECK_GAMES}+ games holds all of these cards — try fewer.</div>`;
   return chips + fits.map(({ d, gold, locked, missing }) => metaDeckItemHTML(d, P, [
@@ -11754,7 +11782,7 @@ function bestDecksForYouHTML(P, data, mine) {
       return { d, gold, avg: sum / 8, missing };
     })
     .sort((a, b) => a.missing.length - b.missing.length || a.gold - b.gold || b.d.rate - a.d.rate)
-    .filter((x, i, all) => all.findIndex(y => y.d.names.slice().sort().join() === x.d.names.slice().sort().join()) === i)
+    .filter(oneEachDeck())
     .slice(0, META_FIT_SHOWN);
   const head = `<div class="news-head over text-accent" role="heading" aria-level="3"><span>Best top decks for your cards${infoBtn(`Winning top-player decks (${META_FIT_MIN_GAMES}+ games) you've unlocked every card of, cheapest to bring to level ${target} first — your current deck's level.`)}</span></div>
     `;
@@ -13199,8 +13227,10 @@ if (_savedTag) {
   // in the background.
   const _cachedProfile = loadProfileCache(_savedTag);
   if (_cachedProfile) {
-    _startup = maybeLoadCards().then(() => {
-      renderProfileFromCache(_cachedProfile);
+    _startup = maybeLoadCards().then(async () => {
+      renderProfileFromCache(_cachedProfile, true);
+      await afterPaint();
+      fillTabs();
       if (isInstalledApp()) autoRefreshProfile();
     });
   } else if (isInstalledApp()) {
@@ -13238,13 +13268,17 @@ attachTabSwipe(document.getElementById('friend-modal-body'),
 // see download errors itself (see sw.js), so it drops that copy and the next
 // view fetches it again, e.g. evolution art Supercell published late.
 // load / error don't bubble, so listen in the capture phase.
+// 150 ms after new ones appear, the ones still loading get their placeholder tile
+let _imgTimer = 0;
+const markWaiting = () => { _imgTimer = 0; document.querySelectorAll('img[loading="lazy"]:not(.ld):not(.img-wait)').forEach(i => { if (!i.complete) i.classList.add('img-wait'); }); };
+new MutationObserver(() => { if (!_imgTimer) _imgTimer = setTimeout(markWaiting, 150); }).observe(document.body, { childList: true, subtree: true });
 const SW_IMG_HOSTS = /^https:\/\/(api-assets\.clashroyale\.com|raw\.githubusercontent\.com)\//;
 document.addEventListener('load', e => {
   const img = e.target;
   if (img.tagName !== 'IMG') return;
   // The placeholder tile only shows once an image has waited 150 ms (img-wait):
   // fade in just those, so stored images don't flash
-  const waited = img.loading === 'lazy' && getComputedStyle(img).backgroundColor !== 'rgba(0, 0, 0, 0)';
+  const waited = img.classList.contains('img-wait');
   img.classList.add('ld');
   if (waited) img.classList.add('ld-fade');
 }, true);

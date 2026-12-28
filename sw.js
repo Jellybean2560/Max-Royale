@@ -1,4 +1,4 @@
-const CACHE = 'max-royale-v7';
+const CACHE = 'max-royale-v8';
 const SHELL = ['./', 'icon.png', 'manifest.json'];
 
 // Card, evolution, hero and badge art lives on other hosts and is kept in its own
@@ -110,20 +110,40 @@ self.addEventListener('message', e => {
   })());
 });
 
-// Network-first for navigation so the user always gets the latest HTML.
+// Network-first for navigation so the user gets the latest HTML, but on a slow
+// connection the stored copy opens after SHELL_WAIT_MS: the new version is still
+// stored when it arrives and shows the next time.
 // Use cache: 'no-cache' to bypass the GitHub Pages CDN HTTP cache as well.
+const SHELL_WAIT_MS = 1000;
+async function shellResponse(e) {
+  const req = e.request, url = new URL(req.url), home = new URL('./', self.registration.scope).href;
+  // The app's own page, whatever ?player= or ?screen= it was opened with, is one copy
+  const key = url.origin + url.pathname === home ? home : req;
+  const net = fetch(new Request(req, { cache: 'no-cache' }));
+  e.waitUntil(net.then(resp => resp.ok && storeShell(key, resp.clone())).catch(() => {}));
+  const first = await Promise.race([net.catch(() => null), new Promise(r => setTimeout(r, SHELL_WAIT_MS))]);
+  // Too slow, offline or a server error: the stored copy
+  if (first?.ok) return first;
+  const c = await caches.open(CACHE);
+  return (await c.match(key)) || (first === undefined ? net.catch(() => c.match(home)) : (await c.match(home)) || net);
+}
+const storeShell = async (key, resp) => (await caches.open(CACHE)).put(key, resp);
+// Google's fonts: the stylesheet holds up the first paint, so the stored copy goes
+// first and is refreshed behind it; a font file never changes at its address
+async function fontResponse(e) {
+  const c = await caches.open(CACHE), hit = await c.match(e.request);
+  if (hit && e.request.url.includes('gstatic')) return hit;
+  const net = fetch(e.request).then(async resp => { if (resp.ok) await c.put(e.request, resp.clone()).catch(() => {}); return resp; });
+  e.waitUntil(net.catch(() => {}));
+  return hit || net;
+}
 self.addEventListener('fetch', e => {
   const req = e.request;
   const isNav = req.mode === 'navigate' ||
                 (req.method === 'GET' && req.headers.get('accept')?.includes('text/html'));
-  if (isNav) {
-    e.respondWith(
-      fetch(new Request(req, { cache: 'no-cache' })).then(resp => {
-        const copy = resp.clone();
-        caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
-        return resp;
-      }).catch(() => caches.match(req).then(r => r || caches.match('./')))
-    );
+  if (isNav) { e.respondWith(shellResponse(e)); return; }
+  if (req.method === 'GET' && /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(req.url)) {
+    e.respondWith(fontResponse(e).catch(() => fetch(req)));
     return;
   }
   if (req.method === 'GET' && req.destination === 'image' && req.mode === 'no-cors'

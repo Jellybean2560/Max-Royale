@@ -14,7 +14,7 @@ A standalone single-file web app (`index.html`) for Clash Royale players. It rep
 - Themes: dark (the `:root` variables) and light (`:root[data-theme="light"]`, and under `prefers-color-scheme: light` unless `data-theme="dark"`). Auto / Light / Dark in the Accounts menu (`setTheme()`, `cr_theme`, set before first paint by the script in `<head>`). The phone's status / navigation bars follow the theme's `--bg` (`setBarColor()`; the manifest's `theme_color` is the dark one). Use the variables (incl. `--badge-*` backgrounds) — a hardcoded dark colour breaks the light theme
 - No npm, no framework, no build step
 - API calls go through a **Cloudflare Worker** (`https://quiet-frost-f9f0.jellevandenwouwer.workers.dev`) that holds the Clash Royale API key server-side and adds CORS headers. The browser sends **no** auth header and needs no key.
-- Installable PWA — `manifest.json` (with `shortcuts`: long-press the icon for Meta / Upgrade / Friends / Clan, opened as `?screen=<name>` by `takeStartScreen()`) + `sw.js` (shell cache `max-royale-v7`, bump to force a shell refresh; card art in `max-royale-img-v1`, which survives app updates — see *Image cache*)
+- Installable PWA — `manifest.json` (with `shortcuts`: long-press the icon for Meta / Upgrade / Friends / Clan, opened as `?screen=<name>` by `takeStartScreen()`) + `sw.js` (shell cache `max-royale-v8`, the Google fonts in it too, bump to force a shell refresh; card art in `max-royale-img-v1`, which survives app updates — see *Image cache*)
 - GitHub Actions workflow (`.github/workflows/deploy.yml`) auto-deploys to GitHub Pages on every push to `main`
 
 ---
@@ -432,7 +432,14 @@ Card / evo / hero art (`api-assets.clashroyale.com`) and badge art (`raw.githubu
 - **Changed art:** new art at a new URL is just a new entry (the catalog's background revalidation brings the new URL in). Art replaced at the *same* URL is caught by a background re-check every `IMG_RECHECK_MS` (3 days), using `cache: 'no-cache'` so the server can answer 304 cheaply.
 - **Bookkeeping:** `./__img-meta` in the same cache holds `{ url: { fetched, used } }`. Entries unused for 60 days, or beyond 1000, are pruned.
 - **Opaque responses:** those hosts send no CORS headers, so the worker can't see a 404. The page's capture-phase `error` listener posts `img-broken` and the worker deletes that copy, so missing art (e.g. a new evo) is fetched again on the next view. Keep that listener.
-- The page also asks for `navigator.storage.persist()`. A lazy image still loading after 150 ms shows a placeholder tile and fades in when it arrives (`.ld-fade`, decided by a capture-phase `load` listener); images that load faster, i.e. stored ones, just appear. Fading every image made tab switches flash — don't go back to that.
+- The page also asks for `navigator.storage.persist()`. A lazy image still loading after 150 ms shows a placeholder tile (`.img-wait`, set by one timer for all of them, `markWaiting()`) and fades in when it arrives (`.ld-fade`, decided by a capture-phase `load` listener); images that load faster, i.e. stored ones, just appear. Fading every image made tab switches flash, and an animation per image took half the time of opening a long list — don't go back to either.
+
+## Speed (28 Dec 2026)
+Measured in headless Chrome at a quarter of the PC's speed with a full account (40 friends): opening the Battles tab in someone's profile, Meta's Stats and You take about half the time or less of before. What to keep:
+- **Opening:** `sw.js` gives the page a second (`SHELL_WAIT_MS`) to arrive, then opens the stored copy; the new version is stored behind it and shows the next time. Before, a slow connection kept the screen empty. The fonts' stylesheet comes from the cache first, because it holds up the first paint.
+- At startup Battles, Decks and Account are built right after the first paint (`fillTabs()`, `_lateTabs`; also called by `switchTab()` and `goLink()`, so nothing sees them empty).
+- No `getComputedStyle` or animation per image; no lookup over all days or decks inside a loop (`trendDay()`, `oneEachDeck()`).
+- `content-visibility: auto` on list items would be faster still, but its guessed heights move the scroll position on a redraw, so it was left out.
 
 ## Known limitations / things to be aware of
 - The Clash Royale API only returns the last **~25–30 battles**. Deck stats work around this by accumulating history in `localStorage` (not retroactive — it only counts battles seen since the feature shipped).
@@ -621,3 +628,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 147. The Tower Troops row in the Upgrade Planner and in Compare's Road to Level folds out to each troop
 148. Tower troops in Budget, Cheapest upgrades and the upgrade-ready note; the cheapest way to the next King Tower level in the Library and in Budget
 149. Upgrade Planner: tower troops fold out by rarity; goals for tower troops and the cheapest cards under a King Tower goal
+150. Speed: the app opens from the stored copy when the connection is slow, heavy tabs and Meta's Stats / You open about twice as fast
