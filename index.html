@@ -7232,7 +7232,7 @@ LISTS.badge = {
         && (!text || humanizeBadgeName(b.name).toLowerCase().includes(text) || b.name.toLowerCase().includes(text)))
       .sort(f.sort === 'next' ? (a, b) => (badgeNextShare(b) - badgeNextShare(a)) || _badgeCompare(a, b) : _badgeCompare);
   },
-  draw: (scope, list) => badgeTilesHTML(list),
+  draw: (scope, list) => badgeTilesHTML(list, scope),
   all: list => `${list.filter(b => b.earned).length} / ${list.length} unlocked · ${list.filter(b => b.atMax).length} maxed`,
 };
 
@@ -7549,7 +7549,7 @@ window.badgeImgFallback = function(el) {
   el.replaceWith(d);
 };
 
-function badgeTilesHTML(list) {
+function badgeTilesHTML(list, scope) {
   if (!list.length) return '<div class="empty-msg">No badges match this filter.</div>';
   return `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
     ${list.map(b => {
@@ -7568,7 +7568,7 @@ function badgeTilesHTML(list) {
       const showBar = b.isMastery ? !b.atMax : !!b.target;
       const nearly = pct >= 90 && showBar;
       return `
-        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:3px;padding:7px 4px;${b.earned ? '' : 'opacity:0.35;filter:grayscale(1)'}">
+        <div ${b.isMastery && b.cardId != null ? `role="button" tabindex="0" aria-label="${esc(b.name)}: mastery tasks" onclick="showTasks(event,${b.cardId},'${scope}')" onkeydown="if(event.key==='Enter')this.click()" ` : ''}style="${b.isMastery && b.cardId != null ? 'cursor:pointer;' : ''}display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--surface2);border-radius:3px;padding:7px 4px;${b.earned ? '' : 'opacity:0.35;filter:grayscale(1)'}">
           ${b.icon
             ? `<img src="${b.icon}" ${b.fallbackIcon ? `data-fallback="${esc(b.fallbackIcon)}"` : ''} alt="${esc(b.name)}" style="width:56px;height:56px;object-fit:contain" loading="lazy" decoding="async" onerror="badgeImgFallback(this)">`
             : `<div style="width:56px;height:56px"></div>`}
@@ -9716,16 +9716,33 @@ const MASTERY_TASKS = {
 const MT_GOLD = [4000, 6000, 15000], MT_PAGE = 30;
 const mtNum = n => n >= 10000 && n % 1000 === 0 ? `${fmtNum(n / 1000)}k` : fmtNum(n);
 const mtOpens = (rarity, i) => (rarity === 'champion' ? [12, 13] : [7, 10, 14])[i];  // card level a task opens at
-// [{ c: card, tasks: [[name, what, numbers]], b: its mastery badge, lv: the player's level of it }]
-function masteryItems() {
-  const data = window._currentProfile?.data, mine = new Map((data?.cards || []).map(c => [c.id, c]));
+// [{ c: card, tasks: [[name, what, numbers]], b: its mastery badge, lv: the player's level of it }]; a new card
+// has no tasks until they're added here
+const NO_TASKS = 'Tasks not added yet';
+function masteryItems(data = window._currentProfile?.data) {
+  const mine = new Map((data?.cards || []).map(c => [c.id, c]));
   const badges = new Map((data ? buildBadgeEntries(data.badges) : []).filter(b => b.isMastery && b.cardId != null).map(b => [b.cardId, b]));
-  return allCards.filter(c => MASTERY_TASKS[c.name]).map(c => {
-    const t = MASTERY_TASKS[c.name], own = mine.get(c.id), rarity = (c.rarity || '').toLowerCase();
+  return allCards.map(c => {
+    const t = MASTERY_TASKS[c.name] || [], own = mine.get(c.id), rarity = (c.rarity || '').toLowerCase();
     return { c, rarity, b: badges.get(c.id), lv: own ? toDisplayLevel(rarity, own.level) : 0,
       tasks: Array.from({ length: t.length / 4 }, (_, i) => [...MT_KINDS[t[i * 4]], t.slice(i * 4 + 1, i * 4 + 4)]) };
   });
 }
+const taskLinesHTML = ({ rarity, lv, tasks }, gold) => tasks.map(([name, what, n], i) => `<span class="mt-t"><span>${esc(name)}</span><b>${n.map(mtNum).join(' / ')}</b><small>${esc(what)}${gold ? ` · ${fmtNum(MT_GOLD[i])} gold a level` : ''}${lv && lv < mtOpens(rarity, i) ? ` · <em>opens at level ${mtOpens(rarity, i)}</em>` : ''}</small></span>`).join('') || `<span class="mt-t"><small>${NO_TASKS}</small></span>`;
+const taskCount = ({ b, tasks }) => !b ? '' : `<b${b.atMax && tasks.length ? ' class="max"' : ''}>${!b.earned ? 'Not started' : tasks.length ? `${b.masteryDone} / ${b.masteryTotal}` : `${b.masteryDone} done`}</b>`;
+// A mastery badge's tasks, on a tap (Badges tab, profile and modal)
+window.showTasks = function(ev, id, scope) {
+  ev.stopPropagation();
+  const from = ev.currentTarget, again = _linkPop?._from === from, x = masteryItems(statPlayer(scope)).find(x => x.c.id === id);
+  closeLinkMenu();
+  if (again || !x) return;
+  const el = document.createElement('div');
+  el.className = 'link-pop inf-pop mt';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<span class="mt-h">${esc(x.c.name)}${taskCount(x)}</span>${taskLinesHTML(x, true)}`;
+  el._from = from;
+  placeLinkPop(el, from);
+};
 LISTS.mastery = {
   word: 'card',
   none: () => ({ state: '', set: '', rarity: '', sort: 'near' }),
@@ -9736,7 +9753,7 @@ LISTS.mastery = {
     ['Rarity', 'rarity', { '': 'All', common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', champion: 'Champion' }],
   ],
   filter(scope, f) {
-    const q = f.q.toLowerCase().trim(), near = x => !x.b ? 0 : x.b.atMax ? -1 : x.b.earned ? 1 + x.b.masteryDone / x.b.masteryTotal : 0;
+    const q = f.q.toLowerCase().trim(), near = x => !x.tasks.length ? 9 : !x.b ? 0 : x.b.atMax ? -1 : x.b.earned ? 1 + x.b.masteryDone / x.b.masteryTotal : 0;
     return masteryItems().filter(x => (!f.set || x.tasks.length === +f.set) && (!f.rarity || x.rarity === f.rarity)
       && (!f.state || !x.b || (f.state === 'max' ? x.b.atMax : f.state === 'none' ? !x.b.earned : x.b.earned && !x.b.atMax))
       && (!q || x.c.name.toLowerCase().includes(q) || x.tasks.some(t => t[0].toLowerCase().includes(q) || t[1].toLowerCase().includes(q))))
@@ -9745,10 +9762,10 @@ LISTS.mastery = {
   draw(scope, list, st) {
     const now = [st.q, st.state, st.set, st.rarity, st.sort].join('|');
     if (st.at !== now || !st.shown) { st.at = now; st.shown = MT_PAGE; }
-    return `<div class="mt">${list.slice(0, st.shown).map(({ c, rarity, b, lv, tasks }) => `<button data-card="${esc(c.name)}"><img src="${c.iconUrls?.medium || ''}" alt="" loading="lazy" decoding="async"><span class="mt-b"><span class="mt-h">${esc(c.name)}${b ? `<b${b.atMax ? ' class="max"' : ''}>${b.earned ? `${b.masteryDone} / ${b.masteryTotal}` : 'Not started'}</b>` : ''}</span>${tasks.map(([name, what, n], i) => `<span class="mt-t"><span>${esc(name)}</span><b>${n.map(mtNum).join(' / ')}</b><small>${esc(what)}${lv && lv < mtOpens(rarity, i) ? ` · <em>opens at level ${mtOpens(rarity, i)}</em>` : ''}</small></span>`).join('')}</span></button>`).join('')}</div>
+    return `<div class="mt">${list.slice(0, st.shown).map(x => `<button data-card="${esc(x.c.name)}"><img src="${x.c.iconUrls?.medium || ''}" alt="" loading="lazy" decoding="async"><span class="mt-b"><span class="mt-h">${esc(x.c.name)}${taskCount(x)}</span>${taskLinesHTML(x)}</span></button>`).join('')}</div>
       ${list.length > st.shown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" onclick="moreMastery()">Show more (${list.length - st.shown})</button>` : ''}`;
   },
-  all: list => `<b style="color:var(--text)">${list.length}</b> cards${list.some(x => x.b) ? ` · ${list.filter(x => x.b?.atMax).length} finished` : ''}${infoBtn(`Win 3 battles with a card first; then its tasks open. Each task has three levels, with the numbers one after the other.<br><br><b>Gold per level</b><br>First task: ${fmtNum(MT_GOLD[0])}<br>Second task: ${fmtNum(MT_GOLD[1])}<br>Third task: ${fmtNum(MT_GOLD[2])}<br><br><b>Opens at card level</b><br>First ${mtOpens('', 0)}, second ${mtOpens('', 1)}, third ${mtOpens('', 2)}; a champion's first ${mtOpens('champion', 0)}, second ${mtOpens('champion', 1)}.<br><br>The game shares how many levels you've done of a card, not of which task.`)}`,
+  all: list => `<b style="color:var(--text)">${list.length}</b> cards${list.some(x => x.b) ? ` · ${list.filter(x => x.b?.atMax && x.tasks.length).length} finished` : ''}${infoBtn(`Win 3 battles with a card first; then its tasks open. Each task has three levels, with the numbers one after the other.<br><br><b>Gold per level</b><br>First task: ${fmtNum(MT_GOLD[0])}<br>Second task: ${fmtNum(MT_GOLD[1])}<br>Third task: ${fmtNum(MT_GOLD[2])}<br><br><b>Opens at card level</b><br>First ${mtOpens('', 0)}, second ${mtOpens('', 1)}, third ${mtOpens('', 2)}; a champion's first ${mtOpens('champion', 0)}, second ${mtOpens('champion', 1)}.<br><br>The game shares how many levels you've done of a card, not of which task.`)}`,
 };
 window.moreMastery = function() { listState('mastery', 'p').shown += MT_PAGE; redrawList('mastery', 'p'); };
 function renderMastery() {
