@@ -588,6 +588,13 @@
   .dcmp-l { position: relative; grid-column: 1 / -1; color: var(--muted); }
   .dcmp-l > span { display: inline-block; padding: 0 10px; background: var(--surface); }
   .dcmp-row .best { color: var(--green); font-weight: 700; }
+  .dcmp-pics { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 4px; }
+  .dcmp-pics img { width: 28px; height: 34px; object-fit: contain; }
+  .dcmp-pics > img { width: min(28px, calc((100% - 16px) / 5)); }  /* five fit beside each other on a narrow phone */
+  .dcmp-pics span { display: inline-flex; align-items: center; gap: 2px; }
+  .dcmp-top .deck-pick { margin-bottom: 6px; }
+  .dcmp-top .deck-pick .dp-label { font: 500 16px/1.2 'MR Icons', var(--fd); }
+  .dcmp-top .deck-pick.active { border-color: var(--accent); }
   .em { position: relative; min-width: 0; padding: 6px; border: none; border-radius: 3px; background: var(--surface); color: var(--text); cursor: pointer; }
   .em img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; opacity: 0; }
   .em img.fit { opacity: 1; }
@@ -4477,7 +4484,7 @@ window.setDeckUpMode = function(m) { _deckUpMode = m; renderDeckUpgradeScreen();
 // ── Deck compare: two decks side by side — the decks in use, your tracked decks
 // and saved decks — with elixir, archetype, your record, your levels and the gold
 // to bring each to the target, and top players' record with the exact deck ──
-let _deckCmp = [0, 1];
+let _deckCmp = [0, 1];  // the option's number, or 't:<deck key>' for a top deck
 // The button that shows the deck chosen, and the menu to choose from: decks as
 // pictures instead of card names cut short. slot: 'recent', or 0 / 1 in Compare
 let _deckPick = { opts: [], art: {} };
@@ -4508,6 +4515,52 @@ function deckCompareOptions(data, battles, decks, saved = true) {
   if (saved) loadSavedDecks().forEach(d => out.push({ label: `\ue006 ${savedDeckTitle(d)}`, cards: d.cards }));
   return out;
 }
+// The cards that can hit something in the air: by what the card or a unit that comes with it targets (an ability
+// doesn't count), and the damage spells that don't go over the ground. null while the stats aren't there
+function hitsAir(c) {
+  const rows = _cardStats?.data?.cards?.[c?.id]?.s;
+  if (!c || c.name === 'Mirror') return false;
+  if (statKind(c) === 'spell') return KILL_SPELLS.some(k => k.id === c.id && !k.ground);
+  if (!rows) return null;
+  let part = '';
+  return rows.some(x => { if (x.length < 2) part = x[0]; return x[0] === 'Targets' && /Air/.test(x[1]) && part !== 'Ability'; });
+}
+// What one cast of a spell does to a Crown Tower at a level, 0 when it can't (or isn't listed: Barbarian Barrel)
+function towerDamage(c, lv) {
+  const rows = _cardStats?.data?.cards?.[c?.id]?.s;
+  if (!rows || statKind(c) !== 'spell') return 0;
+  const row = rows.find(x => /^Crown Tower damage( per second| \(1 target\))?$/.test(x[0]));
+  if (!row) return 0;
+  const find = l => parseFloat((rows.find(x => x[0] === l)?.[1] || '').replace('x', ''));
+  const n = /per second/.test(row[0]) ? Math.floor(find('Duration')) : KILL_SPELLS.find(k => k.id === c.id)?.hits || find('Waves') || 1;
+  return statAt(row, rows, lv).v * n;
+}
+// Three top decks to put next to yours: those with its win condition (all of them, else one), else the ones
+// sharing most cards; the safest win rate first (the low end of its range)
+function topDecksLike(P, names, wincons, count) {
+  const safe = (a, b) => (b.rate - metaMargin(b.rate, b.n)) - (a.rate - metaMargin(a.rate, a.n));
+  const l = P.decks.filter(d => d.n >= CARD_PAGE_MIN_GAMES && d.names.some(n => !names.includes(n)));
+  for (const w of wincons.length ? [wincons, ...(wincons.length > 1 ? wincons.map(x => [x]) : [])] : []) {
+    const found = l.filter(d => w.every(x => d.names.includes(x)));
+    if (found.length) return { w, list: found.sort(safe).slice(0, count) };
+  }
+  const same = d => d.names.filter(n => names.includes(n)).length;
+  return { w: null, list: l.sort((a, b) => same(b) - same(a) || safe(a, b)).slice(0, count) };
+}
+window.pickTopDeck = function(k, key) {
+  _deckCmp[k] = 't:' + key;
+  renderDeckUpgradeScreen();
+  document.getElementById('content').scrollTop = 0;
+};
+// The top decks and card stats Compare needs, fetched when they're due (asked at most every 5 minutes)
+let _cmpAsked = 0;
+async function loadDeckCmp() {
+  if (Date.now() - _cmpAsked < 5 * 60e3) return;
+  _cmpAsked = Date.now();
+  const was = [_meta?.data, _cardStats?.data];
+  await Promise.all([loadMeta(), loadCardStats()]);
+  if ((_meta?.data !== was[0] || _cardStats?.data !== was[1]) && currentScreen === 'deckup' && _deckUpMode === 'compare' && !document.querySelector('.tab-menu')) renderDeckUpgradeScreen();
+}
 // Elixir cycle: what a deck's four cheapest cards cost together, null while a cost is unknown. The Mirror has none
 // of its own (one more than the card before it), so it doesn't count
 function deckCycle(names) {
@@ -4518,15 +4571,24 @@ const CYCLE_INFO = 'Cycle: what the four cheapest cards cost together. The lower
 function deckCompareHTML(data, battles, decks, tracked) {
   const opts = deckCompareOptions(data, battles, decks);
   if (opts.length < 2) return '<div class="empty-msg">Needs two decks — play a few, or save some with ☆ in the Decks tab or on the Meta screen.</div>';
-  _deckCmp = _deckCmp.map((x, i) => x < opts.length ? x : i);
   if (!_meta) { try { _meta = JSON.parse(localStorage.getItem(META_CACHE_KEY) || 'null'); } catch(e) {} }
+  if (!_cardStats) { try { _cardStats = JSON.parse(localStorage.getItem(CARDSTATS_KEY) || 'null'); } catch(e) {} }
+  loadDeckCmp();
   const P = _meta?.data ? metaParsed(_meta.data) : null;
+  // A top deck picked below stands at the end of the choices while it's compared
+  const at = _deckCmp.map((x, i) => {
+    if (typeof x !== 'string') return x < opts.length ? x : i;
+    const d = P?.decks.find(d => 't:' + d.key === x);
+    if (!d) return i;
+    return opts.push({ label: `Top deck #${P.decks.indexOf(d) + 1}`, cards: d.cards.map(c => ({ name: c.name, form: c.form })), top: d }) - 1;
+  });
+  _deckCmp = _deckCmp.map((x, i) => opts[at[i]].top ? x : at[i]);
   const history = buildDeckMapFromBattles(battles, data.tag);
   const owned = Object.fromEntries((data.cards || []).map(c => [c.name, c]));
   const byName = Object.fromEntries(allCards.map(c => [c.name, c]));
   const art = buildCardArtMap(battles);
   const info = [0, 1].map(k => {
-    const o = opts[_deckCmp[k]], names = o.cards.map(c => c.name);
+    const o = opts[at[k]], names = o.cards.map(c => c.name);
     const costs = names.map(n => byName[n]?.elixirCost).filter(x => x != null);
     const levels = names.map(n => owned[n]).filter(Boolean).map(cardDisplayLevel);
     const gold = names.reduce((sum, n) => {
@@ -4536,12 +4598,15 @@ function deckCompareHTML(data, battles, decks, tracked) {
     }, 0);
     const mine = history[o.cards.map(c => c.form ? `${c.name}[${c.form}]` : c.name).sort().join('|')];
     const metaKey = o.cards.map(c => { const id = byName[c.name]?.id; return id == null ? null : id + (c.form === 'evo' ? 'e' : c.form === 'hero' ? 'h' : ''); });
-    const exact = P && !metaKey.includes(null) ? P.decks.find(d => d.key === metaKey.slice().sort().join(',')) : null;
-    return { o, names, elixir: costs.length === 8 ? costs.reduce((a, b) => a + b, 0) / 8 : null, cycle: deckCycle(names),
+    const exact = o.top || (P && !metaKey.includes(null) ? P.decks.find(d => d.key === metaKey.slice().sort().join(',')) : null);
+    const kinds = names.map(n => byName[n] && statKind(byName[n]));
+    const air = names.map(n => byName[n]).map(c => [c, hitsAir(c)]);
+    const tower = names.map(n => byName[n]).map(c => ({ c, v: c ? towerDamage(c, statOwn(c, 'p') || Math.max(11, MIN_LEVEL[(c.rarity || 'common').toLowerCase()] || 1)) : 0 })).filter(x => x.v);
+    return { o, names, kinds, air: air.some(x => x[1] == null) ? null : air.filter(x => x[1]).map(x => x[0]), tower, elixir: costs.length === 8 ? costs.reduce((a, b) => a + b, 0) / 8 : null, cycle: deckCycle(names),
       wincons: META_WIN_CONS.filter(w => names.includes(w)), avgLv: levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : null,
       locked: names.filter(n => !owned[n]), gold, mine, exact };
   });
-  const sel = k => deckPickBtnHTML(opts, _deckCmp[k], k, battles);
+  const sel = k => deckPickBtnHTML(opts, at[k], k, battles);
   const shared = info[0].names.filter(n => info[1].names.includes(n));
   // One row: label, then each deck's value; better marks the side that wins (1 = higher is better, -1 = lower)
   const row = (label, vals, nums, better) => {
@@ -4551,26 +4616,44 @@ function deckCompareHTML(data, battles, decks, tracked) {
     </div>`;
   };
   const rec = d => d ? `${d.wins}W ${d.losses}L${d.draws ? ` ${d.draws}D` : ''} · ${Math.round(d.wins / Math.max(d.wins + d.losses + d.draws, 1) * 100)}%` : '—';
+  const pic = c => `<img src="${c.iconUrls?.medium || ''}" alt="${esc(c.name)}" title="${esc(c.name)}" loading="lazy" decoding="async">`;
+  const kindN = x => [['troop', 'troop'], ['building', 'building'], ['spell', 'spell']].map(([k, l]) => { const n = x.kinds.filter(y => y === k).length; return `<span style="white-space:nowrap">${n} ${l}${n === 1 ? '' : 's'}${k === 'spell' ? '' : ','}</span>`; }).join(' ');
+  const stats = !!_cardStats?.data?.cards;
+  // Top decks like yours: one list when both decks have the same win condition. A tap puts one next to the
+  // deck it's like, in place of the other
+  const own = [0, 1].filter(k => !info[k].o.top), alike = own.length === 2 && info[0].wincons.join() === info[1].wincons.join() && info[0].wincons.length;
+  const tops = P && !P.season ? (alike ? [0] : own).map(k => {
+    const { w, list } = topDecksLike(P, info[k].names, info[k].wincons, alike || own.length < 2 ? 3 : 2);
+    return list.length ? `<div class="dcmp-top"><div class="card-h" style="margin:18px 0 6px">${w ? `Top decks with ${w.map(esc).join(' + ')}` : 'Closest top decks'}${infoBtn(`${w ? '' : `No win condition of this deck is in the top 300, so these are the decks sharing most cards with it. `}From the 300 decks the global top 1,000 play most, last 7 days, with ${CARD_PAGE_MIN_GAMES}+ games. The surest win rate stands first: 52% over thousands of games can say more than 57% over 200. Tap one to put it next to your deck.`)}</div>
+      <div style="font-size:14px;color:var(--muted);margin-bottom:8px">Tap one to compare it with ${esc(info[k].o.label.replace(/^[\ue000-\uf8ff]\s*/, ''))}</div>
+      ${list.map(d => { const on = _deckCmp[1 - k] === 't:' + d.key, lack = d.names.filter(n => !owned[n]).length; return `<button class="deck-pick${on ? ' active' : ''}" aria-pressed="${on}" aria-label="${esc(`Compare with ${d.names.join(', ')}`)}" onclick="pickTopDeck(${1 - k},'${d.key}')">
+        <span class="dp-label"><span><b class="${winCls(d.rate)}">${mPct(d.rate, 0)}</b> wins ${metaPm(d.rate, d.n)} · ${fmtNum(d.n)} games${lack ? ` · ${lack} not unlocked` : ''}</span></span><span class="fp-minis">${deckMinisHTML(d.cards, art)}</span></button>`; }).join('')}</div>` : '';
+  }).join('') : '';
+  // A top deck you compare with can be copied
+  const keep = info.map(x => x.o.top ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px;font-size:15px;padding:5px 4px;justify-content:center" onclick="copyDeckLink('${esc(x.names.join(', '))}',this)">\ue009 Copy Deck</button>` : '');
   const recN = d => d ? d.wins / Math.max(d.wins + d.losses + d.draws, 1) : null;
   return `<div class="dcmp">
     <div class="dcmp-decks">
       ${[0, 1].map(k => `<div style="min-width:0">${sel(k)}
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px">${info[k].o.cards.map(c => deckTileHTML(c.name, c.form, art[c.name], 'deck-list-tile')).join('')}</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px">${info[k].o.cards.map(c => deckTileHTML(c.name, c.form, art[c.name], 'deck-list-tile')).join('')}</div>${keep[k]}
       </div>`).join('')}
     </div>
     <div style="margin-top:10px">
       ${row('Avg elixir', info.map(x => x.elixir != null ? `\ue00c ${x.elixir.toFixed(1)}` : '—'), info.map(x => x.elixir), -1)}
       ${row(`Elixir cycle${infoBtn(CYCLE_INFO)}`, info.map(x => x.cycle ?? '—'), info.map(x => x.cycle), -1)}
       ${row('Archetype', info.map(x => x.wincons.length ? x.wincons.map(esc).join(' + ') : '<span class="text-muted">no win condition from the list</span>'))}
+      ${row('Cards', info.map(kindN))}
+      ${stats && info.every(x => x.air) ? row(`Can hit air${infoBtn('The cards that can hit flying troops, such as a Balloon or a Lava Hound: with their own attack, with a troop that comes with them, or as a spell. Few of them means the deck has a hard time against those. An ability isn\'t counted.')}`, info.map(x => x.air.length ? `<div class="dcmp-pics">${x.air.map(pic).join('')}</div>` : '<span class="text-red">none</span>'), info.map(x => x.air.length), 1) : ''}
+      ${stats ? row(`Spells on a tower${infoBtn('How much damage one cast of each spell does to a Crown Tower, at your level of the spell (11 if you don\'t have it): what you can finish a tower with. Spells that last count in full, Void as if nothing else is near. Not counted: troops that come with a spell (Goblin Barrel, Graveyard).')}`, info.map(x => x.tower.length ? `<div class="dcmp-pics">${x.tower.map(t => `<span>${pic(t.c)}${fmtNum(t.v)}</span>`).join('')}</div>` : '<span class="text-muted">none</span>'), info.map(x => x.tower.reduce((a, t) => a + t.v, 0)), 1) : ''}
       ${row('Your record', info.map(x => rec(x.mine)), info.map(x => x.mine && x.mine.wins + x.mine.losses + x.mine.draws >= 3 ? recN(x.mine) : null), 1)}
-      ${row('Top players', info.map(x => x.exact ? `${fmtNum(x.exact.n)} games · ${Math.round(x.exact.rate * 100)}%` : `<span class="text-muted">${P ? 'not in the top 300' : 'open Meta once'}</span>`), info.map(x => x.exact?.rate ?? null), 1)}
+      ${P && !info.some(x => x.exact) ? '' : row('Top players', info.map(x => x.exact ? `${fmtNum(x.exact.n)} games · ${Math.round(x.exact.rate * 100)}%` : `<span class="text-muted">${P ? 'not in the top 300' : 'no data yet'}</span>`), info.map(x => x.exact?.rate ?? null), 1)}
       ${row('Your avg level', info.map(x => x.avgLv != null ? x.avgLv.toFixed(1) : '—'), info.map(x => x.avgLv), 1)}
       ${row(`Gold to Lv ${_deckUpTarget}`, info.map(x => x.gold ? `${fmtNum(x.gold)} \ue003` : '<span class="text-green">at target ✓</span>'), info.map(x => x.gold), -1)}
       ${info.some(x => x.locked.length) ? row('Not unlocked', info.map(x => x.locked.length ? `<span class="text-red">${x.locked.map(esc).join(', ')}</span>` : '—')) : ''}
     </div></div>
-    <div style="font-size:12px;color:var(--muted);margin-top:8px">${shared.length ? `${shared.length} card${shared.length === 1 ? '' : 's'} in common: ${shared.map(esc).join(', ')}` : 'No cards in common.'} · green = the better side</div>`;
+    <div style="font-size:12px;color:var(--muted);margin-top:8px">${shared.length ? `${shared.length} card${shared.length === 1 ? '' : 's'} in common: ${shared.map(esc).join(', ')}` : 'No cards in common.'} · green = the better side</div>${tops}`;
 }
-window.setDeckCmp = function(k, v) { _deckCmp[k] = parseInt(v, 10) || 0; renderDeckUpgradeScreen(); };
+window.setDeckCmp = function(k, v) { const o = _deckPick.opts[v]; _deckCmp[k] = o?.top ? 't:' + o.top.key : parseInt(v, 10) || 0; renderDeckUpgradeScreen(); };
 window.setDeckUpRecent = function(idx) { _deckUpSelectedDeckIdx = parseInt(idx,10) || 0; renderDeckUpgradeScreen(); };
 window.setDeckUpTarget = function(v) { _deckUpTarget = parseInt(v,10) || MAX_LEVEL; renderDeckUpgradeScreen(); };
 
@@ -9613,7 +9696,7 @@ function statOf(c, k, form = '', per = false) {
   const units = rows => parseInt(rows.find(r => /^(Count|Waves)$/.test(r[0]))?.[1].replace('x', ''), 10) || (c.id === 28000023 ? 3 : 1);  // Void: three hits
   return c.elixirCost ? Math.round(parts.reduce((n, rows) => n + statIn(rows, k, spell) * units(rows), 0) / c.elixirCost) : 0;
 }
-const statKind = c => String(c.id).startsWith('159') ? 'tower' : /^28/.test(c.id) && !/Spirit/.test(c.name) ? 'spell' : /^27/.test(c.id) ? 'building' : 'troop';
+const statKind = c => String(c.id).startsWith('159') ? 'tower' : /^28/.test(c.id) && !/Spirit/.test(c.name) ? 'spell' : /^27/.test(c.id) && c.name !== 'Furnace' ? 'building' : 'troop';  // the Furnace walks since its rework
 const RANK_BY = { hp: 'Hitpoints', dmg: 'Damage', dps: 'Damage / sec', range: 'Range', speed: 'Hit speed' }, RK_PAGE = 40;
 const RANK_COST = { u2: ['Up to 2', c => c <= 2], u3: ['Up to 3', c => c <= 3], u4: ['Up to 4', c => c <= 4], o5: ['5 or more', c => c >= 5] };
 let _rankBy = 'hp', _rankPer = false;  // _rankPer: per elixir
