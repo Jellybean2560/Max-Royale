@@ -7114,7 +7114,8 @@ const MASTERY_THIRD_SET = new Set([
   'Battle Healer', 'Battle Ram', 'Dart Goblin', 'Earthquake', 'Flying Machine',
   'Hog Rider', 'Mini P.E.K.K.A', 'Musketeer', 'Valkyrie', 'Wizard',
   'Baby Dragon', 'Balloon', 'Bowler', 'P.E.K.K.A', 'Wall Breakers',
-  'Electro Wizard', 'Graveyard', 'Mega Knight', 'Princess', 'The Log'
+  'Electro Wizard', 'Graveyard', 'Mega Knight', 'Princess', 'The Log',
+  'Fisherman', 'Vines'  // seen above 6 on 28 Dec 2026, in 160 players' badges
 ].map(_normBadgeKey));
 
 function _masteryLevelsFor(cardName) {
@@ -7146,7 +7147,7 @@ function buildBadgeEntries(badges) {
     const isMastery = _isMasteryBadge(b.name);
     // Null when a mastery's card can't be resolved (a new card we don't know yet),
     // in which case we can't say how many levels it has.
-    const masteryTotal = isMastery && card ? _masteryLevelsFor(card.name) : null;
+    const masteryTotal = isMastery && card ? Math.max(_masteryLevelsFor(card.name), (b.level || 0) > 7 ? 9 : 0) : null;
     const masteryDone  = masteryTotal != null ? Math.max((b.level||0) - 1, 0) : 0;
     return {
       name: card ? card.name : b.name, // mastery badges read as the plain card name
