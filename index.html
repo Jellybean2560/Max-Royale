@@ -399,6 +399,7 @@
   /* ── Player / Clan lookup ── */
   .ph-head { margin-bottom: 12px; }
   .ph-name { background: none; border: none; padding: 0; color: var(--text); font-family: var(--fd); font-size: 22px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .ph-gear { flex-shrink: 0; font: 400 17px/1 var(--fd); color: var(--accent); }
   .ph-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .inf { position: relative; flex-shrink: 0; width: 19px; height: 19px; margin-left: 8px; padding: 0; vertical-align: 2px; border: 1px solid var(--muted); border-radius: 50%; background: none; color: var(--muted); font: 700 13px/1 'Inter', sans-serif; cursor: pointer; }
   .inf::after { content: ''; position: absolute; inset: -11px -12px; } /* a finger's room */
@@ -571,6 +572,13 @@
   .deco .em small { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .em.on { box-shadow: inset 0 0 0 2px var(--lime); }
   .em.on::after { content: '\e037'; position: absolute; right: 0; top: 0; width: 20px; height: 20px; background: var(--lime); color: var(--ink); font: 12px/20px 'MR Icons'; text-align: center; }
+  .can-do { list-style: none; display: grid; gap: 8px; font-size: 14px; line-height: 1.35; }
+  .can-do li { display: flex; gap: 10px; }
+  .can-do b { flex: none; width: 20px; text-align: center; font: 400 17px/1.15 var(--fd); color: var(--accent); }
+  #clan-view:has(#clan-found:not(:empty)) #clan-intro, #clan-view:has(#clan-result:not(:empty)) #clan-intro { display: none; }
+  .start-tip { margin: 10px 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+  .need-me { padding: 28px 12px; text-align: center; font-size: 14px; color: var(--muted); }
+  .need-me .btn { margin-top: 14px; }
   .fan-note { margin-top: 14px; font-size: 11px; line-height: 1.5; color: var(--muted); }
   .fan-note a { color: inherit; }
   .kc-res { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 6px; font-size: 13px; color: var(--muted); }
@@ -589,7 +597,7 @@
   .cs-sec { padding-left: 8px; border-left: 3px solid var(--accent); margin-top: 14px; }
   /* Accounts and settings: a box in the middle over a dark page */
   .acc-back { background: rgba(0,0,0,0.82); }
-  #saved-accounts, #stat-box { position: absolute; inset: 0; margin: auto; width: min(420px, calc(100vw - 24px)); height: fit-content; max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 16px 16px; background: var(--surface); }
+  #saved-accounts, #stat-box, #find-box { position: absolute; inset: 0; margin: auto; width: min(420px, calc(100vw - 24px)); height: fit-content; max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 16px 16px; background: var(--surface); }
   .acc-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 12px 0 8px; background: var(--surface); }
   #saved-accounts section + section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
   #saved-accounts h4 { margin-bottom: 8px; font: 700 19px/1.2 var(--fd); }
@@ -826,21 +834,29 @@
       <!-- Shown only while no profile is on screen: first run, or after a failed
            lookup. Once a profile loads, the tag lives in the Accounts menu. -->
       <div id="lookup-start">
-        <div style="text-align:center;padding:36px 0 22px">
-          <img src="icon.png" alt="Max Royale" style="width:96px;height:96px;margin-bottom:16px">
+        <div style="text-align:center;padding:14px 0 14px">
+          <img src="icon.png" alt="" style="width:72px;height:72px;margin-bottom:8px">
           <div style="font-family:var(--fd);font-size:34px;font-weight:700;color:var(--accent);letter-spacing:1px">Max Royale</div>
-          <div style="font-size:13px;color:var(--muted);margin-top:6px">Enter a player tag to get started</div>
+          <div style="font-size:14px;color:var(--muted);margin-top:4px">Your Clash Royale account, worked out</div>
         </div>
+        <ul class="can-do" style="margin-bottom:16px">
+          <li><b>&#xE00F;</b><span>Which cards to upgrade next, and what it costs</span></li>
+          <li><b>&#xE001;</b><span>Your battles, decks and win rates, kept over time</span></li>
+          <li><b>&#xE01E;</b><span>What the top 1,000 players use and win with</span></li>
+          <li><b>&#xE02A;</b><span>Your clan, the River Race and your friends</span></li>
+        </ul>
         <div class="card">
           <div class="field" style="margin-bottom:0">
-            <label>Player Tag</label>
+            <label for="player-tag">Your player tag</label>
             <div class="flex-row">
               <input type="text" id="player-tag" placeholder="#ABC123" style="flex:1" onkeydown="if(event.key==='Enter')loadPlayer()">
               <button class="btn btn-primary" onclick="loadPlayer()">Search</button>
             </div>
           </div>
+          <p class="start-tip">In Clash Royale, tap your name on the main screen: the tag is the code with # under it.</p>
+          <button class="btn btn-secondary" style="width:100%" onclick="openFindMe()">&#xE02A; I don't know my tag</button>
           <div id="start-accounts"></div>
-          <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-secondary btn-sm" onclick="syncEnterCode()">&#xE02C; Use a sync code</button><button class="btn btn-secondary btn-sm" onclick="document.getElementById('backup-file').click()">&#xE02D; Restore a backup</button></div>
+          <button class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="toggleAccountsMenu(event)">&#xE02F; Settings, sync and backup</button>
           <p class="fan-note">This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: <a href="https://supercell.com/en/fan-content-policy/" target="_blank" rel="noopener">www.supercell.com/fan-content-policy</a>.</p>
         </div>
       </div>
@@ -868,6 +884,7 @@
         </div>
       </div>
       <div id="clan-found"></div>
+      <div id="clan-intro" class="card"></div>
       <div id="clan-result"></div>
       </div>
       <div id="rank-view" style="display:none">
@@ -1536,7 +1553,7 @@ function goTo(name) {
   if (name === 'deckup') renderDeckUpgradeScreen();
   if (name === 'meta') renderMetaScreen();
   if (name === 'news') openNews();
-  if (name === 'clan') refreshClanIfStale();
+  if (name === 'clan') { drawClanIntro(); refreshClanIfStale(); }
   sc.scrollTop = _screenScroll[name] || 0;
 }
 
@@ -1747,7 +1764,7 @@ async function backToPlace(p) {
     if (_tournTag !== c.tourn || el('tourn-result').innerHTML !== c.tournHTML) { _tournTag = c.tourn; el('tourn-result').innerHTML = c.tournHTML; }
     if (c.data && (c.tag !== _clanTag || !el('clan-tabs'))) { _clanTag = c.tag; _clanTab = c.tab; renderClan(c.data); wait = clanTab(c.tab); }
     else if (c.data && c.tab !== _clanTab) wait = clanTab(c.tab);
-    else if (!c.data) { _clanShown = null; _clanTag = ''; el('clan-result').innerHTML = ''; }
+    else if (!c.data && (!_profileClanTag || _clanTag !== _profileClanTag)) { _clanShown = null; _clanTag = ''; el('clan-result').innerHTML = ''; }
     _clanSearchOpen = c.search;
     setClanView(c.view);
     el('clan-found').innerHTML = c.found;
@@ -1913,7 +1930,10 @@ async function apiGet(path) {
 }
 // A lookup's error in words: a 404 means the tag doesn't exist, anything else
 // (no connection, API down) says so instead of blaming the tag
+// Letters a tag never has: somebody typed a name
+const notATag = raw => /[^0289PYLQGRJCUV]/.test(normalizeTag(raw));
 function lookupErrorText(e, what, tag) {
+  if (e.status === 404 && what === 'player' && notATag(tag)) return `“${String(tag).trim()}” isn't a player tag. The game only finds players by their tag, not by name.`;
   return e.status === 404 ? `No ${what} found with tag ${normalizeTag(tag)}. Check the tag and try again.` : e.message;
 }
 
@@ -2270,6 +2290,7 @@ function renderSavedAccounts() {
         <input type="text" id="account-tag-input" placeholder="Add or look up #TAG" aria-label="Add an account or look up a player" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter')menuLookup()">
         <button class="btn btn-primary btn-sm" onclick="menuLookup()">Go</button>
       </div>
+      <button class="acc-edit" onclick="openFindMe()">\ue02a Find a player through their clan</button>
       ${list.length ? `<button class="acc-edit" onclick="toggleAccountsEdit(event)">${_accountsEditMode ? 'Done' : '\ue03a Edit accounts'}</button>` : ''}`)}
     ${shown ? sec('Share profile', esc(shown.name), `
       <div class="flex-row">
@@ -2612,6 +2633,67 @@ window.menuLookup = function() {
   closeTabMenu();
   loadPlayer(tag);
 };
+// ── Your tag through your clan: the API finds clans by name, not players. A box like
+// Accounts & settings: the clan's name → the clan → its members; a tap loads that profile ──
+let _findSeq = 0, _findMembers = null;
+window.openFindMe = function() {
+  const swap = !!_tabMenu;  // from the Accounts box: takes its place, history entry included
+  removeTabMenu();
+  const back = document.createElement('div');
+  back.className = 'tab-menu-back acc-back';
+  back.innerHTML = `<div id="find-box" role="dialog" aria-modal="true" aria-label="Find a player through their clan">
+    <div class="acc-top"><h2>Find a player</h2><button class="ph-icon" onclick="closeTabMenu()" aria-label="Close">✕</button></div>
+    <p class="start-tip" style="margin-top:0">The game can't search players by name, but it can search clans. Look up the clan, then tap the player.</p>
+    <div class="flex-row">
+      <input type="text" id="find-clan" placeholder="Clan name" aria-label="Clan name" autocomplete="off" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter')findClans()">
+      <button class="btn btn-primary btn-sm" onclick="findClans()">Search</button>
+    </div>
+    <div id="find-list" style="margin-top:12px"></div></div>`;
+  back.addEventListener('click', e => { if (e.target === back) closeTabMenu(); });
+  document.body.appendChild(back);
+  _tabMenu = back;
+  if (!swap) pushNav({ tabMenu: true });
+  document.getElementById('find-clan').focus();
+};
+async function findStep(load, draw) {
+  const seq = ++_findSeq, el = document.getElementById('find-list');
+  document.activeElement?.blur?.();
+  el.innerHTML = '<div class="spinner"></div>';
+  let html;
+  try { const d = await load(); html = () => draw(d); }
+  catch(e) { html = () => `<div class="error-msg">${esc(e.message)}</div>`; }
+  if (seq === _findSeq && el.isConnected) { el.innerHTML = html(); document.getElementById('find-box').scrollTop = 0; }
+}
+window.findClans = function() {
+  const q = document.getElementById('find-clan').value.trim(), same = c => c.name.toLowerCase() === q.toLowerCase();
+  if (q.length < 3) { document.getElementById('find-list').innerHTML = '<div class="error-msg">Type at least 3 letters of the clan\'s name.</div>'; return; }
+  findStep(() => apiGet(`/clans?name=${encodeURIComponent(q)}&limit=50`), d => {
+    const list = (d.items || []).filter(c => c.members).sort((a, b) => same(b) - same(a) || b.clanScore - a.clanScore);
+    return list.length ? list.map(c => `<div class="acc-row"><button onclick="findInClan('${esc(c.tag)}')"><b>${esc(c.name)}</b><small>${c.location ? `${esc(c.location.name)} · ` : ''}${c.members} member${c.members === 1 ? '' : 's'} · ${esc(c.tag)}</small></button><span>›</span></div>`).join('')
+      : `<div class="empty-msg" style="padding:16px 0">No clan named like “${esc(q)}”.</div>`;
+  });
+};
+window.findInClan = function(tag) {
+  findStep(() => apiGet('/clans/' + encodeURIComponent(tag)), d => {
+    _findMembers = (d.memberList || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    return `<div class="card-h" style="margin-bottom:8px">${esc(d.name)}</div>
+      <input type="search" id="find-q" placeholder="\ue004 Player name" aria-label="Player name" autocomplete="off" style="width:100%;margin-bottom:10px" oninput="drawFindMembers(this.value)">
+      <div id="find-members">${findMembersHTML('')}</div>`;
+  });
+};
+const findMembersHTML = q => _findMembers.filter(m => m.name.toLowerCase().includes(q.trim().toLowerCase())).map(m =>
+  `<div class="acc-row"><button onclick="closeTabMenu();loadPlayer('${esc(m.tag)}')"><b>${esc(m.name)}</b><small>${esc(m.tag)}</small></button><span>\ue002 ${fmtNum(m.trophies)}</span></div>`).join('')
+  || '<div class="empty-msg" style="padding:16px 0">Nobody in this clan has that name.</div>';
+window.drawFindMembers = q => { document.getElementById('find-members').innerHTML = findMembersHTML(q); };
+
+// A screen that needs your profile says so with a button to the tag box; Back returns
+const needProfileHTML = text => `<div class="need-me">${text}<br><button class="btn btn-primary" onclick="toStart()">Load your profile</button></div>`;
+window.toStart = function() {
+  goLink();
+  goTo('lookup');
+  document.getElementById('content').scrollTop = 0;
+  if (!window._currentProfile) document.getElementById('player-tag').focus();
+};
 // Saved accounts as one-tap chips on the start card, so a failed lookup or a
 // fresh start never strands you without a way back to an account.
 function renderStartAccounts() {
@@ -2625,6 +2707,7 @@ function renderStartAccounts() {
     </div>` : '';
 }
 function showLookupStart(on) {
+  document.getElementById('start-err')?.remove();
   const el = document.getElementById('lookup-start');
   if (el) el.style.display = on ? '' : 'none';
 }
@@ -2635,7 +2718,7 @@ function getFriends() {
   catch(e) { return []; }
 }
 async function addFriend() {
-  const tag = normalizeTag(document.getElementById('friend-tag').value);
+  const typed = document.getElementById('friend-tag').value, tag = normalizeTag(typed);
   if (!tag) return;
   let list = getFriends();
   if (list.length >= MAX_FRIENDS) { showFriendMsg(`You can save up to ${MAX_FRIENDS} friends. Remove one first.`, true); return; }
@@ -2651,7 +2734,7 @@ async function addFriend() {
     clearFriendSearch(false);  // or the new friend could be left out of the list
     renderFriends();
   } catch(e) {
-    showFriendMsg(lookupErrorText(e, 'player', tag), true);
+    showFriendMsg(lookupErrorText(e, 'player', typed) + (e.status === 404 ? ' You can also open their clan (Social → Clan, by name) and tap them.' : ''), true);
   }
 }
 function showFriendMsg(text, isError) {
@@ -3509,7 +3592,7 @@ function suggestedFriendsHTML() {
       <span class="card-h" style="margin:0">Suggested Friends</span>
       <span style="font-size:11px;color:var(--muted)">2v2 teammates &amp; friendly battles</span>
     </div>`;
-  if (!myTag) return head + '<div class="empty-msg">Load your profile on the Player tab to get suggestions.</div>';
+  if (!myTag) return head + needProfileHTML('With your profile loaded, people you play 2v2 or friendly battles with show up here.');
   const entry = loadCoPlayers(myTag);
   const skip = new Set([myTag, ...getFriends().map(f => f.tag), ...getSavedAccounts().map(a => a.tag), ...(entry.dismissed || [])]);
   const list = Object.entries(entry.players)
@@ -3559,7 +3642,7 @@ let _loadPlayerSeq = 0;
 async function loadPlayer(tagOverride, opts = {}) {
   const tag = normalizeTag(tagOverride || document.getElementById('player-tag').value);
   if (!tag) return;
-  const seq = ++_loadPlayerSeq;
+  const seq = ++_loadPlayerSeq, typed = tagOverride || document.getElementById('player-tag').value;
   document.getElementById('player-tag').value = tag;
   recheckCardsIfStale();
   const el = document.getElementById('player-result');
@@ -3602,17 +3685,20 @@ async function loadPlayer(tagOverride, opts = {}) {
     // shouldn't replace good data with an error. With no profile showing (it
     // superseded a lookup whose spinner is still up), say what went wrong.
     if (!opts.quiet || !document.getElementById('tab-overview')) {
-      const msg = esc(lookupErrorText(e, 'player', tag));
+      const msg = esc(lookupErrorText(e, 'player', typed)), help = e.status === 404 ? '<br><button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="event.stopPropagation();openFindMe()">\ue02a Find it through the clan</button>' : '';
       const prev = window._currentProfile;
       if (prev) {
         // A mistyped tag or a failed refresh: put the profile you had back, with
         // the error above it (tap to dismiss)
         renderProfile(prev.data, prev.battles);
         updateProfileAge();
-        el.insertAdjacentHTML('afterbegin', `<div class="error-msg" onclick="this.remove()" style="cursor:pointer;margin-bottom:10px">${msg} <span style="opacity:.6">✕</span></div>`);
+        el.insertAdjacentHTML('afterbegin', `<div class="error-msg" onclick="this.remove()" style="cursor:pointer;margin-bottom:10px">${msg} <span style="opacity:.6">✕</span>${help}</div>`);
       } else {
-        el.innerHTML = `<div class="error-msg">${msg}</div>`;
+        el.innerHTML = '';
         showLookupStart(true);
+        // Above the tag box, not under the whole start screen
+        document.querySelector('#lookup-start .card').insertAdjacentHTML('beforebegin', `<div class="error-msg" id="start-err" style="margin-bottom:10px">${msg}${help}</div>`);
+        document.getElementById('start-err').scrollIntoView({ block: 'nearest' });
       }
     }
   }
@@ -3770,7 +3856,7 @@ function renderProfile(data, battles, late = false) {
     <div class="ph-sticky">
     <div class="ph-head">
       <div class="flex-between" style="gap:10px">
-        <button class="ph-name" onclick="toggleAccountsMenu(event)" title="Switch or add accounts"><span>${esc(data.name)}</span><span class="ph-caret">▾</span></button>
+        <button class="ph-name" onclick="toggleAccountsMenu(event)" title="Accounts and settings"><span>${esc(data.name)}</span><span class="ph-gear">\ue02f</span></button>
         <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
           <span class="sb-troph"><small>Trophies</small>${fmtNum(roadTrophies(data))}</span>
           <button class="ph-icon" onclick="loadPlayer(localStorage.getItem('cr_player_tag'))" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 4v7h-7"/></svg></button>
@@ -4291,7 +4377,7 @@ function renderDeckUpgradeScreen() {
   const profile = window._currentProfile;
   if (!profile || !profile.data) {
     screen.innerHTML = `
-      <div class="card"><div class="empty-msg">Load a player profile first (Player tab → Search).</div></div>`;
+      <div class="card">${needProfileHTML('What it costs to upgrade a whole deck, with the cards you have.')}</div>`;
     return;
   }
   const data = profile.data;
@@ -5001,7 +5087,7 @@ function renderDropRates() {
   const data = window._currentProfile?.data;
   const mine = arenaNumber(data);
   if (!mine) {
-    el.innerHTML = `<div class="card"><div class="empty-msg">Load your profile on the Player screen first — the drop rates depend on your arena.</div></div>`;
+    el.innerHTML = `<div class="card">${needProfileHTML('Drop rates depend on your arena.')}</div>`;
     return;
   }
   const a = mine, lvl = chestLevelFor(a), low = lvl < 13;
@@ -6542,7 +6628,7 @@ function renderBudget() {
   if (!el) return;
   if (!data) {
     _budget = null;
-    el.innerHTML = '<div class="card"><div class="empty-msg">Load your profile on the Player screen first — the budget is spent on your cards.</div></div>';
+    el.innerHTML = `<div class="card">${needProfileHTML('The best way to spend the gold you have, on your own cards.')}</div>`;
     return;
   }
   let gold = '';
@@ -7163,7 +7249,7 @@ function renderCollect() {
   if (el.dataset.of !== collectOf()) {
     el.dataset.of = collectOf();
     el.innerHTML = `<div class="seg" id="collect-seg">${Object.entries(COLLECT).map(([v, l]) => `<button data-v="${v}" onclick="setCollect('${v}')">${l}</button>`).join('')}</div>
-    ${data ? '' : '<div class="cs-facts">Ticks are kept per account: look up your tag on the Player screen first.</div>'}${listToolsHTML(kind, 'p', t.ask)}
+    ${data ? '' : `<div class="cs-facts">Tick off what you have: that's kept per account. <button class="acc-edit" onclick="toStart()">Load your profile ›</button></div>`}${listToolsHTML(kind, 'p', t.ask)}
     <div id="p-${kind}-list"><div class="spinner"></div></div>
     <p class="fan-note">This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: <a href="https://supercell.com/en/fan-content-policy/" target="_blank" rel="noopener">www.supercell.com/fan-content-policy</a>.</p>`;
   }
@@ -11380,7 +11466,7 @@ window.setMetaTrendMode = function(v) { _metaTrendMode = v; redrawMetaList(); };
 // and the most-used top-player cards the player hasn't maxed ──
 function metaYouHTML(P) {
   const prof = window._currentProfile, data = prof?.data;
-  if (!data) return `<div class="empty-msg">Look up your profile on the Player screen to compare it with the top players.</div>`;
+  if (!data) return needProfileHTML('Your deck against the top players: what beats it, which swap helps, and the best top decks for the cards you have.');
   const deck = data.currentDeck || [];
   const secs = [], add = (id, icon, label, html) => secs.push([id, icon, label, html]);
   const keyOf = (id, form) => metaCardOf(id + (form === 'evo' ? 'e' : form === 'hero' ? 'h' : ''));
@@ -12278,10 +12364,23 @@ let _loadClanSeq = 0;
 // days old in a browser tab, which made Last Seen (and the away marks) wrong
 let _clanShownAt = 0;
 const CLAN_MAX_AGE_MS = 10 * 60 * 1000;
+// No clan on screen: what this screen does, and how your own clan gets here
+// (hidden by the CSS while a clan, clans found by name or an error stand there)
+function drawClanIntro() {
+  const el = document.getElementById('clan-intro'), me = window._currentProfile?.data;
+  el.innerHTML = `<h3 style="margin-bottom:10px">Look up any clan</h3>
+    <ul class="can-do">
+      <li><b>\ue02a</b><span>Its members, when they last played, who joined or left</span></li>
+      <li><b>\ue01a</b><span>The River Race: standings, decks left today and a forecast</span></li>
+      <li><b>\ue002</b><span>War history, and who does best in it</span></li>
+    </ul>
+    ${me ? me.clan ? '' : `<p class="start-tip" style="margin-bottom:0">${esc(me.name)} isn't in a clan.</p>` : needProfileHTML('With your profile loaded, your own clan opens here by itself.')}`;
+}
 // The tag box: always there with no clan on screen, else behind the 🔍 in the title
 let _clanSearchOpen = false;
 function updateClanSearch() {
   const shown = !!document.getElementById('clan-tabs');
+  drawClanIntro();
   if (shown && !_clanSearchOpen) document.getElementById('clan-found').innerHTML = '';
   document.getElementById('clan-search').style.display = _clanSearchOpen || !shown ? '' : 'none';
   document.getElementById('clan-find').style.display = shown && _clanView === 'clan' ? '' : 'none';
