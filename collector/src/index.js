@@ -26,6 +26,7 @@
 // GET /rewards free rewards with Supercell's claim links, /reward-img their pictures
 // GET /emotes  every emote's name and picture, from Supercell's Fan Kit
 // GET /banners banner frames and decorations newer than the app's own list, from the Fan Kit
+// GET /skins   tower skins newer than the app's own list (RoyaleTools); their pictures: /reward-img?id=skin-<id>
 // GET /status  collection progress, reads used today and the last error
 
 import { readNews, NEWS_V } from './news.js';
@@ -33,6 +34,7 @@ import { readRewards, storePics, picKey } from './rewards.js';
 import { readCardStats, CARDSTATS_V } from './cardstats.js';
 import { readEmotes, EMOTES_V } from './emotes.js';
 import { readBanners } from './banners.js';
+import { readSkins } from './skins.js';
 
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const BOARD_EVERY = 6 * HOUR;       // leaderboard refresh
@@ -319,6 +321,7 @@ async function doTick(env, now, st) {
   // Emotes: once a day, a page every 2 min while there's more (emotes_page)
   if (!writesFull && (+st.emotes_page > 1 && +st.emotes_at >= +st.emotes_try_at ? now - +st.emotes_at > 90e3 : due('emotes', DAY) || (st.emotes_v !== EMOTES_V && now - (+st.emotes_try_at || 0) > RETRY_AFTER / 3))) return run('emotes', computeEmotes);
   if (!writesFull && due('banners', DAY)) return run('banners', computeBanners);
+  if (!writesFull && due('skins', DAY)) return run('skins', computeSkins);
   // Card stats: a couple of pages a run, 2 min apart while any card is due (cardstats_next: when the next one is)
   if (!writesFull && (now >= (+st.cardstats_next || 0) || st.cardstats_v !== String(CARDSTATS_V)) && now - (+st.cardstats_try_at || 0) > (+st.cardstats_at >= +st.cardstats_try_at ? 90e3 : RETRY_AFTER)) return run('cardstats', computeCardStats);
   if (due('scout', SCOUT_EVERY) && fits('scout') && fitsWrites('scout')) return run('scout', scout);
@@ -611,6 +614,14 @@ async function computeBanners(env, now) {
   const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'banners'`).first();
   const v = JSON.stringify(await readBanners(JSON.parse(old?.v || 'null'))), changed = v !== old?.v;
   await countReads(env, 'banners', now, 1, { banners_at: now, ...(changed ? { banners: v } : {}) }, changed ? 3 : 2);
+}
+// New tower skins (skins.js), served at /skins; img: the pictures kept in KV
+async function computeSkins(env, now) {
+  const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'skins'`).first(), was = JSON.parse(old?.v || 'null');
+  const { items, pics } = await readSkins(was, now);
+  const img = env.BACKUP ? await storePics(pics, was?.img || [], env.BACKUP) : [];
+  const v = JSON.stringify({ items, img }), changed = v !== old?.v;
+  await countReads(env, 'skins', now, 1, { skins_at: now, ...(changed ? { skins: v } : {}) }, changed ? 3 : 2);
 }
 // Every card's stats at level 11 (cardstats.js), served at /cardstats: a changed
 // card again daily in the 10 days after its balance update, the others once a month
@@ -1545,7 +1556,7 @@ function meterDB(db) {
 // row `small` as a JSON object of strings. As a row each they cost ~14 writes a
 // tick, ~20k of D1's 100k a day. json_patch merges inside SQLite, so two ticks
 // that overlap don't undo each other's keys.
-const BIG_STATE = ['meta', 'top', 'history', 'counters', 'deck_days', 'season_list', 'rivals', 'war_duel_sample', 'war', 'day_log', 'news', 'rewards', 'cardstats', 'emotes', 'banners'];
+const BIG_STATE = ['meta', 'top', 'history', 'counters', 'deck_days', 'season_list', 'rivals', 'war_duel_sample', 'war', 'day_log', 'news', 'rewards', 'cardstats', 'emotes', 'banners', 'skins'];
 const NOT_BIG = `k NOT IN (${BIG_STATE.map(k => `'${k}'`).join(', ')})`;
 const SMALL_PATCH = `INSERT INTO state (k, v) VALUES ('small', ?1) ON CONFLICT (k) DO UPDATE SET v = json_patch(state.v, excluded.v)`;
 async function getState(env) {
@@ -1568,7 +1579,7 @@ async function mergeState(env) {
 // ── Backup (19 Nov 2026): D1's daily limits were hit on 19 Nov 2026 and every
 // endpoint failed for ~20 h. Each served JSON is also put in KV (BACKUP) when it
 // changes — ~30 writes a day of KV's free 1,000 — and served from there while D1 refuses.
-const BACKED_UP = ['meta', 'top', 'history', 'counters', 'war', 'news', 'rewards', 'cardstats', 'emotes', 'banners'];
+const BACKED_UP = ['meta', 'top', 'history', 'counters', 'war', 'news', 'rewards', 'cardstats', 'emotes', 'banners', 'skins'];
 // A served JSON with no copy yet (built before the backup existed) is copied when it's read
 const SEED_BACKUP = () => true;
 async function backup(env, entries) {

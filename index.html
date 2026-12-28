@@ -563,6 +563,10 @@
   .tk-grid.frame { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .tk-grid.deco { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   @media (min-width: 640px) { .tk-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } .tk-grid.frame { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tk-grid.deco { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .tk-grid.skin { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  @media (min-width: 640px) { .tk-grid.skin { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .skin .em img { aspect-ratio: 5 / 3; }
+  #collect-seg button { padding: 5px 4px; white-space: nowrap; }
   .em { position: relative; min-width: 0; padding: 6px; border: none; border-radius: 3px; background: var(--surface); color: var(--text); cursor: pointer; }
   .em img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; opacity: 0; }
   .em img.fit { opacity: 1; }
@@ -2396,7 +2400,7 @@ window.setTheme = function(v, ev) {
 // replaces them.
 const BACKUP_KEYS = ['cr_clan_log_v1', 'cr_player_tag', 'cr_saved_accounts', 'cr_friends', 'cr_friends_sort',
                      'cr_deck_history_v1', 'cr_matchups_v1', 'cr_coplayers_v1', 'cr_trophy_history_v1',
-                     'cr_progress_v1', 'cr_clan_tools', 'cr_play_v1', 'cr_goals_v1', 'cr_saved_decks', 'cr_boat_v1', 'cr_rewards_v1', 'cr_emotes_v1', 'cr_banners_v1'];
+                     'cr_progress_v1', 'cr_clan_tools', 'cr_play_v1', 'cr_goals_v1', 'cr_saved_decks', 'cr_boat_v1', 'cr_rewards_v1', 'cr_emotes_v1', 'cr_banners_v1', 'cr_skins_v1'];
 window.exportBackup = function() {
   const data = {};
   BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) data[k] = v; });
@@ -7226,25 +7230,28 @@ LISTS.badge = {
 // for the loaded profile:
 // checklists to tick off by hand. The lists come from Supercell's Fan Kit (the collector's /emotes;
 // banners/list.json plus what's newer in /banners), the pictures from its image server.
-// cr_emotes_v1 / cr_banners_v1: { tag: { id: ticked at } } ──
+// Tower skins the same way: skins/list.json with its pictures, newer ones from /skins.
+// cr_emotes_v1 / cr_banners_v1 / cr_skins_v1: { tag: { id: ticked at } } ──
 const TICKS = {
   emote: { key: 'cr_emotes_v1', cache: 'cr_emotes_cache', url: '/emotes', file: 'emotes/info.json', fileCache: 'cr_emotes_info', badge: 'EmoteCollection', page: 100, ask: 'Search a character or emote' },
   banner: { key: 'cr_banners_v1', cache: 'cr_banners_cache', url: '/banners', file: 'banners/list.json', fileCache: 'cr_banners_list', badge: 'BannerCollection', page: 60, ask: 'Search a banner item' },
+  skin: { key: 'cr_skins_v1', cache: 'cr_skins_cache', url: '/skins', file: 'skins/list.json', fileCache: 'cr_skins_list', page: 60, ask: 'Search a tower skin' },
 };
 for (const t of Object.values(TICKS)) Object.assign(t, { data: null, info: null, list: null, own: 0, loading: false });
 const ticksGot = kind => { try { return JSON.parse(localStorage.getItem(TICKS[kind].key) || '{}')[listState(kind, 'p').tag] || {}; } catch(e) { return {}; } };
 const kitImg = f => /^[A-Za-z0-9]+\.png$/.test(f) ? `https://media.ffycdn.net/eu/supercell/${f}?width=320&format=webp` : f;
-let _collect = 'emote';  // or 'frame' / 'deco', the two parts of a banner
-const COLLECT = { emote: 'Emotes', frame: 'Banner frames', deco: 'Decorations' };
-const collectOf = () => `${_collect === 'emote' ? 'emote' : 'banner'} ${window._currentProfile?.data?.tag || ''}`;
+let _collect = 'emote';  // or 'frame' / 'deco', the two parts of a banner, or 'skin'
+const COLLECT = { emote: 'Emotes', frame: 'Frames', deco: 'Decorations', skin: 'Tower skins' };
+const collectKind = () => _collect === 'frame' || _collect === 'deco' ? 'banner' : _collect;
+const collectOf = () => `${collectKind()} ${window._currentProfile?.data?.tag || ''}`;
 window.setCollect = function(v) {
   _collect = v;
-  if (v !== 'emote') { _bnKind = v === 'deco' ? 1 : 0; listState('banner', 'p').shown = 0; }
+  if (collectKind() === 'banner') { _bnKind = v === 'deco' ? 1 : 0; listState('banner', 'p').shown = 0; }
   renderCollect();
   document.getElementById('content').scrollTop = 0;
 };
 function renderCollect() {
-  const el = document.getElementById('collect-pane'), kind = _collect === 'emote' ? 'emote' : 'banner', t = TICKS[kind], data = window._currentProfile?.data;
+  const el = document.getElementById('collect-pane'), kind = collectKind(), t = TICKS[kind], data = window._currentProfile?.data;
   t.own = (data?.badges || []).find(b => b.name === t.badge)?.progress || 0;
   listState(kind, 'p', data?.tag);
   if (el.dataset.of !== collectOf()) {
@@ -7288,10 +7295,10 @@ async function loadTicks(kind) {
 function drawTicks(kind, done) {
   const el = document.getElementById(`p-${kind}-list`), t = TICKS[kind];
   if (!el) return;
-  // Banners: the app's own list is enough, the collector only adds the newest
-  if (kind === 'banner' ? t.info : t.data?.data?.items && (t.info || !t.loading)) return redrawList(kind, 'p');
+  // Banners and skins: the app's own list is enough, the collector only adds the newest
+  if (kind !== 'emote' ? t.info : t.data?.data?.items && (t.info || !t.loading)) return redrawList(kind, 'p');
   if (!done) return;  // the spinner's there
-  el.innerHTML = `<div class="empty-msg">${kind === 'banner' ? 'The list couldn\'t be loaded. Check your connection and open this tab again.' : t.data?.data ? 'The emotes are still being collected. Try again later.' : esc(t.data?.error || "The stats service isn't responding right now. Try again in a while.")}</div>`;
+  el.innerHTML = `<div class="empty-msg">${kind !== 'emote' ? 'The list couldn\'t be loaded. Check your connection and open this tab again.' : t.data?.data ? 'The emotes are still being collected. Try again later.' : esc(t.data?.error || "The stats service isn't responding right now. Try again in a while.")}</div>`;
 }
 // "emotes_archerqueenevo_nope_dl", "Emote_MusketeerEvo_ShootInRange", "emote_ice_wizard_popcorn"
 // → "Archer Queen Evolution: nope": the card's name when the file starts with one
@@ -7369,7 +7376,16 @@ function bannerItems() {
   const late = (t.data?.data?.items || []).filter(x => !ids.has(x[0])).map(([id, k, file, img, at]) => ({ id, k, name: bannerName(file), img: kitImg(img), y: +at.slice(0, 4) }));
   return t.list = [...late, ...own].map(e => ({ ...e, key: emoteKey(e.name) }));
 }
-const tickItems = kind => kind === 'emote' ? emoteItems() : bannerItems();
+// Tower skins: skins/list.json [id, name, year] newest first, pictures skins/<id>.webp; the
+// newer ones once the collector has their picture
+function skinItems() {
+  const t = TICKS.skin;
+  if (t.list) return t.list;
+  const own = (t.info || []).map(([id, name, y]) => ({ id, name, y, img: `skins/${id}.webp` })), ids = new Set(own.map(e => e.id)), late = t.data?.data;
+  const add = (late?.items || []).filter(x => !ids.has(x[0]) && late.img?.includes(`skin-${x[0]}`)).map(([id, name, at]) => ({ id, name, y: +at.slice(0, 4), img: META_URL.replace(/\/meta$/, `/reward-img?id=skin-${id}`) }));
+  return t.list = [...add, ...own].map(e => ({ ...e, key: emoteKey(e.name) }));
+}
+const tickItems = kind => kind === 'emote' ? emoteItems() : kind === 'skin' ? skinItems() : bannerItems();
 let _bnKind = 0;  // the part of a banner on screen: 0 frames, 1 decorations
 // Ticked, year, search; more: the other filters
 function tickFilter(kind, f, more) {
@@ -7430,7 +7446,7 @@ function drawTickList(kind, list, st, cls) {
 }
 function tickTileHTML(kind, e, on) {
   const box = _artBox.get(e.img);
-  return `<button class="em${on ? ' on' : ''}" aria-pressed="${!!on}" aria-label="${esc(e.name)}" title="${esc(e.name)}" onclick="tickItem('${kind}',${e.id},this)"><img src="${e.img}" alt="" crossorigin="anonymous" loading="lazy" decoding="async" ${box ? `class="fit" style="object-view-box:${box}"` : ''} onload="fitArt(this)" onerror="this.classList.add('fit')">${kind === 'banner' ? `<small>${esc(e.name)}</small>` : ''}</button>`;
+  return `<button class="em${on ? ' on' : ''}" aria-pressed="${!!on}" aria-label="${esc(e.name)}" title="${esc(e.name)}" onclick="tickItem('${kind}',${e.id},this)"><img src="${e.img}" alt="" crossorigin="anonymous" loading="lazy" decoding="async" ${box ? `class="fit" style="object-view-box:${box}"` : ''} onload="fitArt(this)" onerror="this.classList.add('fit')">${kind !== 'emote' ? `<small>${esc(e.name)}</small>` : ''}</button>`;
 }
 // The Fan Kit's pictures have empty space around them, some half the picture: show only the part
 // with something in it, so all tiles are equally full. Worked out once per picture
@@ -7471,6 +7487,15 @@ LISTS.banner = {
   filter: (scope, f) => tickFilter('banner', f, e => e.k === _bnKind),
   draw: (scope, list, st) => drawTickList('banner', list, st, _bnKind ? 'deco' : 'frame'),
   all: list => tickAll('banner', list, `A battle banner is a frame with a decoration on it; you collect the two apart. Tap one to tick it off when you have it. The game only shares how many you own, not which ones.<br><br>The pictures come from Supercell's Fan Kit; ${fmtNum(bannerItems().filter(e => e.id < 0).length)} that aren't in it, and most names up to 2025, are from the Clash Royale Wiki (Fandom). Newer names are made from the Fan Kit's file names, so the game may call them something else. The years are when Supercell shared the picture.`),
+};
+LISTS.skin = {
+  word: 'tower skin',
+  none: () => ({ have: '', year: '', sort: 'new' }),
+  sorts: { new: 'Newest first', old: 'Oldest first' },
+  groups: () => [tickHave, tickYears('skin')],
+  filter: (scope, f) => tickFilter('skin', f, () => true),
+  draw: (scope, list, st) => drawTickList('skin', list, st, 'skin'),
+  all: list => tickAll('skin', list, 'Tap a tower skin to tick it off when you have it. The game doesn\'t share which ones you own, nor how many.<br><br>The list and the pictures, Supercell\'s own, come by way of RoyaleTools; new skins are added by themselves. The years follow from the order the skins came out in.'),
 };
 const tickAll = (kind, list, info) => `<b id="${kind}-got" style="color:var(--text)">${fmtNum(Object.keys(ticksGot(kind)).length)}</b> ticked${TICKS[kind].own ? ` · you own ${fmtNum(TICKS[kind].own)}` : ''} · ${fmtNum(tickItems(kind).length)} in all${infoBtn(info)}`;
 window.moreTicks = function(kind) { listState(kind, 'p').shown += TICKS[kind].page; redrawList(kind, 'p'); };
