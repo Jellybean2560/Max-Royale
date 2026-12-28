@@ -528,6 +528,16 @@
   .rk button { display: grid; grid-template-columns: 26px 32px minmax(0, 1fr) auto 52px; align-items: center; gap: 8px; width: 100%; padding: 4px 0; border: none; border-bottom: 1px solid var(--border); background: none; color: var(--text); text-align: left; cursor: pointer; }
   .rk i { font: italic 800 18px/1 var(--fd); color: var(--muted); text-align: right; }
   .rk img { display: block; width: 32px; height: 38px; object-fit: contain; }
+  .mt button { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; width: 100%; padding: 9px 0; border: none; border-bottom: 1px solid var(--border); background: none; color: var(--text); text-align: left; cursor: pointer; }
+  .mt img { display: block; width: 40px; height: 48px; object-fit: contain; }
+  .mt-b, .mt-h, .mt-t { display: block; min-width: 0; }
+  .mt-h { display: flex; justify-content: space-between; gap: 8px; font: 700 19px/1.15 var(--fd); }
+  .mt-h b { flex: none; font-weight: 600; font-size: 17px; color: var(--muted); }
+  .mt-h b.max { color: var(--accent); }
+  .mt-t { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; margin-top: 5px; font: 600 16px/1.2 var(--fd); }
+  .mt-t b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mt-t small { grid-column: 1 / -1; font: 400 12px/1.3 Inter, sans-serif; color: var(--muted); }
+  .mt-t em { font-style: normal; color: var(--text); }
   .rk-n { min-width: 0; font: 600 17px/1.15 var(--fd); }
   .rk-n u { display: block; height: 3px; margin-top: 5px; background: var(--lime); }
   .rk small { font: 500 15px/1 'MR Icons', var(--fd); color: var(--muted); }
@@ -928,6 +938,7 @@
       <div id="spells-pane"></div>
       <div id="drops-pane"></div>
       <div id="costs-pane"></div>
+      <div id="mastery-pane"></div>
     </div>
 
     <!-- ═══════════════ NEWS ═══════════════ -->
@@ -1518,8 +1529,8 @@ let _guideView = 'collect';
 window.setGuidePart = function(v) { _guideView = v; drawGuide(); document.getElementById('content').scrollTop = 0; };
 function drawGuide() {
   drawParts('guide', 'guide', _guideView);
-  ['collect', 'rank', 'spells', 'drops', 'costs'].forEach(v => { document.getElementById(`${v}-pane`).style.display = v === _guideView ? '' : 'none'; });
-  ({ collect: renderCollect, rank: renderRank, spells: renderSpellCalc, drops: renderDropRates, costs: renderCosts })[_guideView]();
+  ['collect', 'rank', 'mastery', 'spells', 'drops', 'costs'].forEach(v => { document.getElementById(`${v}-pane`).style.display = v === _guideView ? '' : 'none'; });
+  ({ collect: renderCollect, rank: renderRank, mastery: renderMastery, spells: renderSpellCalc, drops: renderDropRates, costs: renderCosts })[_guideView]();
 }
 const UP_SCREENS = ['calc', 'deckup'];
 let _upLast = 'calc';
@@ -1651,7 +1662,7 @@ function closeTabMenu() {
 const PARTS = {
   up: { set: v => setUpPart(v), list: [['calc', '\ue00e', 'Card'], ['deck', '\ue007', 'Deck'], ['budget', '\ue003', 'Budget']] },
   social: { set: v => setSocialPart(v), list: [['friends', '\ue02a', 'Friends'], ['clan', '\ue008', 'Clan'], ['rank', '\ue002', 'Leaderboards'], ['tourn', '\ue001', 'Tournament']] },
-  guide: { set: v => setGuidePart(v), list: [['collect', '\ue04b', 'Collection'], ['rank', '\ue01e', 'Rankings'], ['spells', '\ue042', 'Spells'], ['drops', '\ue049', 'Drop Rates'], ['costs', '\ue003', 'Upgrade Costs']] },
+  guide: { set: v => setGuidePart(v), list: [['collect', '\ue04b', 'Collection'], ['rank', '\ue01e', 'Rankings'], ['mastery', '\ue005', 'Mastery Tasks'], ['spells', '\ue042', 'Spells'], ['drops', '\ue049', 'Drop Rates'], ['costs', '\ue003', 'Upgrade Costs']] },
   news: { set: v => setNewsTab(v), list: [['changes', '\ue015', 'Balance Changes'], ['news', '\ue00b', 'Posts'], ['guides', '\ue006', "What's New"], ['rewards', '\ue049', 'Rewards']] },
 };
 // news: { part: how many new things are in it }, a red number on the strip and in the grid
@@ -3900,7 +3911,7 @@ function renderProfile(data, battles, late = false) {
   updateTabFade(el.querySelector('.tab-bar'));
   pinUnder('p', el.querySelector('.ph-sticky'), el);
   // The Library's checklists are this account's (_currentProfile is set right around this)
-  if (currentScreen === 'guide') setTimeout(() => { if (currentScreen === 'guide' && _guideView === 'costs') renderCosts(); else if (currentScreen === 'guide' && _guideView === 'collect' && document.getElementById('collect-pane').dataset.of !== collectOf()) renderCollect(); });
+  if (currentScreen === 'guide') setTimeout(() => { if (currentScreen === 'guide' && _guideView === 'costs') renderCosts(); else if (currentScreen === 'guide' && _guideView === 'mastery') renderMastery(); else if (currentScreen === 'guide' && _guideView === 'collect' && document.getElementById('collect-pane').dataset.of !== collectOf()) renderCollect(); });
   updateProfileAge();
   warReminder(data);
   readyNote(data);
@@ -9647,6 +9658,111 @@ function renderRank() {
   if (allCards.length) draw();
   else { say('<div class="spinner"></div>'); maybeLoadCards().catch(() => {}).then(draw); }
   loadCardStats();
+}
+// ── Library → Mastery Tasks: what every card's masteries ask (28 Dec 2026). MT_KINDS: [the task's name in the
+// game, what it counts]; MASTERY_TASKS: per card [kind, the numbers of its three levels] for each of its tasks.
+// Supercell changed them all on 26 May 2026; update by hand when they do again or a card is added ──
+const MT_KINDS = [
+  ["Damage Dealer","damage to troops and buildings"], ["Hit Maker","hits on troops"], ["Troop Destroyer","troops destroyed"], ["No Escape","times it hits 12 troops in one play"],
+  ["Low Blow","hits on ground troops"], ["Shocking Behavior","times it zaps 6 targets in one play"], ["Arena Destroyer","troops and buildings destroyed"], ["No Escape","times it hits 5 troops in one play"],
+  ["Greatest Hits","hits on troops and buildings"], ["Efficient Attacker","times it lands 8 attacks in one play"], ["Speed Limit","troops slowed"], ["Punching Bag","hits taken from troops"],
+  ["Tower Tapper","hits on Crown Towers"], ["Siege Weapon","battles with 6+ hits on towers"], ["Crash Landing","troops hit as it lands"], ["Siege Weapon","battles with 8+ hits on towers"],
+  ["Spawner","troops spawned"], ["Damage Dealer","damage by the Barbarians it spawns"], ["Healer","hitpoints healed"], ["Walk It Off","damage by troops it is healing"],
+  ["CHARGE!!!","buildings hit by its charge"], ["Efficient Attacker","times it lands 10 attacks in one play"], ["Building Basher","hits on buildings"], ["Demolition Expert","battles with 18+ hits on buildings"],
+  ["Card Expert","times played"], ["Pump It Up!","elixir made"], ["Damage Dealer","damage by the Fire Spirits it spawns"], ["Damage Dealer","damage by the Goblins it spawns"],
+  ["Medic","troops healed"], ["Siege Weapon","battles with 10+ hits on towers"], ["Collateral Damage","troops hit as it dies"], ["Inferno Master","hits on troops at full beam"],
+  ["Armor Breaker","hits that do their full damage"], ["No Escape","times it hits 9 troops in one play"], ["Damage Dealer","damage by the Skeletons it spawns"], ["No Escape","times it hits 15 troops in one play"],
+  ["Assassin’s Greed","times it destroys 10 troops in one play"], ["Shocking","troops zapped"], ["Keep Your Distance","troops pushed back"], ["I’m Throwing Rocks Tonight!","times it pushes back 10+ units in one play"],
+  ["Pincushion","hits taken from towers"], ["Magnificent, Aren’t They?","troops cloned"], ["CHARGE!!!","troops and buildings hit by its charge"], ["Breaking the Ice","hits on frozen troops and buildings"],
+  ["Damage Dealer","damage by the drill and its Goblins"], ["Pain’s An Old Friend","damage taken"], ["Big Spender","elixir spent on it"], ["Rage of Empires","troops and buildings put in Rage"],
+  ["All the Rage","damage by units in Rage"], ["Debilitator","times it debuffs 3 troops in one play"], ["No Escape","times its blast hits a troop"], ["Debilitator","times it debuffs 12 troops in one play"],
+  ["Get Over Here!","troops pulled in with the hook"], ["Siege Weapon","battles with 30+ hits on towers"], ["Superhero Landing","times it pushes back 6+ units in one play"], ["Efficient Attacker","times it lands 7 attacks in one play"],
+  ["Such Stealth!","hits on troops while invisible"], ["Steamroller","times it pushes back 10+ units in one play"], ["Line ’em Up!","troops and buildings hit by Lightning Link"], ["Royal Rescue","troops and buildings hit by the Guardian’s charge"],
+  ["Drill Master","hits at full drill speed"]
+];
+const MASTERY_TASKS = {
+  "Archers": [0,50000,140000,230000,1,800,2000,3500], "Arrows": [0,30000,84000,130000,2,200,500,900,3,45,90,160], "Barbarians": [0,55000,150000,250000,2,175,450,850], "Bats": [0,43000,120000,200000,4,650,1700,3000],
+  "Berserker": [0,41000,110000,190000,1,750,1600,2700], "Bomber": [0,35000,96000,160000,2,125,325,600], "Cannon": [0,30000,83000,140000,2,90,225,400], "Electro Spirit": [0,15000,41000,67000,1,400,950,1600,5,40,100,180],
+  "Elite Barbarians": [0,82000,230000,410000,6,150,400,700], "Fire Spirit": [0,15000,42000,70000,1,300,700,1200,7,100,200,400], "Firecracker": [0,83000,230000,380000,8,2600,6600,12000,9,60,110,190], "Giant Snowball": [0,16000,44000,73000,1,225,550,950],
+  "Goblin Gang": [0,39000,110000,180000,1,750,1900,3300], "Goblins": [0,18000,49000,82000,1,450,1200,2000], "Ice Spirit": [0,8500,23000,38000,10,175,425,750], "Knight": [0,37000,110000,170000,11,1400,3500,5900],
+  "Minion Horde": [0,71000,200000,340000,2,200,500,850], "Minions": [0,46000,120000,210000,1,600,1600,2900], "Mortar": [0,23000,65000,110000,12,150,350,650,13,60,120,225], "Rascals": [0,67000,180000,320000,1,1100,2700,4800],
+  "Royal Delivery": [0,40000,110000,180000,14,200,475,850], "Royal Giant": [0,43000,120000,210000,12,300,700,1200,15,60,120,200], "Royal Recruits": [0,70000,190000,330000,12,275,750,1300], "Skeleton Barrel": [0,32000,89000,150000,12,550,1400,2400],
+  "Skeleton Dragons": [0,62000,170000,300000,2,150,450,800], "Skeletons": [0,9800,28000,45000,1,300,800,1300], "Spear Goblins": [0,30000,80000,130000,1,600,1500,2600], "Tesla": [0,37000,100000,170000,1,475,1200,2100],
+  "Zap": [0,15000,42000,67000,1,300,800,1300], "Barbarian Hut": [16,375,1000,1700,17,67000,170000,300000], "Battle Healer": [0,28000,78000,130000,18,49000,130000,220000,19,390000,930000,1350000], "Battle Ram": [0,37000,100000,180000,12,200,500,900,20,325,600,950],
+  "Bomb Tower": [0,42000,120000,200000,2,200,500,900], "Dart Goblin": [0,62000,170000,280000,1,650,1600,2700,21,70,150,275], "Earthquake": [0,18000,48000,81000,22,400,950,1600,23,40,80,130], "Elixir Collector": [24,40,100,200,25,250,650,1200],
+  "Elixir Golem": [0,44000,120000,210000,12,850,2200,4000], "Fireball": [0,35000,98000,160000,1,175,425,700], "Flying Machine": [0,70000,200000,330000,12,175,425,750,9,60,120,225], "Furnace": [16,225,650,1100,26,110000,290000,540000],
+  "Giant": [0,24000,66000,110000,12,200,475,850], "Goblin Cage": [11,650,1700,2900,0,62000,170000,330000], "Goblin Demolisher": [0,74000,210000,340000,2,275,650,1300], "Goblin Hut": [16,350,900,1500,27,89000,220000,390000],
+  "Heal Spirit": [0,4100,11000,19000,28,250,650,1200], "Hog Rider": [0,37000,100000,170000,12,225,600,1000,29,60,120,180], "Ice Golem": [0,11000,30000,52000,30,200,500,1000], "Inferno Tower": [0,46000,130000,230000,31,100,275,475],
+  "Mega Minion": [0,51000,150000,260000,2,150,375,650], "Mini P.E.K.K.A": [0,71000,200000,320000,2,150,400,650,32,550,1000,1600], "Minion Giant": [0,47000,130000,230000,22,400,1000,1800], "Musketeer": [0,76000,210000,350000,2,200,550,900,33,70,160,300],
+  "Rocket": [0,25000,73000,120000,6,60,175,275], "Royal Hogs": [0,47000,130000,230000,12,900,2300,4100], "Suspicious Bush": [0,38000,110000,180000,12,450,1500,2600], "Three Musketeers": [0,120000,340000,580000,12,300,750,1300],
+  "Tombstone": [16,650,1800,3000,34,42000,110000,200000], "Valkyrie": [0,65000,190000,310000,2,175,500,850,35,45,90,150], "Wizard": [0,88000,240000,400000,2,325,800,1400,36,45,90,150], "Zappies": [0,55000,150000,270000,37,600,1500,2700],
+  "Baby Dragon": [0,73000,200000,320000,2,200,500,900,3,70,140,250], "Balloon": [0,65000,180000,320000,12,175,425,750,13,60,130,200], "Barbarian Barrel": [0,34000,97000,160000,2,125,375,650], "Bowler": [0,74000,210000,350000,38,225,600,1000,39,60,130,225],
+  "Cannon Cart": [0,97000,280000,510000,40,375,950,1800], "Clone": [41,150,425,700,0,61000,150000,260000], "Dark Prince": [0,69000,190000,320000,42,125,300,500], "Electro Dragon": [0,66000,190000,310000,1,600,1600,2800],
+  "Electro Giant": [0,94000,270000,470000,12,375,950,1600], "Executioner": [0,92000,260000,430000,2,300,800,1400], "Freeze": [8,125,350,600,43,375,950,1600], "Giant Skeleton": [0,99000,290000,470000,12,125,325,550],
+  "Goblin Barrel": [0,38000,110000,170000,12,600,1400,2300], "Goblin Curse": [0,12000,35000,59000,2,150,375,650], "Goblin Drill": [16,225,650,1100,44,66000,170000,310000], "Goblin Giant": [0,47000,130000,230000,22,400,1000,1800],
+  "Golem": [0,54000,150000,260000,12,375,900,1600], "Guards": [0,43000,120000,200000,45,200000,500000,880000], "Hunter": [0,77000,210000,360000,2,200,500,900], "Lightning": [0,34000,94000,160000,6,80,200,325],
+  "Mirror": [0,41000,120000,190000,46,450,1100,1900], "P.E.K.K.A": [0,99000,290000,490000,2,175,450,800,32,450,900,1600], "Poison": [0,25000,70000,110000,2,150,400,700], "Prince": [0,80000,230000,390000,42,100,250,450],
+  "Rage": [47,200,550,950,48,150000,370000,640000], "Rune Giant": [12,150,425,750,11,1500,3700,6500], "Skeleton Army": [0,59000,160000,260000,1,1100,2900,4800], "Tornado": [0,23000,63000,110000,1,500,1100,2000],
+  "Vines": [0,11000,32000,53000,49,150,375,650], "Void": [0,27000,71000,130000,2,150,400,700], "Wall Breakers": [0,24000,68000,120000,12,100,250,450,50,60,140,250], "Witch": [0,99000,280000,460000,16,1300,3200,5600],
+  "X-Bow": [0,40000,110000,190000,12,1400,3600,6700], "Bandit": [0,60000,170000,280000,42,125,300,500], "Electro Wizard": [0,65000,180000,300000,14,125,350,600,51,60,120,200], "Fisherman": [0,40000,110000,220000,52,150,375,650],
+  "Goblin Machine": [0,74000,230000,390000,2,250,750,1300], "Graveyard": [0,47000,140000,240000,12,650,1700,3300,53,40,80,130], "Ice Wizard": [0,39000,110000,180000,10,350,900,1500], "Inferno Dragon": [0,78000,220000,370000,31,200,475,800],
+  "Lava Hound": [0,44000,150000,250000,40,1500,3700,6700], "Lumberjack": [0,69000,190000,330000,47,175,450,750], "Magic Archer": [0,93000,270000,450000,6,200,550,1000], "Mega Knight": [0,120000,330000,540000,14,125,325,550,54,45,100,180],
+  "Miner": [0,23000,64000,110000,40,700,1800,3100], "Mother Witch": [0,57000,160000,270000,2,150,375,700], "Night Witch": [0,66000,190000,320000,16,550,1400,2600], "Phoenix": [0,50000,140000,250000,1,350,900,1600],
+  "Princess": [0,63000,170000,290000,12,175,425,750,55,60,130,225], "Ram Rider": [0,63000,180000,300000,20,80,200,350], "Ronin": [0,84000,230000,390000,2,300,750,1300], "Royal Ghost": [0,55000,150000,260000,56,150,425,750],
+  "Sparky": [0,110000,310000,530000,6,175,475,850], "Spirit Empress": [0,84000,230000,390000,2,300,750,1300], "The Log": [0,36000,98000,160000,2,300,750,1200,57,45,90,150], "Archer Queen": [0,130000,350000,580000,6,250,600,1000],
+  "Barbarian King": [0,120000,330000,550000,2,175,450,800], "Boss Bandit": [0,120000,330000,550000,42,125,325,600], "Goblinstein": [0,110000,320000,530000,58,250,450,1100], "Golden Knight": [0,98000,270000,440000,42,200,500,850],
+  "Little Prince": [0,120000,320000,580000,59,175,550,950], "Mighty Miner": [0,110000,310000,530000,60,150,350,650], "Monk": [0,88000,250000,420000,38,100,275,475], "Skeleton King": [0,94000,260000,420000,16,650,1700,3000]
+};
+const MT_GOLD = [4000, 6000, 15000], MT_PAGE = 30;
+const mtNum = n => n >= 10000 && n % 1000 === 0 ? `${fmtNum(n / 1000)}k` : fmtNum(n);
+const mtOpens = (rarity, i) => (rarity === 'champion' ? [12, 13] : [7, 10, 14])[i];  // card level a task opens at
+// [{ c: card, tasks: [[name, what, numbers]], b: its mastery badge, lv: the player's level of it }]
+function masteryItems() {
+  const data = window._currentProfile?.data, mine = new Map((data?.cards || []).map(c => [c.id, c]));
+  const badges = new Map((data ? buildBadgeEntries(data.badges) : []).filter(b => b.isMastery && b.cardId != null).map(b => [b.cardId, b]));
+  return allCards.filter(c => MASTERY_TASKS[c.name]).map(c => {
+    const t = MASTERY_TASKS[c.name], own = mine.get(c.id), rarity = (c.rarity || '').toLowerCase();
+    return { c, rarity, b: badges.get(c.id), lv: own ? toDisplayLevel(rarity, own.level) : 0,
+      tasks: Array.from({ length: t.length / 4 }, (_, i) => [...MT_KINDS[t[i * 4]], t.slice(i * 4 + 1, i * 4 + 4)]) };
+  });
+}
+LISTS.mastery = {
+  word: 'card',
+  none: () => ({ state: '', set: '', rarity: '', sort: 'near' }),
+  get sorts() { return { near: window._currentProfile?.data ? 'Closest to finished' : 'A to Z', ...(window._currentProfile?.data ? { name: 'A to Z' } : {}) }; },
+  groups: () => [
+    ...(window._currentProfile?.data ? [['Your progress', 'state', { '': 'All', going: 'In progress', none: 'Not started', max: 'Finished' }, 2]] : []),
+    ['Tasks', 'set', { '': 'All', 2: 'Two tasks', 3: 'Three tasks' }],
+    ['Rarity', 'rarity', { '': 'All', common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', champion: 'Champion' }],
+  ],
+  filter(scope, f) {
+    const q = f.q.toLowerCase().trim(), near = x => !x.b ? 0 : x.b.atMax ? -1 : x.b.earned ? 1 + x.b.masteryDone / x.b.masteryTotal : 0;
+    return masteryItems().filter(x => (!f.set || x.tasks.length === +f.set) && (!f.rarity || x.rarity === f.rarity)
+      && (!f.state || !x.b || (f.state === 'max' ? x.b.atMax : f.state === 'none' ? !x.b.earned : x.b.earned && !x.b.atMax))
+      && (!q || x.c.name.toLowerCase().includes(q) || x.tasks.some(t => t[0].toLowerCase().includes(q) || t[1].toLowerCase().includes(q))))
+      .sort((a, b) => (f.sort === 'near' ? near(b) - near(a) : 0) || a.c.name.localeCompare(b.c.name));
+  },
+  draw(scope, list, st) {
+    const now = [st.q, st.state, st.set, st.rarity, st.sort].join('|');
+    if (st.at !== now || !st.shown) { st.at = now; st.shown = MT_PAGE; }
+    return `<div class="mt">${list.slice(0, st.shown).map(({ c, rarity, b, lv, tasks }) => `<button data-card="${esc(c.name)}"><img src="${c.iconUrls?.medium || ''}" alt="" loading="lazy" decoding="async"><span class="mt-b"><span class="mt-h">${esc(c.name)}${b ? `<b${b.atMax ? ' class="max"' : ''}>${b.earned ? `${b.masteryDone} / ${b.masteryTotal}` : 'Not started'}</b>` : ''}</span>${tasks.map(([name, what, n], i) => `<span class="mt-t"><span>${esc(name)}</span><b>${n.map(mtNum).join(' / ')}</b><small>${esc(what)}${lv && lv < mtOpens(rarity, i) ? ` · <em>opens at level ${mtOpens(rarity, i)}</em>` : ''}</small></span>`).join('')}</span></button>`).join('')}</div>
+      ${list.length > st.shown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" onclick="moreMastery()">Show more (${list.length - st.shown})</button>` : ''}`;
+  },
+  all: list => `<b style="color:var(--text)">${list.length}</b> cards${list.some(x => x.b) ? ` · ${list.filter(x => x.b?.atMax).length} finished` : ''}${infoBtn(`Win 3 battles with a card first; then its tasks open. Each task has three levels, with the numbers one after the other.<br><br><b>Gold per level</b><br>First task: ${fmtNum(MT_GOLD[0])}<br>Second task: ${fmtNum(MT_GOLD[1])}<br>Third task: ${fmtNum(MT_GOLD[2])}<br><br><b>Opens at card level</b><br>First ${mtOpens('', 0)}, second ${mtOpens('', 1)}, third ${mtOpens('', 2)}; a champion's first ${mtOpens('champion', 0)}, second ${mtOpens('champion', 1)}.<br><br>The game shares how many levels you've done of a card, not of which task.`)}`,
+};
+window.moreMastery = function() { listState('mastery', 'p').shown += MT_PAGE; redrawList('mastery', 'p'); };
+function renderMastery() {
+  const tag = window._currentProfile?.data?.tag || '';
+  const st = listState('mastery', 'p');
+  if (st.tag !== tag) { st.tag = tag; st.state = ''; st.sort = 'near'; }
+  if (!document.getElementById('p-mastery-list')) document.getElementById('mastery-pane').innerHTML = `${listToolsHTML('mastery', 'p', 'Search a card or task')}<div id="p-mastery-list"></div>`;
+  const draw = () => {
+    if (allCards.length) redrawList('mastery', 'p');
+    else document.getElementById('p-mastery-list').innerHTML = '<div class="empty-msg">The cards couldn\'t be loaded. Check your connection and try again.</div>';
+  };
+  if (allCards.length) return draw();
+  document.getElementById('p-mastery-list').innerHTML = '<div class="spinner"></div>';
+  maybeLoadCards().catch(() => {}).then(draw);
 }
 // ── Library → Costs: cards and gold per level for every rarity (LEVEL_DATA) ──
 function renderCosts() {
