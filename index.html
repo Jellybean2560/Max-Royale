@@ -577,6 +577,17 @@
   @media (min-width: 640px) { .tk-grid.skin { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .skin .em img { aspect-ratio: 5 / 3; }
   #collect-seg button { padding: 5px 4px; white-space: nowrap; }
+  /* Two decks compared: one line down the middle, each deck's values on its own side of it */
+  .dcmp { position: relative; }
+  .dcmp::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: var(--muted); opacity: .55; }
+  .dcmp .deck-pick { padding: 9px 8px; font: 600 16px/1.2 var(--fd); }
+  @media (max-width: 379px) { .dcmp .deck-pick { min-height: 58px; } .dcmp .deck-pick .dp-label > span:first-child { white-space: normal; } }
+  .dcmp-decks, .dcmp-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .dcmp-row { row-gap: 5px; padding: 6px 0; border-bottom: 1px solid var(--border); font: 400 17px/1.15 var(--fd); text-align: center; overflow-wrap: break-word; }
+  .dcmp-row:last-child { border-bottom: none; }
+  .dcmp-l { position: relative; grid-column: 1 / -1; color: var(--muted); }
+  .dcmp-l > span { display: inline-block; padding: 0 10px; background: var(--surface); }
+  .dcmp-row .best { color: var(--green); font-weight: 700; }
   .em { position: relative; min-width: 0; padding: 6px; border: none; border-radius: 3px; background: var(--surface); color: var(--text); cursor: pointer; }
   .em img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; opacity: 0; }
   .em img.fit { opacity: 1; }
@@ -4497,6 +4508,13 @@ function deckCompareOptions(data, battles, decks, saved = true) {
   if (saved) loadSavedDecks().forEach(d => out.push({ label: `\ue006 ${savedDeckTitle(d)}`, cards: d.cards }));
   return out;
 }
+// Elixir cycle: what a deck's four cheapest cards cost together, null while a cost is unknown. The Mirror has none
+// of its own (one more than the card before it), so it doesn't count
+function deckCycle(names) {
+  const costs = names.filter(n => n !== 'Mirror').map(n => allCards.find(c => c.name === n)?.elixirCost);
+  return names.length < 8 || costs.some(x => x == null) ? null : costs.sort((a, b) => a - b).slice(0, 4).reduce((a, b) => a + b, 0);
+}
+const CYCLE_INFO = 'Cycle: what the four cheapest cards cost together. The lower, the faster you\'re back at the same card.';
 function deckCompareHTML(data, battles, decks, tracked) {
   const opts = deckCompareOptions(data, battles, decks);
   if (opts.length < 2) return '<div class="empty-msg">Needs two decks — play a few, or save some with ☆ in the Decks tab or on the Meta screen.</div>';
@@ -4519,7 +4537,7 @@ function deckCompareHTML(data, battles, decks, tracked) {
     const mine = history[o.cards.map(c => c.form ? `${c.name}[${c.form}]` : c.name).sort().join('|')];
     const metaKey = o.cards.map(c => { const id = byName[c.name]?.id; return id == null ? null : id + (c.form === 'evo' ? 'e' : c.form === 'hero' ? 'h' : ''); });
     const exact = P && !metaKey.includes(null) ? P.decks.find(d => d.key === metaKey.slice().sort().join(',')) : null;
-    return { o, names, elixir: costs.length === 8 ? costs.reduce((a, b) => a + b, 0) / 8 : null,
+    return { o, names, elixir: costs.length === 8 ? costs.reduce((a, b) => a + b, 0) / 8 : null, cycle: deckCycle(names),
       wincons: META_WIN_CONS.filter(w => names.includes(w)), avgLv: levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : null,
       locked: names.filter(n => !owned[n]), gold, mine, exact };
   });
@@ -4528,28 +4546,28 @@ function deckCompareHTML(data, battles, decks, tracked) {
   // One row: label, then each deck's value; better marks the side that wins (1 = higher is better, -1 = lower)
   const row = (label, vals, nums, better) => {
     const best = better && nums[0] != null && nums[1] != null && nums[0] !== nums[1] ? ((nums[0] > nums[1]) === (better > 0) ? 0 : 1) : -1;
-    return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
-      <div style="grid-column:1 / -1;font-family:var(--fd);font-size:17px;line-height:1.2;color:var(--muted);">${label}</div>
-      ${vals.map((v, i) => `<div style="font-family:var(--fd);font-size:17px;line-height:1.15;${best === i ? 'color:var(--green);font-weight:700' : ''}">${v}</div>`).join('')}
+    return `<div class="dcmp-row"><div class="dcmp-l"><span>${label}</span></div>
+      ${vals.map((v, i) => `<div${best === i ? ' class="best"' : ''}>${v}</div>`).join('')}
     </div>`;
   };
   const rec = d => d ? `${d.wins}W ${d.losses}L${d.draws ? ` ${d.draws}D` : ''} · ${Math.round(d.wins / Math.max(d.wins + d.losses + d.draws, 1) * 100)}%` : '—';
   const recN = d => d ? d.wins / Math.max(d.wins + d.losses + d.draws, 1) : null;
-  return `
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+  return `<div class="dcmp">
+    <div class="dcmp-decks">
       ${[0, 1].map(k => `<div style="min-width:0">${sel(k)}
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px">${info[k].o.cards.map(c => deckTileHTML(c.name, c.form, art[c.name], 'deck-list-tile')).join('')}</div>
       </div>`).join('')}
     </div>
     <div style="margin-top:10px">
       ${row('Avg elixir', info.map(x => x.elixir != null ? `\ue00c ${x.elixir.toFixed(1)}` : '—'), info.map(x => x.elixir), -1)}
+      ${row(`Elixir cycle${infoBtn(CYCLE_INFO)}`, info.map(x => x.cycle ?? '—'), info.map(x => x.cycle), -1)}
       ${row('Archetype', info.map(x => x.wincons.length ? x.wincons.map(esc).join(' + ') : '<span class="text-muted">no win condition from the list</span>'))}
       ${row('Your record', info.map(x => rec(x.mine)), info.map(x => x.mine && x.mine.wins + x.mine.losses + x.mine.draws >= 3 ? recN(x.mine) : null), 1)}
       ${row('Top players', info.map(x => x.exact ? `${fmtNum(x.exact.n)} games · ${Math.round(x.exact.rate * 100)}%` : `<span class="text-muted">${P ? 'not in the top 300' : 'open Meta once'}</span>`), info.map(x => x.exact?.rate ?? null), 1)}
       ${row('Your avg level', info.map(x => x.avgLv != null ? x.avgLv.toFixed(1) : '—'), info.map(x => x.avgLv), 1)}
       ${row(`Gold to Lv ${_deckUpTarget}`, info.map(x => x.gold ? `${fmtNum(x.gold)} \ue003` : '<span class="text-green">at target ✓</span>'), info.map(x => x.gold), -1)}
       ${info.some(x => x.locked.length) ? row('Not unlocked', info.map(x => x.locked.length ? `<span class="text-red">${x.locked.map(esc).join(', ')}</span>` : '—')) : ''}
-    </div>
+    </div></div>
     <div style="font-size:12px;color:var(--muted);margin-top:8px">${shared.length ? `${shared.length} card${shared.length === 1 ? '' : 's'} in common: ${shared.map(esc).join(', ')}` : 'No cards in common.'} · green = the better side</div>`;
 }
 window.setDeckCmp = function(k, v) { _deckCmp[k] = parseInt(v, 10) || 0; renderDeckUpgradeScreen(); };
@@ -8334,7 +8352,7 @@ function _renderDeckList(scope) {
     const total = d.wins + d.losses + d.draws;
     const wr = total ? Math.round(d.wins / total * 100) : 0;
     const avgElixir = d.elixir.length ? (d.elixir.reduce((a,b)=>a+b,0)/d.elixir.length).toFixed(1) : '—';
-    const slots = deckSlotNames(d.cards, d.variants);
+    const slots = deckSlotNames(d.cards, d.variants), cycle = deckCycle(slots), elixirRow = () => statRow(cycle != null ? 'Elixir · cycle' : 'Avg Elixir', cycle != null ? `${avgElixir} · ${cycle}` : avgElixir, 'text-blue');
     const cardChips = slots.map(c => deckTileHTML(c, d.variants[c], st.art[c], 'deck-list-tile')).join('');
     const names = slots.join(', ');
     const statRow = (lbl, val, cls) =>
@@ -8357,13 +8375,13 @@ function _renderDeckList(scope) {
           </div>
           <div style="flex:1;min-width:0">
             ${d.unplayed ? `
-            ${statRow('Avg Elixir', avgElixir, 'text-blue')}
+            ${elixirRow()}
             <div style="font-size:12px;color:var(--muted);text-align:center;line-height:1.4;margin-top:6px">No games with it yet on this device — wins and losses show up once ${mine ? 'you play' : 'they play'} it.</div>` : `
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">
               ${statRow('Wins', d.wins, 'text-green')}
               ${statRow('Losses', d.losses, 'text-red')}
               ${statRow('Draws', d.draws, 'text-muted')}
-              ${statRow('Avg Elixir', avgElixir, 'text-blue')}
+              ${elixirRow()}
             </div>
             ${statRow('Win Rate', wr + '%', 'text-accent')}
             <div class="progress-wrap" style="margin-top:2px"><div class="progress-bar" style="width:${wr}%;background:var(--green)"></div></div>`}
@@ -8535,7 +8553,7 @@ const META_MIN_DECK_GAMES = 10;     // win rate / 3-crown sorts need this many g
 const META_MIN_CARD_SHARE = 0.02;   // … and a card in 2% of decks
 const META_PAGE = 30;               // decks shown before "Show more"
 const META_SORTS = {
-  decks: { played: 'Most played', winrate: 'Best win rate', three: 'Most 3-crown wins', edge: 'Beats its ratings' },
+  decks: { played: 'Most played', winrate: 'Best win rate', three: 'Most 3-crown wins', edge: 'Beats its ratings', cycle: 'Fastest cycle' },
   cards: { used: 'Most used', winrate: 'Best win rate', three: 'Most 3-crown wins', trend: 'Trending' },
   players: { rank: 'Rank', day: 'Climbing today', week: 'Climbing this week', fall: 'Falling this week' },
 };
@@ -9011,7 +9029,7 @@ function updateMetaTools() {
   const text = [...on, v !== 'players' && META_SORTS[v][_metaSort[v]], _metaCount?.share != null && `${mPct(_metaCount.share)} of decks played`].filter(Boolean).join(' · ');
   const clear = q || sorted || (v !== 'players' && on.length);
   line.style.display = v === 'players' && !clear ? 'none' : '';
-  line.innerHTML = `<span>${_metaCount ? `<b style="color:var(--text)">${fmtNum(_metaCount.n)}</b> ${_metaCount.n === 1 ? v.slice(0, -1) : v}${text ? ` · ${text}` : ''}` : text}</span>${clear ? '<button onclick="clearMetaFilters()">✕ Clear</button>' : ''}`;
+  line.innerHTML = `<span>${_metaCount ? `<b style="color:var(--text)">${fmtNum(_metaCount.n)}</b> ${_metaCount.n === 1 ? v.slice(0, -1) : v}${text ? ` · ${text}` : ''}` : text}${v === 'decks' ? infoBtn(CYCLE_INFO) : ''}</span>${clear ? '<button onclick="clearMetaFilters()">✕ Clear</button>' : ''}`;
   const go = document.getElementById('mfp-show');
   if (go) go.textContent = metaShowText();
 }
@@ -9091,7 +9109,7 @@ const metaStat = (lbl, val, cls) => `<div class="dst"><b class="${cls}">${val}</
 function metaDeckItemHTML(d, P, head) {
   const art = buildCardArtMap([]);
   const names = d.names.join(', ');
-  const elixir = (d.cards.reduce((sum, c) => sum + c.elixir, 0) / 8).toFixed(1);
+  const elixir = (d.cards.reduce((sum, c) => sum + c.elixir, 0) / 8).toFixed(1), cycle = deckCycle(d.names);
   const wr = Math.round(d.rate * 100);
   return `
     <div class="deck-item">
@@ -9103,7 +9121,7 @@ function metaDeckItemHTML(d, P, head) {
         <div style="flex:1;min-width:0">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px">
             ${metaStat('Games', fmtNum(d.n), '')}
-            ${metaStat('Avg Elixir', elixir, 'text-blue')}
+            ${cycle != null ? metaStat('Elixir · cycle', `${elixir} · ${cycle}`, 'text-blue') : metaStat('Avg Elixir', elixir, 'text-blue')}
             ${metaStat('3-Crown wins', Math.round(d.three / Math.max(d.n, 1) * 100) + '%', 'text-accent')}
             ${d.players == null ? metaStat('Wins', fmtNum(d.w), 'text-muted') : metaStat(d.players === 1 ? 'Player' : 'Players', fmtNum(d.players || 0), 'text-muted')}
           </div>
@@ -9268,8 +9286,9 @@ function metaDecksHTML(P, sort) {
   if (sort === 'three') decks = decks.filter(d => d.n >= META_MIN_DECK_GAMES).sort((a, b) => b.three / b.n - a.three / a.n || b.n - a.n);
   // 100+ games: below that, a deck's edge over its ratings is mostly noise
   if (sort === 'edge') decks = decks.filter(d => metaEdge(d) != null && d.n >= 100).sort((a, b) => metaEdge(b) - metaEdge(a));
+  if (sort === 'cycle') { const cy = new Map(decks.map(d => [d, deckCycle(d.names)])); decks = decks.filter(d => cy.get(d) != null).sort((a, b) => cy.get(a) - cy.get(b) || b.n - a.n); }
   _metaCount = { n: decks.length, ...(filtered ? { share: decks.reduce((a, d) => a + d.n, 0) / P.totalDecks } : {}) };
-  if (!decks.length) return `<div class="empty-msg">${q || filtered ? `No top deck${q ? ` with "${esc(_metaQuery.trim())}"` : ''}${filtered ? ' for these filters' : ''}${sort !== 'played' ? ` with ${META_MIN_DECK_GAMES}+ games` : ''}.` : `No deck has ${META_MIN_DECK_GAMES}+ games yet.`}</div>`;
+  if (!decks.length) return `<div class="empty-msg">${q || filtered ? `No top deck${q ? ` with "${esc(_metaQuery.trim())}"` : ''}${filtered ? ' for these filters' : ''}${sort !== 'played' && sort !== 'cycle' ? ` with ${META_MIN_DECK_GAMES}+ games` : ''}.` : `No deck has ${META_MIN_DECK_GAMES}+ games yet.`}</div>`;
   const shown = decks.slice(0, _metaShown);
   const edgeTxt = d => { const e = metaEdge(d); return sort === 'edge' && e != null ? ` · <b class="${e >= 0 ? 'text-green' : 'text-red'}">${e > 0 ? '+' : ''}${(e * 100).toFixed(1)} pts</b> vs its ratings` : ''; };
   return (!q && !filtered && sort === 'played' && !P.season ? metaWeekHTML(P) : '')
