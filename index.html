@@ -284,6 +284,14 @@
   .card-pick > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card-pick .cpk-note { font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
   .tab-menu.card-pick-menu { display: block; padding: 0 10px 10px; }
+  .bd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+  .bd-grid button, .bd-mine button { padding: 4px 2px; border: 0; border-radius: 3px; background: var(--surface2); color: var(--text); cursor: pointer; font: 600 14px/1.1 var(--fd); }
+  .bd-grid img, .bd-mine img { display: block; height: 48px; width: 100%; object-fit: contain; margin-bottom: 3px; }
+  .bd-mine { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; }
+  .bd-mine span { display: block; overflow-wrap: anywhere; }
+  .bd-add { display: flex; gap: 6px; }
+  .bd-add button { flex: 1 1 auto; padding: 8px 4px; font-size: 15px; justify-content: center; }
+  .bd-add button:disabled { opacity: .35; }
   .cpk-search { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 10px 0; }
   .cpk-search.multi { display: flex; gap: 8px; }
   .tab-menu .cpk-search button { flex-shrink: 0; min-height: 38px; padding: 4px 14px; border-radius: 3px; background: var(--lime); color: var(--ink); border-color: var(--lime); font-weight: 700; }
@@ -1779,7 +1787,7 @@ function linkView() {
     friendFl: [_battleState.f, _battleState.f?.fl, _deckState.f, _deckState.f?.fl],
     meta: [_metaView, _metaQuery, _metaKind, _metaShown, _metaElixir, _metaArch, _metaMine, _metaPeriod, _metaCardQuery, _metaTopQuery, { ..._metaSort }],
     clan: { view: _clanView, tab: _clanTab, tag: _clanTag, data: _clanShown, search: _clanSearchOpen, found: html('clan-found'), tourn: _tournTag, tournHTML: html('tourn-result') },
-    up: [_deckUpMode, _deckUpSelectedDeckIdx, _deckUpCustomIds, _deckUpTarget, _calcView, _calcCard, note?.textContent, note?.style.display],
+    up: [_deckUpMode, _deckUpSelectedDeckIdx, _deckUpCustomIds, _deckUpTarget, _calcView, _calcCard, note?.textContent, note?.style.display, { ..._build }],
     fields: LINK_FIELDS.map(id => document.getElementById(id)?.value),
   };
 }
@@ -1819,6 +1827,7 @@ async function backToPlace(p) {
   if (UP_SCREENS.includes(p.screen)) {
     if (_calcView !== v.up[4]) setCalcView(v.up[4]);
     [_deckUpMode, _deckUpSelectedDeckIdx, _deckUpCustomIds, _deckUpTarget, , _calcCard] = v.up;
+    _build = { ...v.up[8] };
     LINK_FIELDS.slice(2).forEach(field);
     const note = el('card-lookup-note');
     if (note) { note.textContent = v.up[6]; note.style.display = v.up[7]; }
@@ -4450,7 +4459,7 @@ function buildPlanOutput(ctx) {
 // ══════════════════════════════════════════════════════════════
 //  DECK UPGRADE SCREEN
 // ══════════════════════════════════════════════════════════════
-let _deckUpMode = 'recent';            // 'recent' or 'custom'
+let _deckUpMode = 'recent';            // or 'custom' / 'build' / 'saved' / 'compare'
 let _deckUpSelectedDeckIdx = 0;
 let _deckUpCustomIds = [];             // array of selected card IDs (max 8)
 let _deckUpTarget = MAX_LEVEL;
@@ -4494,8 +4503,9 @@ function renderDeckUpgradeScreen() {
     <div class="filter-bar fit" id="deckup-modes" style="margin-bottom:12px">
       <button class="filter-btn ${_deckUpMode==='recent'?'active':''}" onclick="setDeckUpMode('recent')">Recent</button>
       <button class="filter-btn ${_deckUpMode==='custom'?'active':''}" onclick="setDeckUpMode('custom')">Custom</button>
-      <button class="filter-btn ${_deckUpMode==='saved'?'active':''}" onclick="setDeckUpMode('saved')">\ue006 Saved (${loadSavedDecks().length})</button>
-      <button class="filter-btn ${_deckUpMode==='compare'?'active':''}" onclick="setDeckUpMode('compare')">\ue015 Compare</button>
+      <button class="filter-btn ${_deckUpMode==='build'?'active':''}" onclick="setDeckUpMode('build')">Builder</button>
+      <button class="filter-btn ${_deckUpMode==='saved'?'active':''}" onclick="setDeckUpMode('saved')">Saved${(n => n ? ` ${n}` : '')(loadSavedDecks().length)}</button>
+      <button class="filter-btn ${_deckUpMode==='compare'?'active':''}" onclick="setDeckUpMode('compare')">Compare</button>
     </div>`;
 
   let body = '';
@@ -4511,7 +4521,7 @@ function renderDeckUpgradeScreen() {
       const deckCards = data.cards.filter(c => names.has(c.name));
       body += renderDeckBreakdown(deckCards);
     }
-  } else if (_deckUpMode === 'saved') {
+  } else if (_deckUpMode === 'saved' || _deckUpMode === 'build') {
     body = null;
   } else if (_deckUpMode === 'compare') {
     body = deckCompareHTML(data, battles, decks, tracked);
@@ -4522,7 +4532,7 @@ function renderDeckUpgradeScreen() {
   if (body === null) {
     screen.innerHTML = `
     ${modeBar}
-    ${savedDecksHTML()}`;
+    ${_deckUpMode === 'build' ? deckBuilderHTML() : savedDecksHTML()}`;
     return;
   }
   if (currentScreen === 'deckup') side.innerHTML = targetSel;
@@ -4532,6 +4542,99 @@ function renderDeckUpgradeScreen() {
 }
 
 window.setDeckUpMode = function(m) { _deckUpMode = m; renderDeckUpgradeScreen(); };
+
+// ── Upgrade → Deck → Builder: your attacking card, then a spell, a building or any other card, and top players'
+// decks with all of them (any form), best win rate first or what fits your cards. A deck needs BUILD_MIN games. Only
+// cards that still leave a deck can be picked; with few decks left the ones a single pick away follow ──
+const BUILD_MIN = 100, BUILD_PAGE = 10, BUILD_FEW = 3;
+const BUILD_KINDS = { attack: ['Attack', 'attacking card'], spell: ['Spell', 'spell'], building: ['Building', 'building'], troop: ['Troop', 'troop'] };
+let _build = { ids: [], sort: 'win', shown: BUILD_PAGE };
+const inBuilder = () => currentScreen === 'deckup' && _deckUpMode === 'build';
+const buildKind = c => META_WIN_CONS.includes(c.name) ? 'attack' : statKind(c);
+const buildSet = d => d.names.slice().sort().join();
+const buildHas = (d, id) => d.cards.some(c => c.id === id);
+const buildDecks = (P, ids) => P.decks.filter(d => d.n >= BUILD_MIN && ids.every(id => buildHas(d, id)));
+// The cards that go with the picks: [{ c, n: decks }], in most decks first
+function buildOptions(P, kind) {
+  const by = new Map();
+  for (const d of buildDecks(P, _build.ids)) for (const c of d.cards) if (!_build.ids.includes(c.id)) (by.get(c.id) || by.set(c.id, new Set()).get(c.id)).add(buildSet(d));
+  return [...by].map(([id, set]) => ({ c: allCards.find(x => x.id === id), n: set.size })).filter(x => x.c && buildKind(x.c) === kind).sort((a, b) => b.n - a.n || a.c.name.localeCompare(b.c.name));
+}
+const buildPic = c => c?.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="" loading="lazy" decoding="async">` : esc(c?.name || '');
+const buildP = () => _meta?.data?.matches ? metaParsed(_meta.data) : null;
+function deckBuilderHTML() {
+  loadMeta();
+  const P = buildP(), { ids } = _build;
+  const card = h => `<div class="card"><h3 style="margin-bottom:6px">Deck builder${infoBtn(`Pick the card you want to attack with and narrow it down with a spell, a building or a troop. You get the decks top players win with that hold all of them: ranked matches of the last 7 days, ${BUILD_MIN}+ games a deck.`)}</h3>${h}</div>`;
+  if (!P) return card(_metaError && !_metaLoading ? `<div class="empty-msg">${esc(_metaError)}</div>` : _meta?.data ? '<div class="empty-msg">No matches collected yet. Check back in a few hours.</div>' : '<div class="spinner"></div>');
+  const opts = Object.fromEntries(Object.keys(BUILD_KINDS).map(k => [k, buildOptions(P, k)]));
+  const add = Object.keys(BUILD_KINDS).filter(k => ids.length || k !== 'attack')
+    .map(k => `<button class="btn btn-secondary btn-sm" onclick="openBuildPick('${k}')"${opts[k].length ? '' : ' disabled'}>+ ${BUILD_KINDS[k][0]}</button>`).join('');
+  if (!ids.length) return card(`<div class="cs-facts">Your attacking card, and how many decks have it:</div>
+      <div class="bd-grid">${opts.attack.map(({ c, n }) => `<button onclick="buildPick(${c.id})" aria-label="${esc(c.name)}, ${n} deck${n === 1 ? '' : 's'}" title="${esc(c.name)}">${buildPic(c)}<span>${n}</span></button>`).join('')}</div>
+      <div class="cs-facts">Or start with another card:</div><div class="bd-add">${add}</div>`);
+  return card(`<div class="bd-mine">${ids.map(id => { const c = allCards.find(x => x.id === id); return `<button onclick="buildDrop(${id})" aria-label="Take out ${esc(c?.name || '')}">${buildPic(c)}<span>${esc(c?.name || '')}&nbsp;✕</span></button>`; }).join('')}</div>
+      <div class="bd-add">${add}</div>
+      <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:6px;justify-content:center" onclick="buildClear()">Start over</button>`)
+    + `<div class="seg" style="margin-bottom:10px">${[['win', 'Best win rate'], ['fit', 'Fits my cards']].map(([v, l]) => `<button class="${_build.sort === v ? 'active' : ''}" onclick="buildSort('${v}')">${l}</button>`).join('')}</div><div id="build-list">${buildListHTML(P)}</div>`;
+}
+function buildListHTML(P) {
+  const { ids, sort, shown } = _build, data = window._currentProfile?.data, owned = Object.fromEntries((data?.cards || []).map(c => [c.id, c]));
+  const lvl = pc => toDisplayLevel((pc.rarity || 'common').toLowerCase(), pc.level), avg = l => l.reduce((a, b) => a + b, 0) / l.length;
+  const cur = (data?.currentDeck || []).map(c => owned[c.id]).filter(Boolean).map(lvl), all = Object.values(owned).map(lvl).sort((a, b) => b - a);
+  // The gold is to the level you play at: your current deck's, else that of your 8th best card
+  const target = cur.length ? Math.floor(avg(cur)) : all[7] || MIN_LEVEL.common;
+  const fit = d => {
+    const mine = d.cards.map(c => owned[c.id]).filter(Boolean);
+    return { d, avg: mine.length ? avg(mine.map(lvl)) : 0, locked: d.cards.filter(c => !owned[c.id]),
+      forms: d.cards.filter(c => owned[c.id] && ((c.form === 'evo' && !ownsEvo(owned[c.id])) || (c.form === 'hero' && !ownsHero(owned[c.id])))),
+      gold: mine.reduce((g, pc) => g + (lvl(pc) < target ? computeUpgrade((pc.rarity || 'common').toLowerCase(), lvl(pc), pc.count || 0, target).totalGold : 0), 0) };
+  };
+  const best = (a, b) => b.d.rate - a.d.rate || b.d.n - a.d.n;
+  const order = sort === 'fit' ? (a, b) => a.locked.length - b.locked.length || a.forms.length - b.forms.length || a.gold - b.gold || best(a, b) : best;
+  const item = (x, first = '') => metaDeckItemHTML(x.d, P, [first, x.avg ? `Your avg level ${x.avg.toFixed(1)}` : '',
+    x.locked.length ? `<span class="text-red">not unlocked: ${x.locked.map(c => esc(c.name)).join(', ')}</span>` : '',
+    x.forms.length ? `<span class="text-red">no ${x.forms.map(c => `${c.form === 'evo' ? 'Evo' : 'Hero'} ${esc(c.name)}`).join(', ')}</span>` : '',
+    x.gold ? `<span class="text-accent">${fmtNum(x.gold)} \ue003</span> to get all to ${target}` : ''].filter(Boolean).join(' · '));
+  const list = buildDecks(P, ids).map(fit).sort(order).filter(oneEachDeck());
+  let html = `<div class="cs-facts" style="padding-top:0">${list.length ? `<b>${list.length}</b> deck${list.length === 1 ? '' : 's'} with ${ids.length === 1 ? 'this card' : 'these cards'}` : `No top deck with ${BUILD_MIN}+ games has ${ids.length === 1 ? 'this card' : 'all of these cards'} now.`}</div>${list.slice(0, shown).map(x => item(x)).join('')}`;
+  if (list.length > shown) html += `<button class="btn btn-secondary btn-sm" style="width:100%;justify-content:center" onclick="buildMore()">Show more (${list.length - shown})</button>`;
+  if (list.length < BUILD_FEW && ids.length > 1) {
+    // One pick short, never the attacking card
+    const keep = ids.filter(id => META_WIN_CONS.includes(allCards.find(c => c.id === id)?.name)), must = keep.length ? keep : ids.slice(0, 1);
+    const near = P.decks.filter(d => d.n >= BUILD_MIN && must.every(id => buildHas(d, id)) && ids.filter(id => !buildHas(d, id)).length === 1).map(fit).sort(order).filter(oneEachDeck()).slice(0, 5);
+    if (near.length) html += `<div class="news-head over text-accent" role="heading" aria-level="3">Close to it</div>${near.map(x => item(x, `<b style="color:var(--text)">Without ${esc(allCards.find(c => c.id === ids.find(id => !buildHas(x.d, id)))?.name || '')}</b>`)).join('')}`;
+  }
+  return html;
+}
+function drawBuildList() {
+  const el = document.getElementById('build-list'), P = buildP();
+  if (el && P) el.innerHTML = buildListHTML(P);
+}
+function setBuild(change) { Object.assign(_build, { shown: BUILD_PAGE }, change); renderDeckUpgradeScreen(); }
+window.buildPick = function(id) {
+  if (document.querySelector('.tab-menu')) closeTabMenu();
+  if (!_build.ids.includes(id)) setBuild({ ids: [..._build.ids, id] });
+};
+window.buildDrop = id => setBuild({ ids: _build.ids.filter(x => x !== id) });
+window.buildClear = () => setBuild({ ids: [] });
+window.buildSort = sort => setBuild({ sort });
+window.buildMore = function() { _build.shown += BUILD_PAGE; drawBuildList(); };
+function buildGridHTML(kind, q = '') {
+  const t = q.toLowerCase().trim(), list = buildOptions(buildP(), kind).filter(x => x.c.name.toLowerCase().includes(t));
+  return list.map(({ c, n }) => `<button role="menuitem" onclick="buildPick(${c.id})">${buildPic(c)}<span class="cpk-name">${esc(c.name)}</span><span class="cpk-note">${n} deck${n === 1 ? '' : 's'}</span></button>`).join('')
+    || `<div class="empty-msg" style="grid-column:1 / -1">No ${BUILD_KINDS[kind][1]} called “${esc(q.trim())}” in these decks.</div>`;
+}
+window.openBuildPick = function(kind) {
+  document.getElementById('content').scrollTop = 0;  // room for the grid
+  openPopMenu(document.getElementById('deckup-modes'), `<div class="cpk-search"><input type="search" placeholder="\ue004 Search ${BUILD_KINDS[kind][1]}…" aria-label="Search ${BUILD_KINDS[kind][1]}" autocomplete="off"
+      oninput="searchBuildPick('${kind}',this.value)" onkeydown="if(event.key==='Enter')this.blur()"></div>
+    <div class="cpk-grid">${buildGridHTML(kind)}</div>`, 'card-pick-menu');
+};
+window.searchBuildPick = function(kind, q) {
+  const grid = document.querySelector('.cpk-grid');
+  if (grid) { grid.innerHTML = buildGridHTML(kind, q); grid.parentElement.scrollTop = 0; }
+};
 
 // ── Deck compare: two decks side by side — the decks in use, your tracked decks
 // and saved decks — with elixir, archetype, your record, your levels and the gold
@@ -9091,6 +9194,7 @@ async function loadMeta() {
   } finally {
     _metaLoading = false;
   }
+  if (inBuilder()) renderDeckUpgradeScreen();
   refreshCardPage();
   refreshUps();
 }
@@ -9372,6 +9476,7 @@ function metaListHTML() {
   return metaYouHTML(P);
 }
 function redrawMetaList() {
+  if (inBuilder()) return drawBuildList();  // the same deck blocks
   const list = document.getElementById('meta-list');
   if (list) keepMetaSec(() => { list.innerHTML = metaListHTML(); });
 }
@@ -9514,7 +9619,7 @@ async function loadMetaCounters() {
   } finally {
     _metaCountersLoading = false;
   }
-  if (currentScreen === 'meta') redrawMetaList();
+  if (currentScreen === 'meta' || inBuilder()) redrawMetaList();
   refreshPrepNotes();
   refreshCardPage();
 }
@@ -11987,7 +12092,6 @@ function metaYouHTML(P) {
   add('best', '\ue006', 'Best decks for you', bestDecksForYouHTML(P, data, mine));
   add('war', '\ue001', 'War decks', warSetHTML(P, data));
   add('tough', '\ue008', 'Vs toughest cards', counterPickHTML(P, data));
-  add('finish', '\ue023', 'Deck finisher', deckFinisherHTML(P));
   // Most-used top-player cards (all forms together) you own but haven't maxed
   const share = {};
   P.cards.forEach(c => { share[c.id] = (share[c.id] || 0) + c.share; });
@@ -12189,81 +12293,6 @@ function counterPickHTML(P, data) {
   }).join('');
 }
 
-// ── Deck finisher: pick up to 4 cards, get the top-player decks that hold them
-// all (any form), ranked by how well your collection fits — cards not unlocked,
-// evo / hero forms you lack, then the gold to bring the other cards to your
-// picks' level — then win rate. Only the search box's suggestions and the box
-// under it redraw, so the input keeps focus ──
-const FINISH_MAX = 4;
-let _finishIds = [];
-function deckFinisherHTML(P) {
-  return `<div class="card" style="margin-top:4px">
-      <h3 style="margin-bottom:6px">Deck finisher${infoBtn(`Pick up to ${FINISH_MAX} cards you want to play — the top-player decks with all of them, best fit for your cards first.`)}</h3>
-      <input type="search" id="finish-search" placeholder="\ue004 Add a card…" autocomplete="off" oninput="finishSearch(this.value)"
-        style="width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:9px 12px;font-size:14px;font-family:'MR Icons','Inter',sans-serif">
-      <div id="finish-sugg"></div>
-    </div>
-    <div id="finish-box">${deckFinisherBox(P)}</div>`;
-}
-window.finishSearch = function(q) {
-  const el = document.getElementById('finish-sugg');
-  if (!el) return;
-  q = (q || '').trim().toLowerCase();
-  if (!q || _finishIds.length >= FINISH_MAX) { el.innerHTML = ''; return; }
-  const hits = allCards.filter(c => !_finishIds.includes(c.id) && c.name.toLowerCase().includes(q))
-    .sort((a, b) => a.name.toLowerCase().startsWith(q) === b.name.toLowerCase().startsWith(q) ? a.name.localeCompare(b.name) : a.name.toLowerCase().startsWith(q) ? -1 : 1).slice(0, 6);
-  el.innerHTML = hits.map(c => `<div class="stat-row" style="cursor:pointer" onclick="finishPick(${c.id})">
-      <span class="stat-label" style="display:flex;align-items:center;gap:8px;color:var(--text)">${c.iconUrls?.medium ? `<img src="${c.iconUrls.medium}" alt="" style="width:22px;height:28px;object-fit:contain">` : ''}${esc(c.name)}</span>
-      <span class="text-muted">＋</span></div>`).join('') || '<div style="font-size:12px;color:var(--muted);padding:6px 0">No card matches.</div>';
-};
-window.finishPick = function(id) {
-  if (!_finishIds.includes(id) && _finishIds.length < FINISH_MAX) _finishIds.push(id);
-  const input = document.getElementById('finish-search');
-  if (input) { input.value = ''; input.focus(); }
-  finishSearch('');
-  redrawFinisher();
-};
-window.finishDrop = function(id) { _finishIds = _finishIds.filter(x => x !== id); redrawFinisher(); };
-function redrawFinisher() {
-  const el = document.getElementById('finish-box');
-  if (el && _meta?.data) el.innerHTML = deckFinisherBox(metaParsed(_meta.data));
-}
-function deckFinisherBox(P) {
-  if (!_finishIds.length) return '';
-  const art = buildCardArtMap([]);
-  const chips = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px">${_finishIds.map(id => {
-    const c = allCards.find(x => x.id === id);
-    return `<button class="btn btn-secondary btn-sm" style="font-size:15px;padding:4px 10px" onclick="finishDrop(${id})" title="Remove">${esc(c?.name || id)} ✕</button>`;
-  }).join('')}</div>`;
-  const data = window._currentProfile?.data;
-  const owned = Object.fromEntries((data?.cards || []).map(c => [c.id, c]));
-  const lvl = pc => toDisplayLevel((pc.rarity || 'common').toLowerCase(), pc.level);
-  const picked = _finishIds.map(id => owned[id]).filter(Boolean).map(lvl);
-  const target = picked.length ? Math.max(...picked) : null;
-  const fits = P.decks.filter(d => d.n >= META_MIN_DECK_GAMES && _finishIds.every(id => d.cards.some(c => c.id === id)))
-    .map(d => {
-      let gold = 0, locked = 0;
-      const missing = [];
-      d.cards.forEach(c => {
-        const pc = owned[c.id];
-        if (!pc) { locked++; return; }
-        const l = lvl(pc);
-        if (target && l < target) gold += computeUpgrade((pc.rarity || 'common').toLowerCase(), l, pc.count || 0, target).totalGold;
-        if ((c.form === 'evo' && !ownsEvo(pc)) || (c.form === 'hero' && !ownsHero(pc))) missing.push(c);
-      });
-      return { d, gold, locked, missing };
-    })
-    .sort((a, b) => data ? a.locked - b.locked || a.missing.length - b.missing.length || a.gold - b.gold || b.d.rate - a.d.rate : b.d.rate - a.d.rate)
-    .filter(oneEachDeck())
-    .slice(0, META_FIT_SHOWN);
-  if (!fits.length) return chips + `<div class="empty-msg" style="margin-bottom:12px">No top deck with ${META_MIN_DECK_GAMES}+ games holds all of these cards — try fewer.</div>`;
-  return chips + fits.map(({ d, gold, locked, missing }) => metaDeckItemHTML(d, P, [
-      `${Math.round(d.rate * 100)}% wins`,
-      locked ? `<span class="text-red">${locked} card${locked === 1 ? '' : 's'} not unlocked</span>` : '',
-      missing.length ? `<span class="text-red">no ${missing.map(c => `${c.form === 'evo' ? 'Evo' : 'Hero'} ${esc(c.name)}`).join(', ')}</span>` : '',
-      target ? (gold ? `<span class="text-accent">${fmtNum(gold)} \ue003</span> to get the rest to ${target}` : `<span class="text-green">all at ${target}+ ✓</span>`) : ''
-    ].filter(Boolean).join(' · '))).join('');
-}
 // Best next unlock: the card, evolution or hero that completes the most winning
 // top decks (META_FIT_MIN_GAMES+ games, 50%+) you're exactly one unlock short of.
 // A locked card played as its evolution or hero needs two unlocks, so it doesn't count.
@@ -12499,7 +12528,7 @@ async function loadMetaTop() {
     if (!_metaTop) _metaTop = { error: e.message };
   } finally {
     _metaTopLoading = false;
-    if (currentScreen === 'meta' && (_metaView === 'players' || _metaView === 'decks' || _metaDeckOpen.size)) redrawMetaList();
+    if (currentScreen === 'meta' && (_metaView === 'players' || _metaView === 'decks' || _metaDeckOpen.size) || inBuilder()) redrawMetaList();
     refreshSeasonCards();
   }
 }
