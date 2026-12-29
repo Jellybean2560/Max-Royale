@@ -530,6 +530,21 @@
   .rk img { display: block; width: 32px; height: 38px; object-fit: contain; }
   .mt button { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; width: 100%; padding: 9px 0; border: none; border-bottom: 1px solid var(--border); background: none; color: var(--text); text-align: left; cursor: pointer; }
   .mt img { display: block; width: 40px; height: 48px; object-fit: contain; }
+  .ar { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 6px 10px; align-items: center; background: var(--surface); padding: 10px 12px; margin-bottom: 6px; }
+  .ar.me { box-shadow: inset 3px 0 var(--lime); }
+  .ar-pic { width: 64px; height: 56px; display: grid; place-items: center; font: italic 800 30px/1 var(--fd); color: var(--muted); }
+  .ar-pic img { display: block; width: 64px; height: 56px; object-fit: contain; }
+  .ar-pic + div { min-width: 0; overflow: hidden; }
+  .ar .facts { margin-left: -11px; }
+  .ar .facts > span { padding-left: 11px; }
+  .ar .facts > span::before { left: 3px; }
+  .ar b { font: 700 19px/1.2 var(--fd); }
+  .ar b i { color: var(--muted); font-style: normal; margin-right: 2px; }
+  .ar .facts, .ar small { font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .ar-cards { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px; }
+  .ar-cards button { padding: 0; border: 0; background: none; cursor: pointer; }
+  .ar-cards img { display: block; width: 100%; max-width: 46px; aspect-ratio: 5 / 6; object-fit: contain; }
+  .ar-cards .no { opacity: .35; filter: grayscale(1); }
   .mt-b, .mt-h, .mt-t { display: block; min-width: 0; }
   .mt-h { display: flex; justify-content: space-between; gap: 8px; font: 700 19px/1.15 var(--fd); }
   .mt-h b { flex: none; font-weight: 600; font-size: 17px; color: var(--muted); }
@@ -958,6 +973,7 @@
       <div id="collect-pane"></div>
       <div id="rank-pane"></div>
       <div id="spells-pane"></div>
+      <div id="arenas-pane"></div>
       <div id="drops-pane"></div>
       <div id="costs-pane"></div>
       <div id="mastery-pane"></div>
@@ -1582,8 +1598,8 @@ let _guideView = 'collect';
 window.setGuidePart = function(v) { _guideView = v; drawGuide(); document.getElementById('content').scrollTop = 0; };
 function drawGuide() {
   drawParts('guide', 'guide', _guideView);
-  ['collect', 'rank', 'mastery', 'spells', 'drops', 'costs'].forEach(v => { document.getElementById(`${v}-pane`).style.display = v === _guideView ? '' : 'none'; });
-  ({ collect: renderCollect, rank: renderRank, mastery: renderMastery, spells: renderSpellCalc, drops: renderDropRates, costs: renderCosts })[_guideView]();
+  ['collect', 'rank', 'mastery', 'spells', 'arenas', 'drops', 'costs'].forEach(v => { document.getElementById(`${v}-pane`).style.display = v === _guideView ? '' : 'none'; });
+  ({ collect: renderCollect, rank: renderRank, mastery: renderMastery, spells: renderSpellCalc, arenas: renderArenas, drops: renderDropRates, costs: renderCosts })[_guideView]();
 }
 const UP_SCREENS = ['calc', 'deckup'];
 let _upLast = 'calc';
@@ -1715,7 +1731,7 @@ function closeTabMenu() {
 const PARTS = {
   up: { set: v => setUpPart(v), list: [['calc', '\ue00e', 'Card'], ['deck', '\ue007', 'Deck'], ['budget', '\ue003', 'Budget']] },
   social: { set: v => setSocialPart(v), list: [['friends', '\ue02a', 'Friends'], ['clan', '\ue008', 'Clan'], ['rank', '\ue002', 'Leaderboards'], ['tourn', '\ue001', 'Tournament']] },
-  guide: { set: v => setGuidePart(v), list: [['collect', '\ue04b', 'Collection'], ['rank', '\ue01e', 'Rankings'], ['mastery', '\ue005', 'Mastery Tasks'], ['spells', '\ue042', 'Spells'], ['drops', '\ue049', 'Drop Rates'], ['costs', '\ue003', 'Upgrade Costs']] },
+  guide: { set: v => setGuidePart(v), list: [['collect', '\ue04b', 'Collection'], ['rank', '\ue01e', 'Rankings'], ['mastery', '\ue005', 'Mastery Tasks'], ['spells', '\ue042', 'Spells'], ['arenas', '\ue002', 'Arenas'], ['drops', '\ue049', 'Drop Rates'], ['costs', '\ue003', 'Upgrade Costs']] },
   news: { set: v => setNewsTab(v), list: [['changes', '\ue015', 'Balance Changes'], ['news', '\ue00b', 'Posts'], ['guides', '\ue006', "What's New"], ['rewards', '\ue049', 'Rewards']] },
 };
 // news: { part: how many new things are in it }, a red number on the strip and in the grid
@@ -3965,7 +3981,7 @@ function renderProfile(data, battles, late = false) {
   updateTabFade(el.querySelector('.tab-bar'));
   pinUnder('p', el.querySelector('.ph-sticky'), el);
   // The Library's checklists are this account's (_currentProfile is set right around this)
-  if (currentScreen === 'guide') setTimeout(() => { if (currentScreen === 'guide' && _guideView === 'costs') renderCosts(); else if (currentScreen === 'guide' && _guideView === 'mastery') renderMastery(); else if (currentScreen === 'guide' && _guideView === 'collect' && document.getElementById('collect-pane').dataset.of !== collectOf()) renderCollect(); });
+  if (currentScreen === 'guide') setTimeout(() => { if (currentScreen === 'guide' && _guideView === 'costs') renderCosts(); else if (currentScreen === 'guide' && _guideView === 'mastery') renderMastery(); else if (currentScreen === 'guide' && _guideView === 'arenas') renderArenas(); else if (currentScreen === 'guide' && _guideView === 'collect' && document.getElementById('collect-pane').dataset.of !== collectOf()) renderCollect(); });
   updateProfileAge();
   warReminder(data);
   readyNote(data);
@@ -5233,6 +5249,78 @@ function dropStarHTML(st, chances, lvl, arena, cosmetics) {
     </details>`;
 }
 
+// ── Library → Arenas: what each arena of the Trophy Road opens. The API has no arena list. Names from players in
+// all 32; what opens where and the King Tower level read once from Deck AI's arena pages (29 Dec 2026, by hand, never
+// from code), checked on 149 players in low arenas (their cards) and 224 in all (King Tower). Pictures: the Fan Kit's.
+// [name, King Tower level it asks for, picture, cards]; the index is the arena's number, its trophies in ARENA_TROPHIES
+const ARENAS = [
+  ['Training Camp', 0, 'w9DXcQkbaPMFJStM4gC7.png', ['Knight', 'Archers', 'Giant', 'Minions', 'Musketeer', 'Mini P.E.K.K.A', 'Fireball', 'Arrows']],
+  ['Goblin Stadium', 1, 'vcRGo4qAJ58pJ7ZvbuwU.png', ['Goblins', 'Spear Goblins', 'Goblin Hut', 'Goblin Cage']],
+  ['Bone Pit', 2, 'F8hTPxkSALXCe3siHbez.png', ['Skeletons', 'Valkyrie', 'Bomber', 'Tombstone']],
+  ['Barbarian Bowl', 3, '2xwK12JnFrE1pXkikwJL.png', ['Barbarians', 'Battle Ram', 'Mega Minion', 'Cannon']],
+  ['Spell Valley', 4, 'Qp3gC1F3FgDKzJLTsfJR.png', ['Wizard', 'Fire Spirit', 'Skeleton Dragons', 'Electro Spirit', 'Inferno Tower', 'Bomb Tower']],
+  ["Builder's Workshop", 5, 'wBPWqboiyQBVqk2hEuiU.png', ['Hog Rider', 'Bats', 'Flying Machine', 'Minion Giant', 'Mortar', 'Rocket', 'Zap']],
+  ["P.E.K.K.A's Playhouse", 6, '9Cj8JTRT1HcrLv9MiGdd.png', ['P.E.K.K.A', 'Witch', 'Skeleton Army', 'Baby Dragon', 'Guards', 'Goblin Barrel']],
+  ['Royal Arena', 7, 'ByKz7ydDveYSR4tpnJ59.png', ['Balloon', 'Prince', 'Royal Giant', 'Dark Prince', 'Three Musketeers', 'Royal Recruits', 'Royal Hogs']],
+  ['Frozen Peak', 8, 'ERv3pBBziQUaLstat8gk.png', ['Giant Skeleton', 'Ice Spirit', 'Ice Golem', 'Battle Healer', 'Freeze', 'Lightning', 'Giant Snowball', 'Vines']],
+  ['Jungle Arena', 9, 'WZ36VhmgHLFBxRfXcW4z.png', ['Dart Goblin', 'Goblin Gang', 'Skeleton Barrel', 'Goblin Giant', 'Rune Giant', 'Berserker', 'Barbarian Hut', 'Poison', 'Barbarian Barrel']],
+  ['Hog Mountain', 9, 'GPwrRx1J1wxXjoC7aSKp.png', ['Golem', 'Minion Horde', 'Elite Barbarians', 'Hunter', 'Zappies', 'Tesla', 'X-Bow', 'Furnace']],
+  ['Electro Valley', 9, 'iYzKeu6zh8sXFHUN5dih.png', ['Princess', 'Miner', 'Sparky', 'Inferno Dragon', 'Electro Wizard', 'Ram Rider', 'Mega Knight', 'The Log']],
+  ['Spooky Town', 10, 'iG5s438kNYQ89pJoQE77.png', ['Ice Wizard', 'Royal Ghost', 'Wall Breakers', 'Electro Dragon', 'Firecracker', 'Phoenix', 'Goblin Demolisher', 'Graveyard', 'Earthquake']],
+  ["Rascal's Hideout", 10, 'FpyAM7DqPsNfwWMJ8eQc.png', ['Lava Hound', 'Bowler', 'Bandit', 'Rascals', 'Magic Archer', 'Electro Giant', 'Suspicious Bush', 'Heal Spirit']],
+  ['Serenity Peak', 10, 'cQfDwe9fwxVCsMhtJ1za.png', ['Lumberjack', 'Executioner', 'Night Witch', 'Elixir Golem', 'Ronin', 'Goblin Drill', 'Rage', 'Royal Delivery', 'Goblin Curse']],
+  ["Miner's Mine", 10, 'vR58EtNzUSSn71tpvyoh.png', ['Cannon Cart', 'Fisherman', 'Mother Witch', 'Goblin Machine', 'Elixir Collector', 'Mirror', 'Tornado', 'Clone', 'Void', 'Spirit Empress']],
+  ["Executioner's Kitchen", 11, 'qjuw7LqzcYRFYDe7GG3m.png', ['Skeleton King', 'Golden Knight']],
+  ['Royal Crypt', 11, 'FSqWCD5Twb4gRjyn3fUv.png', ['Mighty Miner', 'Archer Queen', 'Boss Bandit', 'Barbarian King']],
+  ['Silent Sanctuary', 11, 'nzdsWnTRGHGzt9rYgehX.png', ['Monk', 'Little Prince', 'Goblinstein']],
+  ['Dragon Spa', 11, 'USFLgF5kf8tB9bkK8mkH.png'],
+  ['Boot Camp', 11, 'h43m43X9MGg7mwNucToy.png'],
+  ['Clash Fest', 12, 'eMkgbbnkvFnKsTfdWvuQ.png'],
+  ['PANCAKES!', 12, 'CpPXZqDGHmV1SMnjXc7y.png'],
+  ['Valkalla', 12, 'EXpfWEWAUNPJJgXN5H5N.png'],
+  ['Legendary Arena', 12, 'o2hGUE2Y1ny5nDxJbctK.png'],
+  ['Lumberlove Cabin', 12, 'mryWevzqNDS2pgMw5nJA.png'],
+  ['Royal Road', 12, '8MFChnCEToqXYxXQwkoZ.png'],
+  ['Musketeer Street', 13, 'm4n29VKnujWokhXeeRK4.png'],
+  ['Summit of Heroes', 13, 'nYRLdi2jgCL2rg7ZKaGi.png'],
+  ['Magic Academy', 13, 'hokoH29b5VakPt3N4uq7.jpg'],
+  ['Ultimate Clash Pit', 13, 'LSXUCqJG68ureT9utYLt.png'],
+  ["Little Prince's Tavern", 13, '33PaMNeL4YBwBT4911z6.png'],
+  ['Spirit Square', 13, ''],
+];
+// What else opens there; the tower troops by name
+const ARENA_OPENS = { 1: ['Clans', 'more deck slots'], 2: ['clan donations', 'magic items', 'Pass Royale'], 3: ['evolution slot', 'clan trading', 'duel decks'], 4: ['card masteries', 'clan requests: 20 commons or 2 rares'],
+  5: ['hero slot'], 7: ['clan requests: 30 commons or 3 rares'], 10: ['wild slot (evolution or hero)', 'clan requests: 40 commons or 4 rares'] };
+const ARENA_TROOPS = { 0: 'Tower Princess', 8: 'Cannoneer', 11: 'Dagger Duchess', 13: 'Royal Chef' };
+function renderArenas() {
+  const data = window._currentProfile?.data, mine = data ? arenaNumber(data) : null, have = new Set([...(data?.cards || []), ...(data?.supportCards || [])].map(c => c.id));
+  const byName = new Map([...allCards, ..._towerTroops, ...(data?.supportCards || [])].map(c => [c.name, c])), road = data ? roadTrophies(data) : 0;
+  const tile = (name, troop) => {
+    const c = byName.get(name);
+    if (!c) return '';
+    const no = data && !have.has(c.id), act = !troop ? `data-card="${esc(name)}"` : `onclick="openStats(${c.id},'p','')"`;
+    return `<button ${act}${no ? ' class="no"' : ''} aria-label="${esc(name)}${no ? ', not unlocked' : ''}" title="${esc(name)}"><img src="${c.iconUrls?.medium || ''}" alt="" loading="lazy" decoding="async"></button>`;
+  };
+  const row = ([name, king, pic, cards = []], n) => {
+    const at = n ? ARENA_TROPHIES[n - 1] : 0, opens = [...(ARENA_TROOPS[n] ? [`${ARENA_TROOPS[n]} (tower troop)`] : []), ...(ARENA_OPENS[n] || [])].join(', ');
+    return `<div class="ar${n === mine ? ' me' : ''}" id="arena-${n}">
+      <div class="ar-pic">${pic ? `<img src="${kitImg(pic)}" alt="" crossorigin="anonymous" loading="lazy" decoding="async" onload="fitArt(this)" onerror="this.replaceWith('${n}')">` : n}</div>
+      <div><b>${n ? `<i>${n}</i> ` : ''}${esc(name)}</b>
+        <div class="facts"><span>${n ? `\ue002 ${fmtNum(at)}+` : 'The tutorial'}</span>${king > 1 ? `<span>King Tower ${king}+</span>` : ''}${n === mine ? '<span class="text-accent">you are here</span>' : ''}</div>
+        ${opens ? `<small>Opens: ${opens}</small>` : ''}</div>
+      ${cards.length || ARENA_TROOPS[n] ? `<div class="ar-cards">${cards.map(c => tile(c)).join('')}${ARENA_TROOPS[n] ? tile(ARENA_TROOPS[n], true) : ''}</div>` : ''}</div>`;
+  };
+  const next = mine && mine < MAX_ARENA ? mine + 1 : 0, from = mine ? ARENA_TROPHIES[mine - 1] : 0, to = next ? ARENA_TROPHIES[mine] : 0, placed = new Set(ARENAS.flatMap(a => a[3] || []));
+  const late = allCards.filter(c => !placed.has(c.name)), left = Math.max(0, to - road);
+  const head = mine ? `<div class="card"><h3>Arena ${mine}: ${esc(ARENAS[mine][0])}${infoBtn('Your highest arena: you never drop out of one. A card opens once you reach its arena; events and the shop sometimes give one earlier. An arena also asks for a King Tower level.')}</h3>
+      ${next ? `<div class="cs-facts">${left ? `${fmtNum(left)} trophies to` : 'Next:'} arena ${next}, ${esc(ARENAS[next][0])} (${fmtNum(to)})</div>
+      <div class="progress-wrap" style="margin:8px 0 0"><div class="progress-bar" style="width:${Math.max(0, Math.min(100, (road - from) / (to - from) * 100))}%;background:var(--green)"></div></div>` : '<div class="cs-facts">The last arena of the Trophy Road.</div>'}
+      <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="document.getElementById('arena-${mine}').scrollIntoView({block:'center'})">Show in the list</button></div>` : '';
+  document.getElementById('arenas-pane').innerHTML = `${head}<div class="ar-list">${ARENAS.map(row).join('')}</div>
+    ${late.length && allCards.length ? `<div class="cs-facts" style="margin-top:10px">Arena not added yet: ${late.map(c => esc(c.name)).join(', ')}</div>` : ''}
+    <p class="fan-note">This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: <a href="https://supercell.com/en/fan-content-policy/" target="_blank" rel="noopener">www.supercell.com/fan-content-policy</a>.</p>`;
+  if (!allCards.length) maybeLoadCards().then(() => { if (allCards.length && currentScreen === 'guide' && _guideView === 'arenas') renderArenas(); });
+}
 function renderDropRates() {
   const el = document.getElementById('drops-pane');
   if (!el) return;
@@ -7450,7 +7538,7 @@ const ticksGot = kind => {
   if (kind === 'emote') { delete got[EMOTE_NONE]; if (tag) for (const id of EMOTE_START) got[id] = got[id] || 1; }
   return got;
 };
-const kitImg = f => /^[A-Za-z0-9]+\.png$/.test(f) ? `https://media.ffycdn.net/eu/supercell/${f}?width=320&format=webp` : f;
+const kitImg = f => /^[A-Za-z0-9]+\.(png|jpg)$/.test(f) ? `https://media.ffycdn.net/eu/supercell/${f}?width=320&format=webp` : f;
 let _collect = 'emote';  // or 'frame' / 'deco', the two parts of a banner, or 'skin'
 const COLLECT = { emote: 'Emotes', frame: 'Frames', deco: 'Decorations', skin: 'Tower skins' };
 const collectKind = () => _collect === 'frame' || _collect === 'deco' ? 'banner' : _collect;
