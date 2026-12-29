@@ -651,5 +651,5 @@ It is **still present in git history** and was served publicly from GitHub Pages
 156. Elixir cycle on decks (Decks tab, Meta with a Fastest cycle sort, Compare); a line between the two decks in Upgrade → Deck → Compare
 157. Compare: troops / buildings / spells, cards that hit air, spell damage on a tower, and top decks with your win condition to put next to yours; the Furnace counts as a troop
 158. Overview: won and lost over 7 days, 30 days or all beside the last 40 battles; every star level a card can have in the Cards list; live ranks and ratings in Meta → Players; the drop rates' new page
-159. Cards list sorted by star levels (most first, most still to get); the card page shows the cards it has of all it takes for the next level and for level 16, in the same way
+159. Cards list sorted by star level (↓ / ↑); the card page shows the cards it has of all it takes for the next level and for level 16, in the same way
 160. Emotes: the loading circle is no longer listed as one, and the four starting emotes are ticked for everyone (661 in all)

@@ -1200,7 +1200,8 @@ const RARITY_ORDER = { common:0, rare:1, epic:2, legendary:3, champion:4 };
 
 const CARD_SORT_OPTIONS = [
   ['closest-max', 'Closest to Max'], ['level-desc', 'Level ↓'],
-  ['level-asc',   'Level ↑'],       ['rarity',     'Rarity'], ['stars', 'Stars: most first'], ['stars-left', 'Stars: most to get']
+  ['level-asc',   'Level ↑'],       ['rarity',     'Rarity'],
+  ['stars-desc',  'Star level ↓'],   ['stars-asc',  'Star level ↑']
 ];
 const CARD_RARITY_OPTIONS = [
   ['all','All Rarities'], ['common','Common'], ['rare','Rare'],
@@ -1236,9 +1237,9 @@ const CARD_SORTS = {
   'level-desc':  (a,b) => b.disp - a.disp,
   'level-asc':   (a,b) => a.disp - b.disp,
   'rarity':      (a,b) => (RARITY_ORDER[b.r]||0) - (RARITY_ORDER[a.r]||0) || b.disp - a.disp,
-  // Most stars, then the fewest missing; or most missing, then the fewest it has
-  'stars':       (a,b) => (b.starLevel||0) - (a.starLevel||0) || starMax(a) - starMax(b) || a.name.localeCompare(b.name),
-  'stars-left':  (a,b) => (starMax(b) - (b.starLevel||0)) - (starMax(a) - (a.starLevel||0)) || (a.starLevel||0) - (b.starLevel||0) || a.name.localeCompare(b.name)
+  // Up: the ones with most still to get first among equals, cards that have no stars at the end
+  'stars-desc':  (a,b) => (b.starLevel||0) - (a.starLevel||0) || starMax(a) - starMax(b) || a.name.localeCompare(b.name),
+  'stars-asc':   (a,b) => !starMax(a) - !starMax(b) || (a.starLevel||0) - (b.starLevel||0) || starMax(b) - starMax(a) || a.name.localeCompare(b.name)
 };
 
 // The search row, filter panel and count line of both Cards panes. scope: 'p'
