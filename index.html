@@ -7422,7 +7422,16 @@ const TICKS = {
   skin: { key: 'cr_skins_v1', cache: 'cr_skins_cache', url: '/skins', file: 'skins/list.json', fileCache: 'cr_skins_list', page: 60, ask: 'Search a tower skin' },
 };
 for (const t of Object.values(TICKS)) Object.assign(t, { data: null, info: null, list: null, own: 0, loading: false });
-const ticksGot = kind => { try { return JSON.parse(localStorage.getItem(TICKS[kind].key) || '{}')[listState(kind, 'p').tag] || {}; } catch(e) { return {}; } };
+// The four King emotes every player starts with: always ticked. EMOTE_NONE: in the Fan Kit's list, but no emote:
+// the circle the game shows while an emote loads
+const EMOTE_START = [50802, 50877, 50983, 51051], EMOTE_NONE = 50837;
+const ticksGot = kind => {
+  const { tag } = listState(kind, 'p');
+  let got = {};
+  try { got = JSON.parse(localStorage.getItem(TICKS[kind].key) || '{}')[tag] || {}; } catch(e) {}
+  if (kind === 'emote') { delete got[EMOTE_NONE]; if (tag) for (const id of EMOTE_START) got[id] = got[id] || 1; }
+  return got;
+};
 const kitImg = f => /^[A-Za-z0-9]+\.png$/.test(f) ? `https://media.ffycdn.net/eu/supercell/${f}?width=320&format=webp` : f;
 let _collect = 'emote';  // or 'frame' / 'deco', the two parts of a banner, or 'skin'
 const COLLECT = { emote: 'Emotes', frame: 'Frames', deco: 'Decorations', skin: 'Tower skins' };
@@ -7536,7 +7545,7 @@ function emoteItems() {
   const t = TICKS.emote;
   if (t.list) return t.list;
   const cards = new Map(allCards.flatMap(c => [[emoteKey(c.name), c.name], [emoteKey(c.name).replace(/s$/, ''), c.name]]));
-  const list = (t.data?.data?.items || []).map(([id, file, img, at]) => { const name = emoteName(file, cards); return { id, name, key: emoteKey(name + file), img: kitImg(img), at }; });
+  const list = (t.data?.data?.items || []).filter(x => x[0] !== EMOTE_NONE).map(([id, file, img, at]) => { const name = emoteName(file, cards); return { id, name, key: emoteKey(name + file), img: kitImg(img), at }; });
   for (const [id, name, pic, after] of EMOTE_EXTRA) {
     const i = list.findIndex(e => e.id === after);
     list.splice(i < 0 ? list.length : i, 0, { id, name, key: emoteKey(name + pic), img: `emotes/${pic}.webp`, at: list[i]?.at || '' });
@@ -7624,8 +7633,8 @@ function drawTickList(kind, list, st, cls) {
   const years = new Map();
   for (const e of list) { const y = years.get(e.y) || years.set(e.y, { n: 0, got: 0, tiles: [] }).get(e.y); y.n++; if (got[e.id]) y.got++; }
   for (const e of list.slice(0, st.shown)) years.get(e.y).tiles.push(tickTileHTML(kind, e, got[e.id]));
-  _tickYears[kind] = Object.fromEntries([...years.keys()].map(y => [y, list.filter(e => e.y === y).map(e => e.id)]));
-  return `${[...years].filter(([, y]) => y.tiles.length).map(([y, x]) => `<section class="tk-sec"><div class="tk-y">${y || 'Before May 2023'}<span><b class="tk-n">${x.got}</b> / ${x.n}</span>${st.tag ? `<button onclick="tickYear('${kind}','${y}')">${tickYearText(x.got === x.n)}</button>` : ''}</div><div class="tk-grid ${cls}">${x.tiles.join('')}</div></section>`).join('')}
+  _tickYears[kind] = Object.fromEntries([...years.keys()].map(y => [y, list.filter(e => e.y === y && !(kind === 'emote' && EMOTE_START.includes(e.id))).map(e => e.id)]));
+  return `${[...years].filter(([, y]) => y.tiles.length).map(([y, x]) => `<section class="tk-sec"><div class="tk-y">${y || 'Before May 2023'}<span><b class="tk-n">${x.got}</b> / ${x.n}</span>${st.tag && _tickYears[kind][y].length ? `<button onclick="tickYear('${kind}','${y}')">${tickYearText(x.got === x.n)}</button>` : ''}</div><div class="tk-grid ${cls}">${x.tiles.join('')}</div></section>`).join('')}
     ${list.length > st.shown ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px;justify-content:center" onclick="moreTicks('${kind}')">Show more (${fmtNum(list.length - st.shown)})</button>` : ''}`;
 }
 function tickTileHTML(kind, e, on) {
@@ -7661,7 +7670,7 @@ LISTS.emote = {
   groups: () => [tickHave, ...(TICKS.emote.info ? [['How to get it', 'how', { '': 'All', ...EMOTE_HOW }, 2], tickYears('emote')] : [])],
   filter: (scope, f) => tickFilter('emote', f, e => !f.how || e.how === f.how),
   draw: (scope, list, st) => drawTickList('emote', list, st, ''),
-  all: list => tickAll('emote', list, `Tap an emote to tick it off when you have it. The game only shares how many you own, not which ones.<br><br><b>Shop</b>: turns up in the shop for gems.<br><b>Offers & events</b>: from after September 2023, when new emotes stopped going to the shop's emote section; they come from offers, events, Lucky Chests or links.<br><b>Exclusive</b>: had for a limited time, never in the emote section.<br><b>Trophy Road & more</b>: you start with them, or get them on the Trophy Road or in Ranked.<br><br>The pictures come from Supercell's Fan Kit. ${EMOTE_EXTRA.length} that aren't in it, and the years and ways to get them, are from the Clash Royale Wiki (Fandom).`),
+  all: list => tickAll('emote', list, `Tap an emote to tick it off when you have it. The game only shares how many you own, not which ones. The four from 2016 are always ticked: every player starts with them.<br><br><b>Shop</b>: turns up in the shop for gems.<br><b>Offers & events</b>: from after September 2023, when new emotes stopped going to the shop's emote section; they come from offers, events, Lucky Chests or links.<br><b>Exclusive</b>: had for a limited time, never in the emote section.<br><b>Trophy Road & more</b>: you start with them, or get them on the Trophy Road or in Ranked.<br><br>The pictures come from Supercell's Fan Kit. ${EMOTE_EXTRA.length} that aren't in it, and the years and ways to get them, are from the Clash Royale Wiki (Fandom).`),
 };
 LISTS.banner = {
   word: 'item',
@@ -7687,6 +7696,7 @@ window.moreTicks = function(kind) { listState(kind, 'p').shown += TICKS[kind].pa
 window.tickItem = function(kind, id, btn) {
   const { tag } = listState(kind, 'p');
   if (!tag) return;  // no profile: the line on top says so
+  if (kind === 'emote' && EMOTE_START.includes(id)) return;  // everyone has them
   hideTickUndo();
   const on = !ticksGot(kind)[id];
   setTicks(kind, tag, g => { if (on) g[id] = Date.now(); else delete g[id]; });
