@@ -268,6 +268,7 @@
   .season-bar button { height: 40px; border-radius: 3px; border: none; background: var(--surface2); color: var(--text); font-family: var(--fd); font-size: 18px; font-weight: 700; cursor: pointer; }
   .season-bar button:first-child, .season-bar button:last-child { width: 48px; flex-shrink: 0; font-size: 20px; line-height: 1; }
   .season-bar button:nth-child(2) { flex: 1; min-width: 0; }
+  .season-bar small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 1.1; font-weight: 500; color: var(--muted); }
   .season-bar button:disabled { opacity: 0.35; cursor: default; }
   .tab-menu.season-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .tab-menu.season-menu button { min-height: 44px; }
@@ -751,6 +752,7 @@
   .bt-fold { padding: 4px 12px 12px; font-family: 'MR Icons', 'Inter', sans-serif; font-size: 12px; font-weight: 400; }
 
   /* ── Deck builder ── */
+  .deck-name { font: 700 16px/1 var(--fd); color: var(--text); margin-right: 4px; white-space: nowrap; }
   .deck-item { background: var(--surface); border: 0 solid; padding: 12px; margin-bottom: 10px; }
   .deck-item[style*="border-color"] { border-left-width: 4px; }
   .deck-stats { display: flex; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -1225,12 +1227,123 @@ const RARITY_ORDER = { common:0, rare:1, epic:2, legendary:3, champion:4 };
 const CARD_SORT_OPTIONS = [
   ['closest-max', 'Closest to Max'], ['level-desc', 'Level ↓'],
   ['level-asc',   'Level ↑'],       ['rarity',     'Rarity'],
-  ['stars-desc',  'Star level ↓'],   ['stars-asc',  'Star level ↑']
+  ['stars-desc',  'Star level ↓'],   ['stars-asc',  'Star level ↑'],
+  ['newest',      'Newest']
 ];
 const CARD_RARITY_OPTIONS = [
   ['all','All Rarities'], ['common','Common'], ['rare','Rare'],
   ['epic','Epic'], ['legendary','Legendary'], ['champion','Champion']
 ];
+// When each card, evolution (+) and hero (*) came out, newest first: yymmdd, then the names. The API has no dates;
+// facts read once by hand (29 Dec 2026), every form in the catalog is in it. A new one goes on top; until
+// then it counts as the newest and its card page has no date
+const RELEASED = {};  // name, +name or *name → yymmdd
+`261207 Barbarian King;+Archer Queen
+261102 +Giant;+Mirror
+261006 +Electro Giant
+261005 *Electro Wizard
+260907 Minion Giant;*Ice Wizard
+260803 +Elite Barbarians;*Berserker;*Valkyrie
+260706 Ronin
+260601 +Princess;*Tombstone
+260504 *Bowler;*Dark Prince
+260406 +Minion Horde;*Balloon
+260302 *Barbarian Barrel;*Magic Archer
+260213 *Mega Minion
+260202 *Goblins
+260116 *Ice Golem
+260105 *Wizard
+251201 *Giant;*Mini P.E.K.K.A;*Musketeer;*Knight
+251103 +Royal Hogs
+251017 +Royal Ghost
+251006 +Skeleton Army
+250901 Vines;+Baby Dragon
+250804 +Furnace
+250707 Spirit Empress;+Skeleton Barrel
+250602 +Inferno Dragon
+250505 +Witch
+250407 Boss Bandit;+Executioner
+250303 +Hunter
+250203 Berserker;+Lumberjack
+250106 Rune Giant;+Dart Goblin
+241216 Royal Chef
+241202 +Giant Snowball
+241118 +Cannon
+241104 +Musketeer
+241007 Goblinstein;+Electro Dragon
+240914 +Mega Knight
+240902 +P.E.K.K.A
+240805 +Goblin Cage
+240730 Suspicious Bush
+240715 +Goblin Drill
+240701 +Goblin Giant
+240617 Goblin Demolisher;Goblin Machine;Goblin Curse
+240603 +Goblin Barrel
+240506 Void;+Wizard
+240401 Dagger Duchess;+Battle Ram
+240311 +Zap
+240304 +Tesla
+240214 +Wall Breakers
+240205 +Bomber
+240101 Cannoneer;+Valkyrie
+231204 +Ice Spirit
+231106 Little Prince;+Archers
+231002 +Bats
+230904 +Royal Recruits
+230807 +Knight
+230703 +Mortar
+230619 +Barbarians;+Skeletons;+Firecracker;+Royal Giant
+221026 Monk;Phoenix
+220330 Mighty Miner
+211027 Skeleton King;Archer Queen;Golden Knight
+210612 Goblin Drill
+201207 Mother Witch
+201014 Electro Spirit
+201005 Electro Giant
+200605 Skeleton Dragons
+200302 Royal Delivery
+200106 Firecracker
+191202 Battle Healer
+191011 Elixir Golem
+190704 Fisherman
+190517 Goblin Cage
+190415 Earthquake
+190214 Wall Breakers
+181221 Ram Rider
+181027 Electro Dragon
+180905 Goblin Giant
+180720 Royal Recruits
+180620 Royal Hogs;Giant Snowball
+180511 Rascals
+180323 Barbarian Barrel
+180216 Magic Archer
+171222 Royal Ghost
+171212 Hunter;Zappies
+171031 Skeleton Barrel
+170922 Flying Machine
+170825 Mega Knight
+170728 Cannon Cart
+170623 Bats
+170526 Night Witch
+170428 Heal Spirit
+170317 Bandit
+170224 Goblin Gang
+170203 Battle Ram
+170127 Executioner
+170113 Dart Goblin
+161223 Electro Wizard
+161209 Clone
+161125 Elite Barbarians
+161111 Tornado
+161028 Graveyard
+161014 Ice Golem
+160930 Inferno Dragon
+160919 Mega Minion
+160704 Ice Spirit;Bowler;Lumberjack;The Log
+160503 Guards;Lava Hound;Fire Spirit;Miner;Sparky;Furnace
+160229 Ice Wizard;Royal Giant;Princess;Dark Prince;Three Musketeers;Poison
+160104 Knight;Archers;Goblins;Giant;P.E.K.K.A;Minions;Balloon;Witch;Barbarians;Golem;Skeletons;Valkyrie;Skeleton Army;Bomber;Musketeer;Baby Dragon;Prince;Wizard;Mini P.E.K.K.A;Spear Goblins;Giant Skeleton;Hog Rider;Minion Horde;Cannon;Goblin Hut;Mortar;Inferno Tower;Bomb Tower;Barbarian Hut;Tesla;Elixir Collector;X-Bow;Tombstone;Fireball;Arrows;Rage;Rocket;Goblin Barrel;Freeze;Mirror;Lightning;Zap;Tower Princess`.split('\n').forEach(l => l.slice(7).split(';').forEach(n => { RELEASED[n] = l.slice(0, 6); }));
+const releasedOn = key => { const d = RELEASED[key]; return d ? new Date(Date.UTC(2000 + +d.slice(0, 2), d.slice(2, 4) - 1, +d.slice(4))).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''; };
 const DEFAULT_CARD_SORT = CARD_SORT_OPTIONS[0][0];
 
 const _optionsHTML = (opts, sel) => opts.map(([v,label]) => `<option value="${v}"${String(v) === String(sel) ? ' selected' : ''}>${label}</option>`).join('');
@@ -1263,7 +1376,8 @@ const CARD_SORTS = {
   'rarity':      (a,b) => (RARITY_ORDER[b.r]||0) - (RARITY_ORDER[a.r]||0) || b.disp - a.disp,
   // Up: the ones with most still to get first among equals, cards that have no stars at the end
   'stars-desc':  (a,b) => (b.starLevel||0) - (a.starLevel||0) || starMax(a) - starMax(b) || a.name.localeCompare(b.name),
-  'stars-asc':   (a,b) => !starMax(a) - !starMax(b) || (a.starLevel||0) - (b.starLevel||0) || starMax(b) - starMax(a) || a.name.localeCompare(b.name)
+  'stars-asc':   (a,b) => !starMax(a) - !starMax(b) || (a.starLevel||0) - (b.starLevel||0) || starMax(b) - starMax(a) || a.name.localeCompare(b.name),
+  'newest':      (a,b) => (RELEASED[b.name] || '999999').localeCompare(RELEASED[a.name] || '999999') || a.name.localeCompare(b.name)
 };
 
 // The search row, filter panel and count line of both Cards panes. scope: 'p'
@@ -4796,7 +4910,7 @@ function deckCompareHTML(data, battles, decks, tracked) {
     <div style="margin-top:10px">
       ${row('Avg elixir', info.map(x => x.elixir != null ? `\ue00c ${x.elixir.toFixed(1)}` : '—'), info.map(x => x.elixir), -1)}
       ${row(`Elixir cycle${infoBtn(CYCLE_INFO)}`, info.map(x => x.cycle ?? '—'), info.map(x => x.cycle), -1)}
-      ${row('Archetype', info.map(x => x.wincons.length ? x.wincons.map(esc).join(' + ') : '<span class="text-muted">no win condition from the list</span>'))}
+      ${row('Archetype', info.map(x => deckName(x.names) ? esc(deckName(x.names)) : x.wincons.length ? x.wincons.map(esc).join(' + ') : '<span class="text-muted">no win condition from the list</span>'))}
       ${row('Cards', info.map(kindN))}
       ${stats && info.every(x => x.air) ? row(`Can hit air${infoBtn('The cards that can hit flying troops, such as a Balloon or a Lava Hound: with their own attack, with a troop that comes with them, or as a spell. Few of them means the deck has a hard time against those. An ability isn\'t counted.')}`, info.map(x => x.air.length ? `<div class="dcmp-pics">${x.air.map(pic).join('')}</div>` : '<span class="text-red">none</span>'), info.map(x => x.air.length), 1) : ''}
       ${stats ? row(`Spells on a tower${infoBtn('How much damage one cast of each spell does to a Crown Tower, at your level of the spell (11 if you don\'t have it): what you can finish a tower with. Spells that last count in full, Void as if nothing else is near. Not counted: troops that come with a spell (Goblin Barrel, Graveyard).')}`, info.map(x => x.tower.length ? `<div class="dcmp-pics">${x.tower.map(t => `<span>${pic(t.c)}${fmtNum(t.v)}</span>`).join('')}</div>` : '<span class="text-muted">none</span>'), info.map(x => x.tower.reduce((a, t) => a + t.v, 0)), 1) : ''}
@@ -5940,6 +6054,26 @@ function seasonEndOf(start) {
   const d = new Date(start + 40 * 864e5);  // somewhere in the next month
   return seasonStartOf(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 28));
 }
+// Supercell's season names, from season 40 (October 2022, the first final leaderboard the API has); one season a
+// month. A newer one comes from the title of its post in the news ("New Season: …")
+const SEASON_NAMES = [
+  'Clash-o-ween', 'Silent Sanctuary', 'Clashmas', 'Frost Festival', 'Love & Magic', 'Goblin Party', 'Boot Camp',
+  'Books of Clash', 'Get Ready for Evolution', 'Evolution Origins', 'Clash-a-Rama', 'King’s Gambit', 'Clash-o-ween',
+  '', 'Naughty or Nice', 'Valhalla', 'Explosive Valentine', 'Electro Birthday', 'Dagger Duchess', 'Magic Mayhem',
+  'Goblin’s Gambit', 'Industrious Goblin', 'Goblin Bonanza', 'Fight Night', 'Shocktober 2', 'Muskets at Dawn',
+  'Cozy Clashmas', 'Runic Mountain', 'Lumber Love', 'Royale’s 9th Birthday', 'A Tale of Thieves', 'The Undead March',
+  'How to Evolve Your Dragon', 'Dress to Empress', 'Fired Up', 'Back to Drool', 'Rock & Rule', 'When Hogs Fly',
+  'Heroic Holidays', 'Fire & Ice', 'Midnight Mischief', '10th Anniversary', 'Balloon Festival', 'Siege & Swish',
+  'Stone Cold', 'Honor & Exile', 'K.H.A.O.S', 'Minion Academy', 'Shocktober', 'King vs. King',
+  'Fight the Holiday Spirit'
+];
+const seasonNo = t => { const d = new Date(seasonStartOf(t)); return (d.getUTCFullYear() - 2019) * 12 + d.getUTCMonth() - 5; };
+function seasonTitle(t) {
+  const n = seasonNo(t), start = seasonStartOf(t);
+  readNewsCache();
+  const name = SEASON_NAMES[n - 40] ?? _metaNews?.data?.posts?.filter(p => Math.abs(p.t - start) < 14 * 864e5).map(p => /^New Season:\s*(.+?)!?$/i.exec(p.title || '')?.[1]).find(Boolean);
+  return `Season ${n}${name ? `: ${name}` : ''}`;
+}
 const seasonKey = t => new Date(seasonStartOf(t)).toISOString().slice(0, 10);
 const wldIdx = r => r === 'win' ? 0 : r === 'loss' ? 1 : 2;
 function loadPlay() {
@@ -6131,7 +6265,7 @@ function seasonCardBody(scope) {
   }
   const partial = s.first > start + 864e5;
   return `${head.replace('</h3>', () => infoBtn(`${fmtNum(games)} battles seen on this device${partial ? ` since ${day(s.first)}` : ''} · friendlies and boat battles left out · the battle log only keeps ~30, so refresh often for a full recap`) + '</h3>')}
-    <div style="font-size:12px;color:var(--muted);margin-bottom:4px">${day(start)} – ${day(end)}${key === cur ? ` · ends in ${fmtDuration(end - Date.now())}` : ''}</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:4px"><b style="color:var(--text)">${esc(seasonTitle(start))}</b> · ${day(start)} – ${day(end)}${key === cur ? ` · ends in ${fmtDuration(end - Date.now())}` : ''}</div>
     ${rows.join('')}${deckPart}
     <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:10px" onclick="shareSeason('${scope}')">\ue02e Share as a picture</button>`;
 }
@@ -8606,7 +8740,7 @@ function renderDeckBuilder(battles, data, scope = 'p') {
   if (st.fl.mode && !deckModes(scope).includes(st.fl.mode)) st.fl.mode = '';
   return `
     <div class="card-tools" id="${scope}-deck-tools">
-      <input type="search" id="${scope}-deck-search" placeholder="Cards, e.g. Hog Rider, Log" aria-label="Search decks by their cards" value="${esc(st.fl.q)}" autocomplete="off"
+      <input type="search" id="${scope}-deck-search" placeholder="Cards or a name: Log Bait" aria-label="Search decks by their cards or name" value="${esc(st.fl.q)}" autocomplete="off"
         oninput="setDeckSearch('${scope}',this.value)" onkeydown="if(event.key==='Enter')this.blur()">
       <button id="${scope}-deck-filters" class="${deckFiltersOn(scope).length ? 'on' : ''}" onclick="openDeckFilters('${scope}')" aria-haspopup="menu">${deckFilterBtnText(scope)}</button>
     </div>
@@ -8630,7 +8764,7 @@ function deckModes(scope) {
 function deckSearchTest(q) {
   const parts = q.toLowerCase().split(/[,+]/).map(t => t.trim()).filter(Boolean)
     .map(t => ({ t, full: allCards.some(c => c.name.toLowerCase() === t) }));
-  return d => parts.every(({ t, full }) => d.cards.some(n => full ? n.toLowerCase() === t : n.toLowerCase().includes(t)));
+  return d => parts.every(({ t, full }) => d.cards.some(n => full ? n.toLowerCase() === t : n.toLowerCase().includes(t)) || (!full && deckName(d.cards).toLowerCase().includes(t)));
 }
 // The decks the filters leave; `change` tries out other values (the panel's counts)
 function filteredDecks(scope, change = {}) {
@@ -8738,9 +8872,9 @@ function _renderDeckList(scope) {
           <div style="min-width:0;font-size:11px;line-height:1.6;color:var(--muted)">
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px">
               ${inUse ? `<span class="badge badge-gold" title="1v1: the deck equipped in-game. 2v2: the deck from your latest 2v2 battle.">${inUse}</span>` : ''}
-              ${!d.unplayed ? `<span style="white-space:nowrap" title="Last played">\ue027 ${d.last ? formatBattleTime(d.last) : 'Oct 2026 or earlier'} · ${fmtNum(total)} game${total === 1 ? '' : 's'}</span>` : ''}
+              ${deckNameHTML(d.cards)}
             </div>
-            ${d.modes?.length ? `<div class="deck-modes" title="Played in">\ue001 ${d.modes.map(m => `<span style="white-space:nowrap">${esc(m)}</span>`).join(' · ')}</div>` : ''}
+            ${!d.unplayed ? `<div class="deck-modes"><span style="white-space:nowrap" title="Last played">\ue027 ${d.last ? formatBattleTime(d.last) : 'Oct 2026 or earlier'} · ${fmtNum(total)} game${total === 1 ? '' : 's'}</span>${d.modes?.length ? ` · <span title="Played in">\ue001 ${d.modes.map(m => `<span style="white-space:nowrap">${esc(m)}</span>`).join(' · ')}</span>` : ''}</div>` : ''}
           </div>
           ${!d.unplayed ? `<button class="btn btn-secondary btn-sm" title="Delete this deck's history" style="font-size:15px;padding:2px 8px;line-height:1.4;flex-shrink:0" onclick="deleteDeck('${scope}','${esc(d.key)}')">\ue030</button>` : ''}
         </div>` : ''}
@@ -8855,7 +8989,7 @@ function savedListHTML() {
     const names = d.cards.map(c => c.name);
     const costs = names.map(n => allCards.find(c => c.name === n)?.elixirCost).filter(x => x != null);
     const missing = owned.size ? names.filter(n => !owned.has(n)) : [];
-    const facts = [d.name && esc(d.from || ''), costs.length === 8 && `<span class="text-blue" style="font-weight:700">\ue00c ${(costs.reduce((a, b) => a + b, 0) / 8).toFixed(1)}</span>`,
+    const facts = [deckNameHTML(names).trim(), d.name && esc(d.from || ''), costs.length === 8 && `<span class="text-blue" style="font-weight:700">\ue00c ${(costs.reduce((a, b) => a + b, 0) / 8).toFixed(1)}</span>`,
       `saved ${new Date(d.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ');
     const title = d.key === _savedNaming ? `<div class="flex-row" style="margin-bottom:6px">
         <input type="text" id="saved-name" maxlength="40" value="${esc(d.name || '')}" placeholder="Name, e.g. War deck 2" aria-label="Name for this deck" autocomplete="off" style="flex:1;min-width:0;padding:8px 12px;font-size:14px" onkeydown="if(event.key==='Enter')saveDeckName();if(event.key==='Escape')nameSavedDeck('')">
@@ -9246,7 +9380,7 @@ function drawMeta() {
       <div style="margin-top:4px"><b>${fmtNum(m.matches)}</b> matches · stats from ${metaStatsTime(m.updated)}${young ? ` · collecting since ${dateOf(m.started)} (full week from ${dateOf(m.started + m.window_days * 864e5)})` : ''}</div>
       <div style="font-size:11px;color:var(--muted);margin-top:4px">${metaNextText(m)}</div>
       ${metaHealthHTML()}
-      ${P.season ? `<div style="margin-top:8px;padding:8px 10px;border-radius:3px;background:var(--surface2);font-size:12px">\ue019 <b>${metaSeasonName(P.season.start)} season${P.season.end > Date.now() ? ' so far' : ''}</b> on ${view === 'decks' ? 'Decks' : 'Cards'}: ${fmtNum(P.season.matches)} matches, ${[...new Set([metaUtcDay(P.season.from), metaUtcDay(Math.min(P.season.to, P.season.end) - 1)])].join(' – ')}${P.season.from > P.season.start + 864e5 ? ` (collected from ${metaUtcDay(P.season.from)})` : ''}. Stats, Players and You stay on the last 7 days.</div>` : ''}
+      ${P.season ? `<div style="margin-top:8px;padding:8px 10px;border-radius:3px;background:var(--surface2);font-size:12px">\ue019 <b>${esc(seasonTitle(P.season.start))}</b> (${metaSeasonName(P.season.start)}${P.season.end > Date.now() ? ' so far' : ''}) on ${view === 'decks' ? 'Decks' : 'Cards'}: ${fmtNum(P.season.matches)} matches, ${[...new Set([metaUtcDay(P.season.from), metaUtcDay(Math.min(P.season.to, P.season.end) - 1)])].join(' – ')}${P.season.from > P.season.start + 864e5 ? ` (collected from ${metaUtcDay(P.season.from)})` : ''}. Stats, Players and You stay on the last 7 days.</div>` : ''}
       ${m.board?.held ? `<div style="margin-top:8px;padding:8px 10px;border-radius:3px;background:var(--surface2);font-size:12px">\ue011 <b>New season.</b> The leaderboard reset on ${dateOf(seasonStartOf(Date.now()))} and only ${fmtNum(m.board.size)} players are back in Ultimate Champion. Until it fills up, last season's top 1,000 are still followed — some now play in lower leagues — so these stats lean on games from before the reset.</div>` : ''}
     </div>
     <div id="meta-top"></div>
@@ -9343,7 +9477,7 @@ function keepMetaSec(draw) {
 // ── Decks, Cards and Players: a search box and a Filters button pinned under the
 // view buttons, like the Cards tab's; the rest is in the panel it opens ──
 let _metaCardQuery = '', _metaCount = null;  // _metaCount: { n, share? } of the list shown
-const META_SEARCH = { decks: ['\ue004 Cards, e.g. Hog Rider, Log', () => _metaQuery], cards: ['\ue004 Search card…', () => _metaCardQuery], players: ['\ue004 Player or clan…', () => _metaTopQuery] };
+const META_SEARCH = { decks: ['\ue004 Cards or a name: Log Bait', () => _metaQuery], cards: ['\ue004 Search card…', () => _metaCardQuery], players: ['\ue004 Player or clan…', () => _metaTopQuery] };
 const META_SORT_FIRST = { decks: 'played', cards: 'used', players: 'rank' };
 const metaToolsHTML = view => `
     <div class="card-tools" id="meta-tools">
@@ -9364,6 +9498,7 @@ function metaToTop() {
 // Final Ranked top 1,000 of a past season, from the API: 's:YYYY-MM', the month the
 // season started; the first one is October 2022
 const pastSeasonName = id => new Date(id.slice(2) + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const pastSeasonTitle = id => seasonTitle(Date.parse(id.slice(2) + '-20T00:00:00Z'));
 function pastSeasons() {
   const out = [], d = new Date(seasonStartOf(Date.now()));
   for (let y = d.getUTCFullYear(), m = d.getUTCMonth() - 1; ; m--) {
@@ -9419,10 +9554,10 @@ function metaFilterPanelHTML() {
   const seasons = v === 'players' ? [] : metaSeasonList();
   const boards = v === 'players' ? loadLeaderboards() || [] : [], countries = v === 'players' ? loadLocations() || [] : [];
   return `${seasons.length ? label('Period') + sel('period', opt('', 'Last 7 days', _metaPeriod)
-      + seasons.map(x => opt(x.start, `${metaSeasonName(x.start)} season${x.end > Date.now() ? ' · so far' : ''}`, _metaPeriod)).join('')) : ''}
+      + seasons.map(x => opt(x.start, `${metaSeasonName(x.start)}${x.end > Date.now() ? ' so far' : ''} · ${esc(seasonTitle(x.start))}`, _metaPeriod)).join('')) : ''}
     ${v === 'players' ? label('Leaderboard') + sel('board', opt('', 'Global top 1,000', country)
       + (boards.length ? `<optgroup label="Other game modes">${boards.map(l => opt(`lb:${l.id}`, `${esc(l.name)}`, country)).join('')}</optgroup>` : '')
-      + `<optgroup label="Past seasons · final top 1,000">${pastSeasons().map(x => opt(x, `${pastSeasonName(x)}`, country)).join('')}</optgroup>`
+      + `<optgroup label="Past seasons · final top 1,000">${pastSeasons().map(x => opt(x, `${pastSeasonName(x)} · ${esc(pastSeasonTitle(x))}`, country)).join('')}</optgroup>`
       + `<optgroup label="Countries · Ranked">${countries.map(l => opt(l.id, `${countryFlag(l.countryCode)} ${esc(l.name)}`, country)).join('')}</optgroup>`
       + (country && !country.startsWith('s:') && !(country.startsWith('lb:') ? boards : countries).length ? opt(country, metaBoardName(country), country) : '')) : ''}
     ${v === 'cards' ? label('Show') + chips('kind', Object.entries(META_KINDS), _metaKind) : ''}
@@ -9481,6 +9616,8 @@ function redrawMetaList() {
   if (list) keepMetaSec(() => { list.innerHTML = metaListHTML(); });
 }
 
+// The deck's name in front of the line above it
+const deckNameHTML = names => { const n = deckName(names); return n ? `<b class="deck-name">${esc(n)}</b> ` : ''; };
 const metaStat = (lbl, val, cls) => `<div class="dst"><b class="${cls}">${val}</b><span>${lbl}</span></div>`;
 // One top-player deck: tiles, games / elixir / 3-crowns / players, win rate, Copy + Upgrade Cost
 function metaDeckItemHTML(d, P, head) {
@@ -9490,7 +9627,7 @@ function metaDeckItemHTML(d, P, head) {
   const wr = Math.round(d.rate * 100);
   return `
     <div class="deck-item">
-      <div style="font-size:11px;color:var(--muted);margin-bottom:6px">${head}</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:6px">${deckNameHTML(d.names)}${head}</div>
       <div style="display:flex;gap:12px;align-items:center">
         <div style="flex:1;min-width:0">
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">${d.cards.map(c => deckTileHTML(c.name, c.form, art[c.name], 'deck-list-tile')).join('')}</div>
@@ -9653,7 +9790,7 @@ function metaDecksHTML(P, sort) {
   // card name finds that card only ("Giant" not Goblin Giant), anything else is a substring
   const terms = _metaQuery.toLowerCase().split(/[,+]/).map(t => t.trim()).filter(Boolean);
   const q = terms.length > 0;
-  const hit = (d, t) => allCards.some(c => c.name.toLowerCase() === t) ? d.names.some(n => n.toLowerCase() === t) : d.search.includes(t);
+  const hit = (d, t) => allCards.some(c => c.name.toLowerCase() === t) ? d.names.some(n => n.toLowerCase() === t) : d.search.includes(t) || deckName(d.names).toLowerCase().includes(t);
   if (q) decks = decks.filter(d => terms.every(t => hit(d, t)));
   const mine = metaMineOn(), owned = mine ? metaOwned() : {}, filtered = !!(_metaElixir || _metaArch || mine);
   if (mine) decks = decks.filter(d => metaPlayable(d, owned));
@@ -9813,7 +9950,9 @@ function cardPageHTML(c, scope) {
       <div class="cp-lv"><div>${rar.charAt(0).toUpperCase() + rar.slice(1)}${c.elixirCost != null ? `,<br>${c.elixirCost} elixir` : ''}</div>${data ? pc ? `<b>${lv}</b><div>${lv >= MAX_LEVEL ? 'max level' : 'level'}</div>` : '<div>Not unlocked</div>' : ''}</div>
       <div class="cp-side"><div class="cp-forms">${form(c.iconUrls?.medium || '', 'Card', !!pc)}${hasEvoForm(c) ? form(evoImg(c), 'Evolution', ownsEvo(pc), 'e') : ''}${hasHeroForm(c) ? form(heroImg(c), 'Hero', ownsHero(pc), 'h') : ''}</div><button class="cp-stats" onclick="openStats(${c.id},'${scope}','')">\ue01e Stats</button></div>
     </div>`;
-  return head + (data ? cardPageOwnHTML(c, pc, data, scope) + cardPageDecksHTML(c, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
+  const out = [['', 'Out since'], ['+', 'Evolution'], ['*', 'Hero']].map(([k, l]) => [l, releasedOn(k + c.name)]).filter(x => x[1]);
+  const since = out.length ? `<div style="overflow:hidden;font-size:11px;color:var(--muted);margin:-2px 0 8px"><div class="facts">${out.map(([l, d]) => `<span>${l} ${d}</span>`).join('')}</div></div>` : '';
+  return head + since + (data ? cardPageOwnHTML(c, pc, data, scope) + cardPageDecksHTML(c, data, scope) : '') + cardPageBalanceHTML(c) + cardPageFriendsHTML(c) + cardPageMetaHTML(c, small);
 }
 // ── A card's stats per level. The API has none: the collector's /cardstats holds what
 // RoyaleTools lists at level 11, [label, value] rows, a part (Golemite, an ability) as
@@ -10722,7 +10861,7 @@ function newsBalanceHTML() {
   const season = newsSeason(), all = season === 'all', list = newsChanges(), on = newsFiltersOn(), q = _newsF.q.trim(), mine = newsMyCards();
   const seasons = newsSeasons(), i = seasons.indexOf(season), ups = newsUps().filter(u => all || seasonStartOf(u.at) === season);
   const bar = `<div class="season-bar"><button onclick="stepNewsSeason(1)" aria-label="Season before" title="Season before"${all || i >= seasons.length - 1 ? ' disabled' : ''}>‹</button>
-      <button onclick="openNewsSeasons()" aria-haspopup="menu">${all ? 'All seasons' : newsSeasonName(season)} ▾</button>
+      <button onclick="openNewsSeasons()" aria-haspopup="menu">${all ? 'All seasons' : newsSeasonName(season)} ▾${all ? '' : `<small>${esc(seasonTitle(season))}</small>`}</button>
       <button onclick="stepNewsSeason(-1)" aria-label="Season after" title="Season after"${all || i <= 0 ? ' disabled' : ''}>›</button></div>`;
   const some = q || on.length;
   const line = some ? `<div class="card-count"><span>${[q && `“${esc(q)}”`, ...on, `<b style="color:var(--text)">${newsCount(list.length)}</b>`].filter(Boolean).join(' · ')}</span><button onclick="clearNews()">✕ Clear</button></div>`
@@ -11347,7 +11486,45 @@ const META_ROW_MIN = 0.005;      // archetypes / forms listed from 0.5% of decks
 const META_WIN_CONS = ['Hog Rider', 'Golem', 'X-Bow', 'Mortar', 'Lava Hound', 'Graveyard', 'Giant', 'Royal Giant',
   'Balloon', 'Miner', 'Goblin Barrel', 'P.E.K.K.A', 'Mega Knight', 'Electro Giant', 'Ram Rider', 'Battle Ram',
   'Royal Hogs', 'Goblin Drill', 'Three Musketeers', 'Elixir Golem', 'Wall Breakers', 'Skeleton Barrel',
-  'Goblin Giant', 'Sparky', 'Giant Skeleton', 'Royal Recruits', 'Rune Giant', 'Goblin Machine', 'Boss Bandit'];
+  'Goblin Giant', 'Sparky', 'Giant Skeleton', 'Royal Recruits', 'Rune Giant', 'Goblin Machine', 'Boss Bandit', 'Minion Giant'];
+// ── A deck's usual name: "Lavaloon", "Log Bait", "Hog Rider cycle". Players' names, our own rules, first match wins;
+// '' when none fits. names: its eight cards ──
+const HEAVY = ['Golem', 'Elixir Golem', 'Lava Hound', 'Electro Giant', 'Goblin Giant', 'Giant', 'Three Musketeers'];
+const DECK_NAMES = [
+  ['Hog 2.6', (h, n) => n('Hog Rider', 'Musketeer', 'Cannon', 'Ice Golem', 'Ice Spirit', 'Skeletons', 'Fireball', 'The Log') === 8],
+  ['Lavaloon', h => h('Lava Hound', 'Balloon')],
+  ['Giant Sparky', h => h('Giant', 'Sparky')],
+  ['Giant Graveyard', h => h('Giant', 'Graveyard')],
+  ['Lumberloon', (h, n) => h('Lumberjack', 'Balloon') && !n('Golem', 'Elixir Golem', 'Electro Giant', 'Goblin Giant')],
+  ['Minerloon', h => h('Miner', 'Balloon')],
+  ['Icebow', h => h('X-Bow', 'Ice Wizard')],
+  ['Pumpbow', h => h('X-Bow', 'Elixir Collector')],
+  ['Mortar Bait', (h, n) => h('Mortar') && n('Goblin Gang', 'Skeleton Barrel', 'Minion Horde', 'Bats', 'Goblin Barrel', 'Princess', 'Dart Goblin', 'Skeleton Army', 'Minions', 'Rascals') >= 2],
+  ['Log Bait', (h, n, heavy) => { const bait = n('Goblin Barrel', 'Princess', 'Goblin Gang', 'Dart Goblin', 'Skeleton Army', 'Skeleton Barrel', 'Suspicious Bush', 'Rascals'); return bait >= 3 && (h('Goblin Barrel') || !heavy); }],
+  ['Hog EQ', h => h('Hog Rider', 'Earthquake')],
+  ['Fireball Bait', (h, n) => n('Royal Hogs', 'Royal Recruits', 'Zappies', 'Flying Machine', 'Three Musketeers', 'Mother Witch', 'Barbarians', 'Furnace', 'Magic Archer', 'Minion Horde') >= 3],
+  ['Splashyard', (h, n) => h('Graveyard') && n('Poison', 'Ice Wizard', 'Tornado', 'Baby Dragon', 'Furnace', 'Bowler', 'Executioner') >= 2],
+  ['Bridge Spam', (h, n, heavy) => !heavy && n('Battle Ram', 'Ram Rider', 'Bandit', 'Royal Ghost', 'Dark Prince', 'Prince', 'Boss Bandit', 'Golden Knight') >= 3 || h('P.E.K.K.A', 'Battle Ram')],
+  ['Double Prince', h => h('Prince', 'Dark Prince')],
+  ['Miner Poison', (h, n, heavy) => h('Miner', 'Poison') && !heavy],
+];
+const _deckNames = new Map();  // worked out once per deck: the search asks for every deck at every letter
+function deckName(names) {
+  if (names.length < 8 || !allCards.length) return '';
+  const k = names.join('|');
+  if (!_deckNames.has(k)) _deckNames.set(k, workOutDeckName(names));
+  return _deckNames.get(k);
+}
+function workOutDeckName(names) {
+  const h = (...c) => c.every(x => names.includes(x)), n = (...c) => c.filter(x => names.includes(x)).length, heavy = HEAVY.find(x => names.includes(x));
+  const known = DECK_NAMES.find(([, is]) => is(h, n, heavy));
+  if (known) return known[0];
+  if (heavy) return `${heavy} beatdown`;
+  const main = META_WIN_CONS.find(x => names.includes(x));
+  if (!main) return '';
+  const costs = names.map(x => allCards.find(c => c.name === x)?.elixirCost).filter(x => x != null), cycle = deckCycle(names);
+  return cycle != null && cycle <= 8 && costs.reduce((a, b) => a + b, 0) / costs.length <= 3.3 ? `${main} cycle` : main;
+}
 const META_FORM_COLOR = { '': 'var(--blue)', evo: 'var(--purple)', hero: 'var(--hero)' };
 const META_FORM_NAME = { '': 'Plain', evo: 'Evo', hero: 'Hero' };
 let _metaHist = null, _metaHistLoading = false, _metaTrendId = null, _metaScatter = null, _metaTrend = null, _metaTrendMode = 'share';
@@ -12717,7 +12894,7 @@ async function loadCountryBoard(id) {
 // On top of a past season: the podium, the cutoffs, and where you and your friends finished
 function pastSeasonHTML(id, players) {
   const s = pastSeasons(), i = s.indexOf(id), at = n => players[n - 1]?.[4];
-  const bar = `<div class="season-bar"><button onclick="setMetaCountry('${s[i + 1] || ''}')" aria-label="Season before"${s[i + 1] ? '' : ' disabled'}>‹</button><button onclick="openMetaFilters()">${pastSeasonName(id)}</button><button onclick="setMetaCountry('${s[i - 1] || ''}')" aria-label="Season after"${s[i - 1] ? '' : ' disabled'}>›</button></div>`;
+  const bar = `<div class="season-bar"><button onclick="setMetaCountry('${s[i + 1] || ''}')" aria-label="Season before"${s[i + 1] ? '' : ' disabled'}>‹</button><button onclick="openMetaFilters()">${pastSeasonName(id)}<small>${esc(pastSeasonTitle(id))}</small></button><button onclick="setMetaCountry('${s[i - 1] || ''}')" aria-label="Season after"${s[i - 1] ? '' : ' disabled'}>›</button></div>`;
   return bar + `<div class="card" style="padding:12px"><div style="display:flex;gap:6px;text-align:center">${[1, 10, 100, 1000].filter(n => at(n)).map(n => `<div style="flex:1"><div style="font:italic 800 25px/1.05 var(--fd)" class="text-accent">${fmtNum(at(n))}</div><div style="font-size:11px;color:var(--muted)">#${fmtNum(n)}</div></div>`).join('')}</div></div>`
     + metaModeRankHTML(players, { name: `the ${pastSeasonName(id)} season` });
 }
