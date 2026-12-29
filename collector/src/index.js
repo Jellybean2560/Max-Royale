@@ -27,6 +27,7 @@
 // GET /emotes  every emote's name and picture, from Supercell's Fan Kit
 // GET /banners banner frames and decorations newer than the app's own list, from the Fan Kit
 // GET /skins   tower skins newer than the app's own list (RoyaleTools); their pictures: /reward-img?id=skin-<id>
+// GET /stars   how many star levels the cards newer than the app's own list can have
 // GET /status  collection progress, reads used today and the last error
 
 import { readNews, NEWS_V } from './news.js';
@@ -35,6 +36,7 @@ import { readCardStats, CARDSTATS_V } from './cardstats.js';
 import { readEmotes, EMOTES_V } from './emotes.js';
 import { readBanners } from './banners.js';
 import { readSkins } from './skins.js';
+import { newCards, starsOpen, countStars, starsServed, PER_RUN as STAR_PLAYERS } from './stars.js';
 
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const BOARD_EVERY = 6 * HOUR;       // leaderboard refresh
@@ -214,6 +216,7 @@ export default {
     }
     // Small and live, for the app's Meta screen: whether collection is paused at a
     // daily limit or has stopped (~40 state rows read; the app asks at most every 5 min)
+    if (url.pathname === '/stars') return new Response(JSON.stringify(starsServed((await getState(env)).stars, Date.now())), { headers: { ...headers, 'Cache-Control': 'public, max-age=600' } });
     if (url.pathname === '/health') {
       const now = Date.now();
       let st;
@@ -322,6 +325,8 @@ async function doTick(env, now, st) {
   if (!writesFull && (+st.emotes_page > 1 && +st.emotes_at >= +st.emotes_try_at ? now - +st.emotes_at > 90e3 : due('emotes', DAY) || (st.emotes_v !== EMOTES_V && now - (+st.emotes_try_at || 0) > RETRY_AFTER / 3))) return run('emotes', computeEmotes);
   if (!writesFull && due('banners', DAY)) return run('banners', computeBanners);
   if (!writesFull && due('skins', DAY)) return run('skins', computeSkins);
+  // A card new in the game: its star levels, from a few top players' profiles
+  if (!writesFull && starsOpen(st.stars, now) && due('stars', 6 * HOUR)) return run('stars', computeStars);
   // Card stats: a couple of pages a run, 2 min apart while any card is due (cardstats_next: when the next one is)
   if (!writesFull && (now >= (+st.cardstats_next || 0) || st.cardstats_v !== String(CARDSTATS_V)) && now - (+st.cardstats_try_at || 0) > (+st.cardstats_at >= +st.cardstats_try_at ? 90e3 : RETRY_AFTER)) return run('cardstats', computeCardStats);
   if (due('scout', SCOUT_EVERY) && fits('scout') && fitsWrites('scout')) return run('scout', scout);
@@ -623,12 +628,22 @@ async function computeSkins(env, now) {
   const v = JSON.stringify({ items, img }), changed = v !== old?.v;
   await countReads(env, 'skins', now, 1, { skins_at: now, ...(changed ? { skins: v } : {}) }, changed ? 3 : 2);
 }
+// New cards' star levels (stars.js), served at /stars. Players from a random point in the list
+async function computeStars(env, now, st) {
+  const at = '#' + '0289CGJLPQRUVY'[Math.floor(Math.random() * 14)] + '0289CGJLPQRUVY'[Math.floor(Math.random() * 14)];
+  const { results } = await env.DB.prepare(`SELECT tag FROM players WHERE tag > ?1 ORDER BY tag LIMIT ?2`).bind(at, STAR_PLAYERS).all();
+  const got = await Promise.all(results.map(p => api(env, `/players/${p.tag}`).catch(() => null)));
+  if (results.length && !got.some(Boolean)) throw new Error('no player could be read');
+  await countReads(env, 'stars', now, results.length, { stars_at: now, stars: countStars(st.stars, got, now) }, 2);
+}
 // Every card's stats at level 11 (cardstats.js), served at /cardstats: a changed
 // card again daily in the 10 days after its balance update, the others once a month
 const BALANCE_FRESH = 10 * DAY;
 async function computeCardStats(env, now, st) {
   const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'cardstats'`).first();
   const all = await api(env, '/cards');  // tower troops too
+  const stars = newCards(st.stars, all.items, now);
+  if (stars) await setState(env, { stars });
   const { cards, next, error } = await readCardStats(JSON.parse(old?.v || 'null'), [...all.items, ...(all.supportItems || [])], now, st.balance_cards || '');
   await countReads(env, 'cardstats', now, 1, { cardstats_at: now, cardstats_next: next, cardstats_old: null, cardstats_v: CARDSTATS_V, cardstats_error: error || null, cardstats: JSON.stringify({ cards }) }, 3);
 }

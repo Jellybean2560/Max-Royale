@@ -1505,16 +1505,33 @@ function prepareCardList(rawCards, state) {
 
 // A card's star levels: the ones it has in gold, the ones it can still get in grey. The API stopped saying how
 // many a card can have, so that's the most seen on 250 top players' cards (29 Dec 2026, each on 70+ of them).
-// Any other card has 1, a champion none; a player with more raises it
+// A champion has none. A card newer than this list has what the collector's /stars saw on top players (loadStars()),
+// 1 until it has been followed for a month; a player with more raises it
 const STAR_MAX = Object.fromEntries([
   [3, ['Knight', 'Goblins', 'Minions', 'Balloon', 'Skeletons', 'Skeleton Army', 'Spear Goblins', 'Giant Skeleton', 'Hog Rider', 'Minion Horde', 'Inferno Dragon', 'Goblin Gang', 'Hunter', 'Cannon Cart',
     'Skeleton Barrel', 'Wall Breakers', 'Goblin Giant', 'Magic Archer', 'Mother Witch', 'Cannon', 'Goblin Hut', 'X-Bow', 'Goblin Cage', 'Arrows', 'Rocket', 'Goblin Barrel', 'Mirror', 'Graveyard', 'Earthquake']],
   [2, ['Archers', 'Giant', 'P.E.K.K.A', 'Witch', 'Barbarians', 'Golem', 'Valkyrie', 'Bomber', 'Musketeer', 'Baby Dragon', 'Wizard', 'Mini P.E.K.K.A', 'Royal Giant', 'Guards', 'Three Musketeers', 'Lava Hound', 'Miner',
     'Bowler', 'Battle Ram', 'Mega Minion', 'Dart Goblin', 'Elite Barbarians', 'Executioner', 'Royal Recruits', 'Night Witch', 'Bats', 'Zappies', 'Rascals', 'Mega Knight', 'Royal Hogs', 'Mortar', 'Inferno Tower',
     'Barbarian Hut', 'Tesla', 'Elixir Collector', 'Tombstone', 'Fireball', 'Barbarian Barrel']],
+  [1, ['Prince', 'Ice Wizard', 'Princess', 'Dark Prince', 'Ice Spirit', 'Fire Spirit', 'Sparky', 'Lumberjack', 'Ice Golem', 'Electro Wizard', 'Bandit', 'Royal Ghost', 'Ram Rider', 'Flying Machine', 'Fisherman', 'Electro Dragon', 'Firecracker', 'Elixir Golem', 'Battle Healer',
+    'Skeleton Dragons', 'Electro Spirit', 'Electro Giant', 'Phoenix', 'Goblin Demolisher', 'Goblin Machine', 'Suspicious Bush', 'Rune Giant', 'Berserker', 'Ronin', 'Minion Giant', 'Bomb Tower', 'Furnace', 'Goblin Drill', 'Rage', 'Freeze',
+    'Lightning', 'Zap', 'Poison', 'The Log', 'Tornado', 'Clone', 'Heal Spirit', 'Giant Snowball', 'Royal Delivery', 'Void', 'Goblin Curse', 'Vines']],
   [0, ['Spirit Empress']],
 ].flatMap(([n, l]) => l.map(c => [c, n])));
-const starMax = c => Math.max(c.starLevel || 0, /^159/.test(c.id) || (c.rarity || '').toLowerCase() === 'champion' ? 0 : STAR_MAX[c.name] ?? 1);
+const starMax = c => Math.max(c.starLevel || 0, /^159/.test(c.id) || (c.rarity || '').toLowerCase() === 'champion' ? 0 : STAR_MAX[c.name] ?? newStarMax(c.id));
+let _stars = null;
+try { _stars = JSON.parse(localStorage.getItem('cr_stars_cache') || 'null'); } catch(e) {}
+const newStarMax = id => { const d = _stars?.data, n = d?.cards?.[id] || 0; return d?.done?.includes(id) ? n : Math.max(1, n); };
+// Only asked when the game has a card this list lacks, at most once a day
+async function loadStars() {
+  const url = META_URL.replace(/\/meta$/, '/stars'), late = allCards.filter(c => STAR_MAX[c.name] == null && (c.rarity || '').toLowerCase() !== 'champion');
+  if (!late.length || (_stars && Date.now() - _stars.savedAt < 864e5) || metaWaitRetry(url)) return;
+  const was = late.map(starMax).join();
+  try { _stars = await fetchMetaJSON(url, 'cr_stars_cache'); } catch(e) { return; }
+  if (late.map(starMax).join() !== was) redrawForCatalogChange();
+}
+// All star levels: the player's and how many there are
+const starsFound = data => { const own = new Map((data.cards || []).map(c => [c.id, c])); return [[...own.values()].reduce((n, c) => n + (c.starLevel || 0), 0), (allCards.length ? allCards.map(c => own.get(c.id) || c) : [...own.values()]).reduce((n, c) => n + starMax(c), 0)]; };
 const starsHTML = c => { const max = starMax(c), n = c.starLevel || 0; return max ? `&nbsp;<span class="stars" role="img" aria-label="${n} of ${max} star level${max === 1 ? '' : 's'}" title="${n} of ${max} star level${max === 1 ? '' : 's'}">${'★'.repeat(n)}${n < max ? `<i>${'★'.repeat(max - n)}</i>` : ''}</span>` : ''; };
 
 function computeUpgrade(rarity, currentLevel, currentCount, targetLevel) {
@@ -2101,6 +2118,7 @@ async function maybeLoadCards() {
   try {
     const res = await apiGet('/cards');
     _storeCards(res.items || [], res.supportItems);
+    loadStars();
   } catch(e) {
     // silent — card picker is optional
   }
@@ -2124,6 +2142,7 @@ async function revalidateCards() {
     const before = _cardsSignature(allCards) + '/' + _towerTroopTotal;
     _storeCards(items, res.supportItems);
     if (_cardsSignature(allCards) + '/' + _towerTroopTotal !== before) redrawForCatalogChange();
+    loadStars();
   } catch(e) {
     // Offline or blocked — the cached catalog is still good enough to render.
   } finally {
@@ -2981,6 +3000,7 @@ function compareHTML(me, them) {
     [`Level ${MAX_LEVEL} Cards`, maxed(me), maxed(them)],
     ['Evolutions', a.evos, b.evos],
     ['Heroes', a.heroes, b.heroes],
+    ['Star Levels', starsFound(me)[0], starsFound(them)[0]],
     ['Ranked', polWorth(pol(me)), polWorth(pol(them)), (v, d) => v ? pol(d).trophies ? `UC ${fmtNum(pol(d).trophies)}` : polLeagueName(pol(d)) : '—', 'cmp-wrap'],
     ['Wins', me.wins, them.wins],
     ['Win Rate', winRate(me), winRate(them), v => v + '%'],
@@ -3257,8 +3277,7 @@ function friendRenderCards() {
       ${showFullExpand ? `
         <div onclick="toggleCardMax('${domId}')" style="cursor:pointer;margin-top:6px;font-size:11px;color:var(--muted);text-align:center;user-select:none"><span id="${domId}-toggle">▼ Total to Lv 16</span></div>
         <div id="${domId}-max" style="display:none;margin-top:6px">
-          <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards still needed to Lv 16</span><span class="${toMax.totalCards > 0 ? 'text-need' : 'text-green'}">${toMax.totalCards > 0 ? '+'+fmtNum(toMax.totalCards) : '✓ Enough cards'}</span></div>
-          <div class="flex-between" style="font-size:12px;color:var(--muted)"><span>Total gold to Lv 16</span><span style="color:var(--accent)">${fmtNum(toMax.totalGold)} \ue003</span></div>
+          ${toMaxHTML(toMax, owned)}
           <button class="btn btn-secondary btn-sm" style="margin-top:8px;width:100%" onclick="openInCalculator(${c.id}, 'f')">\ue00e Open in Calculator</button>
         </div>
       ` : ''}
@@ -3293,8 +3312,7 @@ function troopListHTML(troops, scope) {
       ${toMax ? `
         <div onclick="toggleCardMax('${domId}')" style="cursor:pointer;margin-top:6px;font-size:11px;color:var(--muted);text-align:center;user-select:none"><span id="${domId}-toggle" data-closed="▼ Total to Lv 16">▼ Total to Lv 16</span></div>
         <div id="${domId}-max" style="display:none;margin-top:6px">
-          <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards still needed to Lv 16</span><span class="${toMax.totalCards > 0 ? 'text-need' : 'text-green'}">${toMax.totalCards > 0 ? '+' + fmtNum(toMax.totalCards) : '✓ Enough cards'}</span></div>
-          <div class="flex-between" style="font-size:12px;color:var(--muted)"><span>Total gold to Lv 16</span><span style="color:var(--accent)">${fmtNum(toMax.totalGold)} \ue003</span></div>
+          ${toMaxHTML(toMax, owned)}
           <button class="btn btn-secondary btn-sm" style="margin-top:8px;width:100%" onclick="openInCalculator(${c.id}${scope === 'f' ? ", 'f'" : ''})">\ue00e Open in Calculator</button>
         </div>` : ''}
     </div>`;
@@ -5015,7 +5033,6 @@ function accountStatsHTML(data, battles, scope = 'p') {
       ${days ? ovRow('Account Age', fmtAge(days)) : ''}
       ${ovRow('Highest Trophies', `\ue002 ${fmtNum(roadBest(data))}`)}
       ${ovRow('Star Points', `\ue006 ${fmtNum(data.starPoints)}`)}
-      ${(l => l.length ? ovRow('Star Levels', `★ ${fmtNum(l.reduce((n, c) => n + c.starLevel, 0))} <span class="text-muted">on ${l.length} card${l.length === 1 ? '' : 's'}</span>`) : '')((data.cards || []).filter(c => c.starLevel))}
       ${(m => m ? ovRow('Merge Tactics', `\ue023 ${esc(m.arena?.name || '')} · ${fmtNum(m.trophies)}${m.bestTrophies > m.trophies ? ` <span class="text-muted">· best ${fmtNum(m.bestTrophies)}</span>` : ''}`) : '')(mergeTactics(data))}
       ${fav ?`<div class="stat-row"><span class="stat-label">Favourite Card</span><span class="stat-value" data-card="${esc(fav.name)}" style="display:flex;align-items:center;gap:6px">${fav.iconUrls?.medium?`<img src="${fav.iconUrls.medium}" alt="" style="width:26px;height:32px;object-fit:contain">`:''}${esc(fav.name)}</span></div>` : ''}
     </div>`],
@@ -5029,6 +5046,7 @@ function accountStatsHTML(data, battles, scope = 'p') {
       ${foundRow('Evolutions', found.evos)}
       ${foundRow('Heroes', found.heroes)}
       ${foundRow('Tower Troops', found.troops)}
+      ${foundRow('Star Levels', starsFound(data))}
     </div>`],
     ['clan', '\ue008', 'Donations &amp; wars', `<div class="card">
       <div class="card-h">Donations</div>
@@ -7067,14 +7085,7 @@ function renderCards() {
           <span id="${domId}-toggle" data-closed="${closedLabel}">${closedLabel}</span>
         </div>
         <div id="${domId}-max" style="display:none;margin-top:6px">
-          <div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px">
-            <span>Cards still needed to Lv 16</span>
-            <span class="${toMax.totalCards > 0 ? 'text-need' : 'text-green'}">${toMax.totalCards > 0 ? '+'+fmtNum(toMax.totalCards) : '✓ Enough cards'}</span>
-          </div>
-          <div class="flex-between" style="font-size:12px;color:var(--muted)">
-            <span>Total gold to Lv 16</span>
-            <span style="color:var(--accent)">${fmtNum(toMax.totalGold)} \ue003</span>
-          </div>
+          ${toMaxHTML(toMax, owned)}
           <button class="btn btn-secondary btn-sm" style="margin-top:8px;width:100%" onclick="openInCalculator(${c.id})">\ue00e Open in Calculator</button>
         </div>
       ` : ''}
@@ -7124,6 +7135,12 @@ function openInCalculator(cardId, scope = 'p') {
   if (res) res.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+// The Cards list's Total to Lv 16: the cards it has of all it takes, like the card page, and what's still missing
+function toMaxHTML(toMax, have) {
+  const of = toMax.steps.reduce((a, s) => a + s.cardsRequired, 0), enough = have >= of;
+  return `<div class="flex-between" style="font-size:12px;color:var(--muted);margin-bottom:4px"><span>Cards to Lv ${MAX_LEVEL}</span><span><span class="${enough ? 'text-green' : 'text-need'}">${fmtNum(have)} / ${fmtNum(of)}${enough ? ' ✓' : ''}</span>${enough ? '' : ` · ${fmtNum(of - have)} to go`}</span></div>
+    <div class="flex-between" style="font-size:12px;color:var(--muted)"><span>Total gold to Lv ${MAX_LEVEL}</span><span style="color:var(--accent)">${fmtNum(toMax.totalGold)} \ue003</span></div>`;
+}
 function toggleCardMax(id) {
   const el     = document.getElementById(id + '-max');
   const toggle = document.getElementById(id + '-toggle');
