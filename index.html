@@ -2071,6 +2071,7 @@ function swipeBlocked(el, root) {
 
 function switchTab(name) {
   fillTabs();
+  if (name === 'decks') loadDeckNames('p');
   // Panes are shown with inline display, not the `active` class. Scoped to
   // [data-tab] — the friend modal's buttons are .tab-btn too (with data-ftab).
   document.querySelectorAll('#player-result .tab-pane').forEach(p => {
@@ -3346,7 +3347,7 @@ function friendTab(name) {
   if (name === 'heroes')    { pane.innerHTML = collectShell('hero', 'f', d); loadCollect('hero', 'f'); }
   if (name === 'towerTroops') pane.innerHTML = troopListHTML(d.supportCards || [], 'f');
   if (name === 'badges')    { pane.innerHTML = friendBadgesShell(d); friendRenderBadges(); }
-  if (name === 'decks')       pane.innerHTML = renderDeckBuilder(_friendBattles, d, 'f');
+  if (name === 'decks')       { pane.innerHTML = renderDeckBuilder(_friendBattles, d, 'f'); loadDeckNames('f'); }
   if (name === 'battles')     pane.innerHTML = renderBattles(_friendBattles, d, 'f');
   if (name === 'account')     pane.innerHTML = accountStatsHTML(d, _friendBattles, 'f');
   if (name === 'clan')        friendClanTab();
@@ -4911,7 +4912,7 @@ function deckCompareHTML(data, battles, decks, tracked) {
     <div style="margin-top:10px">
       ${row('Avg elixir', info.map(x => x.elixir != null ? `\ue00c ${x.elixir.toFixed(1)}` : '—'), info.map(x => x.elixir), -1)}
       ${row(`Elixir cycle${infoBtn(CYCLE_INFO)}`, info.map(x => x.cycle ?? '—'), info.map(x => x.cycle), -1)}
-      ${row('Archetype', info.map(x => deckName(x.names) ? esc(deckName(x.names)) : x.wincons.length ? x.wincons.map(esc).join(' + ') : '<span class="text-muted">no win condition from the list</span>'))}
+      ${row('Archetype', info.map(x => topDeckName(x.names) ? esc(topDeckName(x.names)) : x.wincons.length ? x.wincons.map(esc).join(' + ') : '<span class="text-muted">no win condition from the list</span>'))}
       ${row('Cards', info.map(kindN))}
       ${stats && info.every(x => x.air) ? row(`Can hit air${infoBtn('The cards that can hit flying troops, such as a Balloon or a Lava Hound: with their own attack, with a troop that comes with them, or as a spell. Few of them means the deck has a hard time against those. An ability isn\'t counted.')}`, info.map(x => x.air.length ? `<div class="dcmp-pics">${x.air.map(pic).join('')}</div>` : '<span class="text-red">none</span>'), info.map(x => x.air.length), 1) : ''}
       ${stats ? row(`Spells on a tower${infoBtn('How much damage one cast of each spell does to a Crown Tower, at your level of the spell (11 if you don\'t have it): what you can finish a tower with. Spells that last count in full, Void as if nothing else is near. Not counted: troops that come with a spell (Goblin Barrel, Graveyard).')}`, info.map(x => x.tower.length ? `<div class="dcmp-pics">${x.tower.map(t => `<span>${pic(t.c)}${fmtNum(t.v)}</span>`).join('')}</div>` : '<span class="text-muted">none</span>'), info.map(x => x.tower.reduce((a, t) => a + t.v, 0)), 1) : ''}
@@ -5101,9 +5102,10 @@ async function copyText(ev, text, ask) {
   const btn = ev.currentTarget;
   try { await navigator.clipboard.writeText(text); }
   catch(e) { window.prompt(ask, text); return; }
-  const old = btn.innerHTML;
+  btn._label ??= btn.innerHTML;  // tapped again while it says Copied: keep the real label
   btn.innerHTML = '✓ Copied';
-  setTimeout(() => { btn.innerHTML = old; }, 1500);
+  clearTimeout(btn._back);
+  btn._back = setTimeout(() => { btn.innerHTML = btn._label; }, 1500);
 }
 window.shareAppLink = async function(ev, kind, tag) {
   ev.stopPropagation();
@@ -6597,8 +6599,27 @@ function tallyMatchups(entry, battles) {
     changed = true;
   });
   entry.seen = [...seen].slice(-300);
-  const lvChanged = tallyLevels(entry, battles || []);
-  return changed || lvChanged;
+  const lvChanged = tallyLevels(entry, battles || []), tyChanged = tallyTypes(entry, battles || []);
+  return changed || lvChanged || tyChanged;
+}
+// Record per kind of deck (deckType()) on the other side, both opponents' in 2v2. In the matchup entry (ty) with
+// its own seen list and start, as it began later (29 Dec 2026); a duel has several decks and is left out
+function tallyTypes(entry, battles) {
+  const ty = entry.ty || (entry.ty = { since: Date.now(), seen: [], n: 0, t: {} }), seen = new Set(ty.seen);
+  let changed = false;
+  battles.forEach(b => {
+    if (!b.battleTime || seen.has(b.battleTime)) return;
+    seen.add(b.battleTime);
+    changed = true;
+    if (/friendly|clanMate|boat/i.test(b.type || '')) return;
+    const types = new Set((b.opponent || []).map(p => deckType((p.cards || []).map(c => c.name))).filter(Boolean));
+    if (!types.size) return;
+    const t = (b.team || [])[0]?.crowns || 0, o = b.opponent[0]?.crowns || 0;
+    types.forEach(x => (ty.t[x] || (ty.t[x] = [0, 0, 0]))[t > o ? 0 : t < o ? 1 : 2]++);
+    ty.n++;
+  });
+  ty.seen = [...seen].slice(-300);
+  return changed;
 }
 
 // ── Level advantage: your deck's average card level minus the opponent's ──
@@ -6633,9 +6654,9 @@ function tallyLevels(entry, battles) {
 // The saved tally for the tag, else one from the current log only
 function matchupEntry(data, battles) {
   const saved = loadMatchups(data.tag);
-  if (saved?.lv) return saved;
+  if (saved?.lv && saved.ty) return saved;
   const m = newMatchups(); tallyMatchups(m, battles);
-  return saved ? { ...saved, lv: m.lv } : m;
+  return saved ? { ...saved, lv: saved.lv || m.lv, ty: saved.ty || m.ty } : m;
 }
 const wldRate = ([w, l, d]) => w / Math.max(w + l + d, 1);
 const rateCls = r => r < 0.45 ? 'text-red' : r > 0.55 ? 'text-green' : '';
@@ -6652,17 +6673,28 @@ function levelAdvantageHTML(data, battles, scope) {
 
 // ── Record per archetype: the opponent-card tally read for the win conditions
 // the Meta screen names archetypes by (a deck with two counts for both) ──
-function archetypeRecordHTML(data, battles, scope) {
-  const m = matchupEntry(data, battles);
+let _archBy = 'type';  // both profiles, while the app is open
+window.setArchBy = function(scope, v) {
+  _archBy = v;
+  const st = _battleState[scope], el = document.getElementById(`${scope}-arch`);
+  if (el && st) el.innerHTML = archetypeRecordBody(st.data, st.battles, scope);
+};
+const archetypeRecordHTML = (data, battles, scope) => `<div id="${scope}-arch">${archetypeRecordBody(data, battles, scope)}</div>`;
+function archetypeRecordBody(data, battles, scope) {
+  const m = matchupEntry(data, battles), byType = _archBy === 'type';
   const art = buildCardArtMap(battles);
-  const rows = META_WIN_CONS.map(name => ({ name, r: m.cards[name] })).filter(x => x.r)
-    .map(x => ({ ...x, n: x.r[0] + x.r[1] + x.r[2], rate: wldRate(x.r) }))
-    .filter(x => x.n >= MATCHUP_MIN_GAMES).sort((a, b) => b.n - a.n).slice(0, 8);
-  const head = `<div class="news-head in text-accent" role="heading" aria-level="4"><span>Against Archetypes${infoBtn(`Opponent decks named by their win condition, as in Meta → Archetypes · most faced first`)}</span></div>`;
-  if (!rows.length) return head + `<div style="font-size:12px;color:var(--muted)">Not enough battles yet — an archetype shows up once ${scope === 'p' ? "you've" : "they've"} faced it ${MATCHUP_MIN_GAMES} times.</div>`;
+  const list = byType ? Object.entries(m.ty.t).map(([name, r]) => ({ name, r })) : META_WIN_CONS.map(name => ({ name, r: m.cards[name] })).filter(x => x.r);
+  const rows = list.map(x => ({ ...x, n: x.r[0] + x.r[1] + x.r[2], rate: wldRate(x.r) }))
+    .filter(x => x.n >= (byType ? 2 : MATCHUP_MIN_GAMES)).sort((a, b) => b.n - a.n || b.rate - a.rate).slice(0, 8);
+  const since = byType ? `${m.ty.n} battle${m.ty.n === 1 ? '' : 's'}` : '';
+  const head = `<div class="news-head in text-accent" role="heading" aria-level="4"><span>Against Archetypes${infoBtn(byType
+      ? `The kind of deck on the other side, most faced first. ${TYPE_INFO} In 2v2 both opponents' decks count.<br><br>Counted since ${new Date(m.ty.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} plus the battles still in the log then · from 2 battles · friendlies, duels and boat battles left out`
+      : 'Opponent decks named by their win condition, as in Meta → Archetypes: a deck with two counts for both · most faced first')}</span><small>${since}</small></div>
+    <div class="seg" style="margin:0 0 6px">${[['type', 'Deck types'], ['card', 'Win conditions']].map(([k, l]) => `<button class="${k === _archBy ? 'active' : ''}" aria-pressed="${k === _archBy}" onclick="setArchBy('${scope}','${k}')">${l}</button>`).join('')}</div>`;
+  if (!rows.length) return head + `<div style="font-size:12px;color:var(--muted)">Not enough battles yet — ${byType ? 'a deck type' : 'an archetype'} shows up once ${scope === 'p' ? "you've" : "they've"} faced it ${byType ? 'twice' : `${MATCHUP_MIN_GAMES} times`}.</div>`;
   return head + rows.map(x => `<div class="mu-row">
-      ${art[x.name]?.medium ? `<img src="${art[x.name].medium}" alt="" loading="lazy" decoding="async">` : ''}
-      <span class="mu-name">${esc(x.name)} decks <span class="text-muted" style="font-size:11px">· ${x.n}×</span></span>
+      ${byType ? typeImg(x.name) : art[x.name]?.medium ? `<img src="${art[x.name].medium}" alt="" loading="lazy" decoding="async">` : ''}
+      <span class="mu-name">${byType ? typeLabel(x.name) : `${esc(x.name)} decks`} <span class="text-muted" style="font-size:11px">· ${x.n}×</span></span>
       <span style="font-size:12px;white-space:nowrap">${wldText(x.r)}</span>
       <span class="${rateCls(x.rate)}" style="font-weight:700;width:40px;text-align:right">${Math.round(x.rate * 100)}%</span>
     </div>`).join('');
@@ -7509,14 +7541,14 @@ function cardImgFallback(el) {
 // Evolutions and Heroes, profile ('p') and modal ('f'): one list each, with the
 // same search row and filter panel as Badges
 let _collectCards = [];  // the loaded profile's cards
-function collectList(word, has, owns, img) {
+function collectList(word, has, owns, img, mark) {  // mark: the form's in RELEASED
   const player = scope => Object.fromEntries(((scope === 'f' ? _friendData?.cards : _collectCards) || []).map(c => [c.id, c]));
   const level = c => c ? toDisplayLevel((c.rarity || 'common').toLowerCase(), c.level) : 0;
   const rarity = c => (c.rarity || 'common').toLowerCase();
   return {
     word, has,
     none: () => ({ status: '', rarity: '', sort: 'game' }),
-    sorts: { game: 'Standard', high: 'Level ↓', low: 'Level ↑', name: 'Name' },
+    sorts: { game: 'Standard', high: 'Level ↓', low: 'Level ↑', name: 'Name', newest: 'Newest' },
     groups: () => {
       const there = new Set(allCards.filter(has).map(rarity));
       return [['Show', 'status', { '': 'All', unlocked: 'Unlocked', locked: 'Locked' }],
@@ -7526,6 +7558,7 @@ function collectList(word, has, owns, img) {
       const mine = player(scope), t = f.q.toLowerCase().trim(), lv = c => level(mine[c.id]);
       const list = allCards.filter(c => has(c) && (!f.status || owns(mine[c.id]) === (f.status === 'unlocked')) && (!f.rarity || rarity(c) === f.rarity) && (!t || c.name.toLowerCase().includes(t)));
       if (f.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
+      if (f.sort === 'newest') { const out = c => RELEASED[mark + c.name] || '999999'; list.sort((a, b) => out(b).localeCompare(out(a)) || a.name.localeCompare(b.name)); }
       // Cards not unlocked (no level) always last
       if (f.sort === 'high' || f.sort === 'low') list.sort((a, b) => !lv(a) - !lv(b) || (f.sort === 'high' ? lv(b) - lv(a) : lv(a) - lv(b)) || a.name.localeCompare(b.name));
       return list;
@@ -7545,8 +7578,8 @@ function collectList(word, has, owns, img) {
     all: (list, scope) => { const mine = player(scope); return `${list.filter(c => owns(mine[c.id])).length} / ${list.length} ${word}s unlocked`; },
   };
 }
-LISTS.evo  = collectList('evolution', hasEvoForm, c => !!ownsEvo(c), c => evoImg(c));
-LISTS.hero = collectList('hero form', hasHeroForm, c => !!ownsHero(c), c => heroImg(c));
+LISTS.evo  = collectList('evolution', hasEvoForm, c => !!ownsEvo(c), c => evoImg(c), '+');
+LISTS.hero = collectList('hero form', hasHeroForm, c => !!ownsHero(c), c => heroImg(c), '*');
 const collectShell = (kind, scope, data) => {
   listState(kind, scope, data.tag);
   return `${listToolsHTML(kind, scope, kind === 'evo' ? 'Search an evolution' : 'Search a hero')}
@@ -8744,7 +8777,7 @@ function renderDeckBuilder(battles, data, scope = 'p') {
   if (st.fl.mode && !deckModes(scope).includes(st.fl.mode)) st.fl.mode = '';
   return `
     <div class="card-tools" id="${scope}-deck-tools">
-      <input type="search" id="${scope}-deck-search" placeholder="Cards or a name: Log Bait" aria-label="Search decks by their cards or name" value="${esc(st.fl.q)}" autocomplete="off"
+      <input type="search" id="${scope}-deck-search" placeholder="Cards, e.g. Hog Rider, Log" aria-label="Search decks by their cards" value="${esc(st.fl.q)}" autocomplete="off"
         oninput="setDeckSearch('${scope}',this.value)" onkeydown="if(event.key==='Enter')this.blur()">
       <button id="${scope}-deck-filters" class="${deckFiltersOn(scope).length ? 'on' : ''}" onclick="openDeckFilters('${scope}')" aria-haspopup="menu">${deckFilterBtnText(scope)}</button>
     </div>
@@ -8768,7 +8801,7 @@ function deckModes(scope) {
 function deckSearchTest(q) {
   const parts = q.toLowerCase().split(/[,+]/).map(t => t.trim()).filter(Boolean)
     .map(t => ({ t, full: allCards.some(c => c.name.toLowerCase() === t) }));
-  return d => parts.every(({ t, full }) => d.cards.some(n => full ? n.toLowerCase() === t : n.toLowerCase().includes(t)) || (!full && deckName(d.cards).toLowerCase().includes(t)));
+  return d => parts.every(({ t, full }) => d.cards.some(n => full ? n.toLowerCase() === t : n.toLowerCase().includes(t)) || (!full && topDeckName(d.cards).toLowerCase().includes(t)));
 }
 // The decks the filters leave; `change` tries out other values (the panel's counts)
 function filteredDecks(scope, change = {}) {
@@ -8876,7 +8909,7 @@ function _renderDeckList(scope) {
           <div style="min-width:0;font-size:11px;line-height:1.6;color:var(--muted)">
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px">
               ${inUse ? `<span class="badge badge-gold" title="1v1: the deck equipped in-game. 2v2: the deck from your latest 2v2 battle.">${inUse}</span>` : ''}
-              ${deckNameHTML(d.cards)}
+              ${deckNameHTML(d.cards, true)}
             </div>
             ${!d.unplayed ? `<div class="deck-modes"><span style="white-space:nowrap" title="Last played">\ue027 ${d.last ? formatBattleTime(d.last) : 'Oct 2026 or earlier'} · ${fmtNum(total)} game${total === 1 ? '' : 's'}</span>${d.modes?.length ? ` · <span title="Played in">\ue001 ${d.modes.map(m => `<span style="white-space:nowrap">${esc(m)}</span>`).join(' · ')}</span>` : ''}</div>` : ''}
           </div>
@@ -8977,6 +9010,7 @@ function savedDecksFound() {
   return list.filter(d => (d.name || '').toLowerCase().includes(t) || hasCards({ cards: d.cards.map(c => c.name) }));
 }
 function savedDecksHTML() {
+  loadMeta();
   if (!loadSavedDecks().length) return '<div class="empty-msg">No saved decks yet. Tap ☆ on a deck in the Decks tab or on the Meta screen to keep it here.</div>';
   return `<div class="card-tools">
       <input type="search" id="saved-search" placeholder="\ue004 A name, or cards: Hog Rider, Log" aria-label="Search saved decks by name or cards" value="${esc(_savedQuery)}" autocomplete="off" oninput="setSavedSearch(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
@@ -8993,7 +9027,7 @@ function savedListHTML() {
     const names = d.cards.map(c => c.name);
     const costs = names.map(n => allCards.find(c => c.name === n)?.elixirCost).filter(x => x != null);
     const missing = owned.size ? names.filter(n => !owned.has(n)) : [];
-    const facts = [deckNameHTML(names).trim(), d.name && esc(d.from || ''), costs.length === 8 && `<span class="text-blue" style="font-weight:700">\ue00c ${(costs.reduce((a, b) => a + b, 0) / 8).toFixed(1)}</span>`,
+    const facts = [deckNameHTML(names, true).trim(), d.name && esc(d.from || ''), costs.length === 8 && `<span class="text-blue" style="font-weight:700">\ue00c ${(costs.reduce((a, b) => a + b, 0) / 8).toFixed(1)}</span>`,
       `saved ${new Date(d.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ');
     const title = d.key === _savedNaming ? `<div class="flex-row" style="margin-bottom:6px">
         <input type="text" id="saved-name" maxlength="40" value="${esc(d.name || '')}" placeholder="Name, e.g. War deck 2" aria-label="Name for this deck" autocomplete="off" style="flex:1;min-width:0;padding:8px 12px;font-size:14px" onkeydown="if(event.key==='Enter')saveDeckName();if(event.key==='Escape')nameSavedDeck('')">
@@ -9076,7 +9110,9 @@ let _metaQuery = '', _metaKind = 'all', _metaShown = META_PAGE, _metaParsed = nu
 // Decks filters: average elixir band and a win condition
 const META_ELIXIR = { '': 'Any elixir', lo: '≤ 3.0 elixir', mid: '3.1 – 3.6', hi: '3.7 – 4.2', top: '4.3+ elixir' };
 const metaElixirOk = (band, e) => !band || (band === 'lo' ? e <= 3.05 : band === 'mid' ? e > 3.05 && e <= 3.65 : band === 'hi' ? e > 3.65 && e <= 4.25 : e > 4.25);
-let _metaElixir = '', _metaArch = '', _metaMine = '';  // _metaMine: 'mine' = only decks the loaded profile can play
+let _metaElixir = '', _metaArch = '', _metaMine = '';  // _metaArch: a win condition, or 't:' + a deck type
+const metaArchName = () => _metaArch.replace(/^t:/, '');
+// _metaMine: 'mine' = only decks the loaded profile can play
 window.setMetaMine = function(v) { _metaMine = v; _metaShown = META_PAGE; redrawMetaList(); };
 // Every card unlocked, and as an evolution or hero where the deck plays it as one
 const metaMineOn = () => !!_metaMine && !!window._currentProfile?.data;
@@ -9335,6 +9371,8 @@ async function loadMeta() {
   if (inBuilder()) renderDeckUpgradeScreen();
   refreshCardPage();
   refreshUps();
+  ['p', 'f'].forEach(s => redrawDecks(s, false));  // names of decks that are in the top 300
+  if (!_savedNaming) redrawSaved();
 }
 
 // Data arriving while you type in the search box: a full redraw would replace the
@@ -9530,7 +9568,7 @@ function metaFiltersOn() {
   const v = _metaView;
   if (v === 'players') { const b = metaCountry(); return b ? [metaBoardName(b)] : _metaSort.players !== 'rank' ? [META_SORTS.players[_metaSort.players]] : []; }
   return [_metaPeriod && `${metaSeasonName(+_metaPeriod)} season`,
-    v === 'decks' && _metaElixir && META_ELIXIR[_metaElixir], v === 'decks' && esc(_metaArch), v === 'decks' && metaMineOn() && 'Decks I can play',
+    v === 'decks' && _metaElixir && META_ELIXIR[_metaElixir], v === 'decks' && esc(metaArchName()), v === 'decks' && metaMineOn() && 'Decks I can play',
     v === 'cards' && _metaKind !== 'all' && META_KINDS[_metaKind]].filter(Boolean);
 }
 // After every draw: what the button, the count line and the open panel's button say
@@ -9568,7 +9606,7 @@ function metaFilterPanelHTML() {
     ${country ? '' : label('Sort by') + chips('sort', metaSortsFor(v, P), _metaSort[v])}
     ${v === 'decks' && window._currentProfile?.data ? label(`Cards of ${esc(window._currentProfile.data.name || 'your profile')}`) + chips('mine', [['', 'All decks'], ['mine', 'Decks I can play']], _metaMine).replace('fp-chips', 'fp-chips two') : ''}
     ${v === 'decks' ? label('Average elixir') + chips('elixir', Object.entries(META_ELIXIR).map(([k, l]) => [k, l.replace(' elixir', '')]), _metaElixir)
-      + label(`Archetype · <b style="color:var(--text)">${esc(_metaArch) || 'any'}</b>`) + metaArchPicksHTML(P) : ''}
+      + label(`Archetype · <b style="color:var(--text)">${esc(metaArchName()) || 'any'}</b>`) + metaArchPicksHTML(P) : ''}
     <div class="fp-foot">
       <button onclick="clearMetaFilters(true)">Reset</button>
       <button id="mfp-show" class="active" onclick="closeTabMenu()">${metaShowText()}</button>
@@ -9621,7 +9659,7 @@ function redrawMetaList() {
 }
 
 // The deck's name in front of the line above it
-const deckNameHTML = names => { const n = deckName(names); return n ? `<b class="deck-name">${esc(n)}</b> ` : ''; };
+const deckNameHTML = (names, own) => { const n = own ? topDeckName(names) : deckName(names); return n ? `<b class="deck-name">${esc(n)}</b> ` : ''; };
 const metaStat = (lbl, val, cls) => `<div class="dst"><b class="${cls}">${val}</b><span>${lbl}</span></div>`;
 // One top-player deck: tiles, games / elixir / 3-crowns / players, win rate, Copy + Upgrade Cost
 function metaDeckItemHTML(d, P, head) {
@@ -9799,7 +9837,7 @@ function metaDecksHTML(P, sort) {
   const mine = metaMineOn(), owned = mine ? metaOwned() : {}, filtered = !!(_metaElixir || _metaArch || mine);
   if (mine) decks = decks.filter(d => metaPlayable(d, owned));
   if (_metaElixir) decks = decks.filter(d => metaElixirOk(_metaElixir, d.cards.reduce((a, c) => a + c.elixir, 0) / 8));
-  if (_metaArch) decks = decks.filter(d => d.names.includes(_metaArch));
+  if (_metaArch) decks = decks.filter(d => _metaArch.startsWith('t:') ? deckType(d.names) === metaArchName() : d.names.includes(_metaArch));
   if (sort === 'winrate') decks = decks.filter(d => d.n >= META_MIN_DECK_GAMES).sort((a, b) => b.rate - a.rate || b.n - a.n);
   if (sort === 'three') decks = decks.filter(d => d.n >= META_MIN_DECK_GAMES).sort((a, b) => b.three / b.n - a.three / a.n || b.n - a.n);
   // 100+ games: below that, a deck's edge over its ratings is mostly noise
@@ -11525,10 +11563,34 @@ function workOutDeckName(names) {
   if (known) return known[0];
   if (heavy) return `${heavy} beatdown`;
   const main = META_WIN_CONS.find(x => names.includes(x));
-  if (!main) return '';
   const costs = names.map(x => allCards.find(c => c.name === x)?.elixirCost).filter(x => x != null), cycle = deckCycle(names);
-  return cycle != null && cycle <= 8 && costs.reduce((a, b) => a + b, 0) / costs.length <= 3.3 ? `${main} cycle` : main;
+  const fast = cycle != null && cycle <= 8 && costs.reduce((a, b) => a + b, 0) / costs.length <= 3.3;
+  return main ? fast ? `${main} cycle` : main : fast ? 'Cycle deck' : 'Control deck';
 }
+// Your own, a friend's or a saved deck only has a name when the same eight cards are among the top 300 now (user's
+// wish: naming every home-made deck after a card says nothing)
+let _topNames = null;
+function topDeckName(names) {
+  if (!_meta?.data || !allCards.length) return '';
+  const P = metaParsed(_meta.data), id = l => [...l].sort().join('|');
+  if (_topNames?.P !== P) _topNames = { P, by: new Map(P.decks.map(d => [id(d.names), d.names])) };
+  const top = _topNames.by.get(id(names));
+  return top ? deckName(top) : '';
+}
+// The Decks tab opens: names need the top decks (read from the device, fetched when due)
+function loadDeckNames(scope) {
+  const had = !!_meta?.data;
+  loadMeta();
+  if (!had && _meta?.data) redrawDecks(scope, false);
+}
+// The kind of deck, for adding decks up: its name with fast and slow versions together, '' without a known one
+const deckType = names => names.length === 8 ? workOutDeckName(names).replace(/ cycle$/, '').replace(/^(Cycle|Control) deck$/, '') : '';
+const TYPE_CARD = { 'Hog 2.6': 'Hog Rider', Lavaloon: 'Lava Hound', 'Giant Sparky': 'Sparky', 'Giant Graveyard': 'Graveyard', Lumberloon: 'Balloon', Minerloon: 'Balloon',
+  Icebow: 'X-Bow', Pumpbow: 'X-Bow', 'Mortar Bait': 'Mortar', 'Log Bait': 'Goblin Barrel', 'Hog EQ': 'Hog Rider', 'Fireball Bait': 'Royal Hogs', Splashyard: 'Graveyard',
+  'Bridge Spam': 'Bandit', 'Double Prince': 'Prince', 'Miner Poison': 'Miner' };
+const typeImg = t => { const n = TYPE_CARD[t] || t.replace(/ beatdown$/, ''), src = allCards.find(c => c.name === n)?.iconUrls?.medium; return src ? `<img src="${src}" alt="" loading="lazy" decoding="async">` : ''; };
+const typeLabel = t => esc(t.replace(/ beatdown$/, ''));  // short enough for a row
+const TYPE_INFO = 'A deck counts once, under its best known name. “Hog Rider”, for example, are the Hog decks without a name of their own, such as Hog EQ.';
 const META_FORM_COLOR = { '': 'var(--blue)', evo: 'var(--purple)', hero: 'var(--hero)' };
 const META_FORM_NAME = { '': 'Plain', evo: 'Evo', hero: 'Hero' };
 let _metaHist = null, _metaHistLoading = false, _metaTrendId = null, _metaScatter = null, _metaTrend = null, _metaTrendMode = 'share';
@@ -11550,6 +11612,7 @@ function metaStatsHTML(P) {
   return metaSecsHTML([
     ['scatter', '\ue00d', 'Popularity vs wins', metaScatterHTML(P)],
     ['arch', '\ue033', 'Archetypes', metaArchetypesHTML(totals)],
+    ['types', '\ue007', 'Deck types', metaTypesHTML(P)],
     ['archmu', '\ue00e', 'Archetype matchups', metaArchMatchupsHTML(totals)],
     ['versus', '\ue043', 'Deck vs deck', metaVersusHTML(P)],
     ['families', '\ue036', 'Deck families', metaFamiliesHTML(P)],
@@ -11648,6 +11711,36 @@ function metaArchetypesHTML(totals) {
         <span>Win condition</span><span>In decks · Win rate</span>
       </div>
       ${rows.map(t => metaBarRow(t, rows[0].share)).join('')}
+    </div>`;
+}
+
+// Deck types: the top 300 decks added up by kind, each deck once
+const META_TYPES_SHOWN = 10;
+let _metaTypesAll = false;
+window.metaTypesAll = function() { _metaTypesAll = true; redrawMetaList(); };
+window.metaTypeDecks = function(t) { metaDecksWith(''); _metaArch = 't:' + t; drawMeta(); };
+function metaTypesHTML(P) {
+  const by = {};
+  let all = 0;
+  P.decks.forEach(d => { all += d.n; const t = deckType(d.names); if (t) { const x = by[t] || (by[t] = { t, n: 0, w: 0, decks: 0 }); x.n += d.n; x.w += d.w; x.decks++; } });
+  const rows = Object.values(by).sort((a, b) => b.n - a.n);
+  if (!rows.length) return '';
+  return `
+    <div class="card">
+      ${metaCardHead('Deck types', `${TYPE_INFO} Tap one for its decks.<br><br>Only the 300 most played decks count (${mPct(all / P.totalDecks, 0)} of all decks), and the shares are of those.`)}
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);padding-bottom:4px;border-bottom:1px solid var(--border)">
+        <span>Type · top decks of it</span><span>Share · Win rate</span>
+      </div>
+      ${rows.slice(0, _metaTypesAll ? rows.length : META_TYPES_SHOWN).map(x => `<div class="mu-row" data-t="${esc(x.t)}" onclick="metaTypeDecks(this.dataset.t)" style="cursor:pointer">
+        ${typeImg(x.t)}
+        <span style="flex:1;min-width:0">
+          <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${typeLabel(x.t)} <span class="text-muted" style="font-size:11px">· ${x.decks}</span></span>
+          <span style="display:block;height:6px;margin-top:3px;width:${(x.n / rows[0].n * 100).toFixed(1)}%;background:var(--lime-dim);border-radius:0 3px 3px 0"></span>
+        </span>
+        <span style="font-size:12px;color:var(--muted);width:42px;text-align:right">${mPct(x.n / all)}</span>
+        <span class="${winCls(x.w / x.n)}" style="font-weight:700;width:42px;text-align:right">${mPct(x.w / x.n, 0)}</span>
+      </div>`).join('')}
+      ${!_metaTypesAll && rows.length > META_TYPES_SHOWN ? `<button class="btn btn-secondary" style="width:100%;margin-top:10px" onclick="metaTypesAll()">Show all (${rows.length - META_TYPES_SHOWN} more)</button>` : ''}
     </div>`;
 }
 
@@ -14241,7 +14334,8 @@ window.shareSeason = function(scope) {
   showShare(() => sharePicture(H, 'season', async p => {
     p.box(0, 0, 1080, 270, SHARE.lime);
     p.text(data.name, 50, 130, 110, { font: 'italic 800', col: SHARE.ink, max: 980 });
-    p.text(`${month} season${cur ? ' so far' : ''}${fin?.leagueNumber ? ` · ${polLeagueName(fin)}` : ''}`, 50, 205, 48, { font: 500, col: SHARE.ink, max: 980 });
+    p.text(seasonTitle(start), 50, 190, 48, { font: 700, col: SHARE.ink, max: 980 });
+    p.text(`${month}${cur ? ', so far' : ''}${fin?.leagueNumber ? ` · ${polLeagueName(fin)}` : ''}`, 50, 242, 38, { font: 500, col: SHARE.ink, max: 980 });
     stats.forEach(([v, l], i) => {
       const x = 50 + (i % 3) * 333, y = 310 + Math.floor(i / 3) * 190;
       p.box(x, y, 314, 170, SHARE.card, 26);
