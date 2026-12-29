@@ -413,7 +413,7 @@
   .inf { position: relative; flex-shrink: 0; width: 19px; height: 19px; margin-left: 8px; padding: 0; vertical-align: 2px; border: 1px solid var(--muted); border-radius: 50%; background: none; color: var(--muted); font: 700 13px/1 'Inter', sans-serif; cursor: pointer; }
   .inf::after { content: ''; position: absolute; inset: -11px -12px; } /* a finger's room */
   .link-pop.inf-pop { width: min(300px, calc(100vw - 32px)); padding: 11px 13px; border-color: var(--muted); font-size: 13px; line-height: 1.45; color: var(--text); }
-  .link-pop { position: fixed; z-index: 1000; background: var(--surface); border: 1px solid var(--border); border-radius:3px; padding: 10px; width: 220px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+  .link-pop { position: fixed; z-index: 1000; background: var(--surface); border: 1px solid var(--border); border-radius:3px; padding: 10px; width: 250px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
   .ph-caret { flex-shrink: 0; width: 0; font-size: 0; border: 6px solid transparent; border-top: 8px solid var(--accent); border-bottom: none; }
   /* Facts on a line or two: the dot before each is out of sight at the start of a line */
   .facts { display: flex; flex-wrap: wrap; margin-left: -15px; }
@@ -2503,6 +2503,7 @@ function renderSavedAccounts() {
       ${list.length ? `<button class="acc-edit" onclick="toggleAccountsEdit(event)">${_accountsEditMode ? 'Done' : '\ue03a Edit accounts'}</button>` : ''}`)}
     ${shown ? sec('Share profile', esc(shown.name), `
       <div class="flex-row">
+        <button class="btn btn-secondary btn-sm" onclick="copyTag(event,'${esc(shown.tag)}')">\ue01f Copy tag</button>
         <button class="btn btn-secondary btn-sm" onclick="copyAppLink(event,'player','${esc(shown.tag)}')">\ue01f Copy link</button>
         ${navigator.share ? `<button class="btn btn-secondary btn-sm" onclick="shareAppLink(event,'player','${esc(shown.tag)}')">\ue02e Share</button>` : ''}
       </div>`) : ''}
@@ -5085,22 +5086,25 @@ window.linkMenu = function(ev, kind, tag) {
   closeLinkMenu();
   const el = document.createElement('div');
   el.className = 'link-pop';
-  el.innerHTML = `<div style="font-size:11px;color:var(--muted);margin-bottom:6px">Link to this ${kind === 'player' ? 'profile' : 'clan'} · ${esc(tag)}</div>
+  el.innerHTML = `<div style="font-size:11px;color:var(--muted);margin-bottom:6px">This ${kind === 'player' ? 'player' : 'clan'}'s tag and link</div>
+    <button class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;margin-bottom:6px" onclick="copyTag(event,'${esc(tag)}')">\ue01f Copy tag ${esc(tag)}</button>
     <div style="display:flex;gap:6px">
       <button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="copyAppLink(event,'${kind}','${esc(tag)}')">\ue01f Copy link</button>
       ${navigator.share ? `<button class="btn btn-secondary btn-sm" style="flex:1;justify-content:center" onclick="shareAppLink(event,'${kind}','${esc(tag)}')">\ue02e Share</button>` : ''}
     </div>`;
   placeLinkPop(el, ev.currentTarget);
 };
-window.copyAppLink = async function(ev, kind, tag) {
+window.copyAppLink = (ev, kind, tag) => copyText(ev, appLink(kind, tag), 'Copy this link:');
+window.copyTag = (ev, tag) => copyText(ev, tag, 'Copy this tag:');
+async function copyText(ev, text, ask) {
   ev.stopPropagation();
-  const url = appLink(kind, tag), btn = ev.currentTarget;
-  try { await navigator.clipboard.writeText(url); }
-  catch(e) { window.prompt('Copy this link:', url); return; }
+  const btn = ev.currentTarget;
+  try { await navigator.clipboard.writeText(text); }
+  catch(e) { window.prompt(ask, text); return; }
   const old = btn.innerHTML;
   btn.innerHTML = '✓ Copied';
   setTimeout(() => { btn.innerHTML = old; }, 1500);
-};
+}
 window.shareAppLink = async function(ev, kind, tag) {
   ev.stopPropagation();
   try { await navigator.share({ title: 'Max Royale', url: appLink(kind, tag) }); closeLinkMenu(); } catch(e) {}

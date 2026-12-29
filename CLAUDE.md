@@ -87,7 +87,7 @@ There is no `screen-home`; the app opens on the Player screen.
 
 **Pull down to refresh:** Player screen only, from the very top (`PULL_AT`); `#content` has `overscroll-behavior-y: contain` so the browser's own doesn't join in.
 
-**Links:** `?player=TAG` / `?clan=TAG` (no `#`) open a profile or clan (`takeLinkParams()`, after `_startup`): a player becomes the profile on a fresh device, else opens in the modal so your own profile stays loaded; a clan opens the Clan screen. Sharing is through names, not extra buttons: the Accounts menu (profile header name) has Copy link / Share for the loaded profile, and the modal's player name and every clan header's name open a small popover (`linkMenu()`, `.link-pop`; closes on outside tap or scroll). `appLink()` builds the URL; Share uses `navigator.share` where it exists.
+**Links:** `?player=TAG` / `?clan=TAG` (no `#`) open a profile or clan (`takeLinkParams()`, after `_startup`): a player becomes the profile on a fresh device, else opens in the modal so your own profile stays loaded; a clan opens the Clan screen. Sharing is through names, not extra buttons: the Accounts menu (profile header name) has Copy tag / Copy link / Share for the loaded profile, and the modal's player name and every clan header's name open a small popover with Copy tag, Copy link and Share (`linkMenu()`, `.link-pop`; closes on outside tap or scroll). `appLink()` builds the URL; Share uses `navigator.share` where it exists.
 
 ---
 
@@ -664,3 +664,4 @@ It is **still present in git history** and was served publicly from GitHub Pages
 162. Library → Arenas: every arena with its trophies, King Tower level, the cards and features it opens, and how far you are from the next
 163. Upgrade → Deck → Builder: pick an attacking card and narrow it down to the best top decks with your cards (instead of the Deck finisher in Meta → You)
 164. Deck names (Lavaloon, Log Bait, Hog EQ, …) on every deck and in the search, season names, release dates on the card page with a Newest sort; Minion Giant counts as an attacking card
+165. Copy tag beside Copy link and Share, for a player, a clan and your own profile
