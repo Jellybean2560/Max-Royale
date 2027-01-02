@@ -599,7 +599,7 @@ async function computeNews(env, now, st) {
 }
 // Free rewards from two sites that keep a list (rewards.js), served at /rewards
 const REWARDS_EVERY = 6 * HOUR;
-const REWARDS_V = '2';  // raise when the reader changes: it's read again right away
+const REWARDS_V = '3';  // raise when the reader changes: it's read again right away
 async function computeRewards(env, now) {
   const old = await env.DB.prepare(`SELECT v FROM state WHERE k = 'rewards'`).first();
   const was = JSON.parse(old?.v || 'null'), { items, error } = await readRewards(was, now);

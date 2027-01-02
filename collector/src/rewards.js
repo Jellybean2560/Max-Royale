@@ -27,12 +27,20 @@ export function claimLink(href) {
     return { id: code.toLowerCase(), url: `https://link.clashroyale.com/en/?action=voucher&code=${code}` };
   return u.hostname === 'store.supercell.com' ? { id: '', url: STORE } : null;
 }
+// Amounts one way: "50000x Gold", "50k Gold", "Gold x50,000" → "50,000 Gold" ("1x …" stays)
+export function cleanName(name) {
+  const s = name.replace(/(\d)[,.\u00a0 ](?=\d{3}(?!\d))/g, '$1').replace(/\b(\d+)k\b/gi, '$1000');
+  const m = /\bx?(\d{3,})x?\b/i.exec(s);
+  if (!m || !/\b(gold|gems?)\b/i.test(s)) return name;
+  const rest = (s.slice(0, m.index) + s.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim();
+  return `${m[1].replace(/\B(?=(\d{3})+$)/g, ',')} ${rest}`;
+}
 // A store gift has no code: the sites' names for the same one differ ("2 Star Magic Chest", "2-Star Chest")
-const storeId = name => 'store:' + name.toLowerCase().replace(/\b(evolution|evo|magic|lucky|1x|free)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+export const storeId = name => 'store:' + cleanName(name).toLowerCase().replace(/(\d),(?=\d)/g, '$1').replace(/\b(evolution|evo|magic|lucky|1x|free)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const typeOf = n => /emote/i.test(n) ? 'emote' : /banner/i.test(n) ? 'banner' : /chest/i.test(n) ? 'chest' : /gold/i.test(n) ? 'gold' : /gem/i.test(n) ? 'gems' : 'other';
 function reward(name, href, added, end, src) {
   const link = claimLink(href);
-  name = text(name);
+  name = cleanName(text(name));
   return link && name ? { id: link.id || storeId(name), name, type: typeOf(name), url: link.url, added, end: end || null, src: [src] } : null;
 }
 
@@ -73,7 +81,10 @@ export function parseRoyaleTools(html, now) {
 // One list, newest first. first: when the collector saw it first (the app's "new").
 // A site that couldn't be read (null) keeps its rewards from the list before.
 export function mergeRewards(old, lists, now) {
-  const before = new Map((old || []).map(r => [r.id, r])), out = new Map();
+  // Store ids made by an older storeId() are made again; two that turn out the same keep the earliest first
+  old = old && old.map(r => r.id.startsWith('store:') ? { ...r, id: storeId(r.name) } : r);
+  const before = new Map(), out = new Map();
+  for (const r of old || []) { const b = before.get(r.id); before.set(r.id, b ? { ...r, first: Math.min(b.first, r.first) } : r); }
   for (const [src, list] of Object.entries(lists))
     for (const r of list || (old || []).filter(x => x.src.includes(src)).map(x => ({ ...x, src: [src] }))) {
       const x = out.get(r.id);
